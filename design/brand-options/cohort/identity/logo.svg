@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img">
+  <title>Cohort - shared Open C identity</title>
+  <defs>
+    <mask id="c-joint" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="white" />
+      <path data-role="c-joint" d="M 18 206 C 44 244 102 245 140 288" fill="none" stroke="black" stroke-width="12" stroke-linecap="round" />
+    </mask>
+  </defs>
+  <g data-letter="c" transform="">
+    <path data-role="c-body" d="M 474.274624 406.221400 A 244 244 0 1 1 474.274624 105.778600 L 401.777635 162.419456 A 152 152 0 1 0 401.777635 349.580544 Z" fill="black" mask="url(#c-joint)" />
+  </g>
+</svg>

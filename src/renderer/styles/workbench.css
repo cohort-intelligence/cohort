@@ -1,0 +1,6 @@
+@import url('@xterm/xterm/css/xterm.css');
+@import url('./workbench-layout.css');
+@import url('./workbench-files.css');
+@import url('./workbench-terminal.css');
+@import url('./workbench-syntax.css');
+@import url('./workbench-overrides.css');

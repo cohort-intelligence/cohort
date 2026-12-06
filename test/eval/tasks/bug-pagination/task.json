@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "Last partial page is unreachable",
+  "prompt": "Users report that the last few records of a list never show up: with 11 records and a page size of 5 the pager says there are 2 pages and offers no way to reach the 11th record. Fix the pagination helper in src/paginate.js and keep the existing tests passing."
+}

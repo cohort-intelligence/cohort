@@ -1,0 +1,32 @@
+.personal-home {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(24px, 5vw, 56px) 30px 28px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.personal-greeting h1 {
+  margin: 0 0 10px;
+  font-size: clamp(25px, 3vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.8px;
+  font-weight: 600;
+}
+.personal-greeting p,
+.personal-privacy-note {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.personal-greeting p {
+  margin: 0;
+  font-size: 13px;
+}
+.personal-privacy-note {
+  margin: 22px 0 0;
+  font-size: 11px;
+}
+.composer-message {
+  display: block;
+  min-width: 0;
+}

@@ -1,0 +1,87 @@
+{
+  "name": "cohort-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "A desktop coding workspace for agent teams",
+  "homepage": "https://github.com/cohort-intelligence/cohort#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cohort-intelligence/cohort.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cohort-intelligence/cohort/issues"
+  },
+  "keywords": [
+    "cohort",
+    "ai-agents",
+    "multi-agent",
+    "coding-agent",
+    "electron",
+    "mcp",
+    "claude-code",
+    "codex",
+    "copilot",
+    "gemini"
+  ],
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=24.18.0"
+  },
+  "scripts": {
+    "setup:electron": "install-electron && tsx scripts/check-terminal-native.ts",
+    "dev": "npm run setup:electron && electron-vite dev",
+    "start": "npm run setup:electron && npm run build && electron-vite preview",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:packaging": "vitest run test/scripts/packaging",
+    "test:desktop": "npm run setup:electron && playwright test",
+    "test:copilot": "tsx test/smoke/copilot-smoke.ts",
+    "test:tools": "tsx test/smoke/tools-smoke.ts",
+    "test:provider": "tsx test/smoke/provider-smoke.ts",
+    "eval": "tsx test/eval/run.ts",
+    "notices": "tsx scripts/generate-notices.ts",
+    "pack:mac": "tsx scripts/package-desktop.ts --platform darwin",
+    "pack:win-x64": "tsx scripts/package-desktop.ts --platform win-x64",
+    "format": "prettier --write --end-of-line auto src scripts test \"*.json\" \"*.ts\" \"*.yml\" \"*.md\" \"docs/**/*.md\" \".github/**/*.md\" \".github/**/*.yml\"",
+    "format:check": "prettier --check --end-of-line auto src scripts test \"*.json\" \"*.ts\" \"*.yml\" \"*.md\" \"docs/**/*.md\" \".github/**/*.md\" \".github/**/*.yml\""
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.319",
+    "@github/copilot-sdk": "1.0.29",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "@modelcontextprotocol/server-filesystem": "1.0.0",
+    "@openai/codex-sdk": "0.167.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "highlight.js": "11.12.0",
+    "jsonc-parser": "3.3.1",
+    "lowlight": "3.3.0",
+    "lucide-react": "1.49.0",
+    "node-pty": "1.1.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "electron": "44.5.1",
+    "electron-builder": "26.15.3",
+    "electron-vite": "5.0.0",
+    "prettier": "3.8.1",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.6",
+    "vitest": "5.0.3"
+  }
+}

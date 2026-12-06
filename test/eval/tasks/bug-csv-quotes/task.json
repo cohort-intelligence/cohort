@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "Quoted CSV fields are split on commas",
+  "prompt": "Importing a customer export breaks on names like \"Doe, Jane\": the comma inside the quotes is treated as a separator, and doubled quotes (\"\") inside a quoted field are not turned into a single quote. Fix the parser in src/csv.js. Unquoted fields are still trimmed; the content of a quoted field is kept exactly as written. Keep the existing tests passing."
+}

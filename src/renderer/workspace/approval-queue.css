@@ -1,0 +1,221 @@
+.approval-queue {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  width: 100%;
+  max-width: 790px;
+  max-height: min(300px, 38vh);
+  min-height: 0;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 8px 24px 8px;
+}
+
+.approval-inbox-heading,
+.approval-navigation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.approval-inbox-heading {
+  flex-shrink: 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0 2px;
+  color: var(--warning-text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.approval-navigation {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.approval-navigation .icon-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 3px;
+}
+
+.approval-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--dialog-border);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.approval-card-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 10px 14px 8px;
+  overflow-wrap: anywhere;
+}
+
+.approval-card-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.approval-card-title {
+  min-width: 0;
+}
+
+.approval-card h3 {
+  margin: 0 0 2px;
+  color: var(--bright);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.approval-origin {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.approval-origin .text-link {
+  color: var(--text);
+}
+
+.approval-request {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-block-start: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.approval-request[open]::details-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.approval-request > summary {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  padding: 6px 14px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.approval-request > summary:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.approval-request > summary::-webkit-details-marker {
+  display: none;
+}
+
+.approval-request[open] .timeline-chevron {
+  transform: rotate(90deg);
+}
+
+.approval-detail-body {
+  min-height: 0;
+  margin: 0 14px 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.approval-request pre {
+  margin: 0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approval-request .approval-scope-help {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.approval-request .workspace-path {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.approval-response {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-block-start: 1px solid var(--border);
+  background: var(--input);
+}
+
+.approval-response input,
+.approval-response select {
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.approval-response .actions {
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+}
+
+.approval-response .actions button {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.approval-queue:focus-visible,
+.approval-request > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-height: 760px) {
+  .conversation-dock:has(> .approval-queue) .composer textarea {
+    max-height: min(120px, 16vh);
+  }
+}
+
+@media (max-width: 1050px) {
+  .approval-queue {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+}

@@ -1,0 +1,32 @@
+# Dependencies and build outputs
+node_modules/
+out/
+dist/
+coverage/
+
+# Test artifacts and local runtime fixtures
+test-results/
+playwright-report/
+/.*-test-fixtures/
+.runtime-unit-data/
+unused/
+
+# Local brand regeneration fonts and Python virtual environments
+design/brand-options/cohort/fonts/
+.venv/
+**/__pycache__/
+*.py[cod]
+
+# Local environment and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS and logs
+.DS_Store
+Thumbs.db
+*.log

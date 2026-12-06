@@ -1,0 +1,11 @@
+@import url('./tokens.css');
+@import url('./styles/base.css');
+@import url('./styles/shell.css');
+@import url('./styles/conversation.css');
+@import url('./styles/configuration.css');
+@import url('./styles/evidence.css');
+@import url('./styles/dialogs.css');
+@import url('./styles/pane-layout.css');
+@import url('./workspace/personal.css');
+@import url('./styles/overrides.css');
+@import url('./styles/workbench.css');

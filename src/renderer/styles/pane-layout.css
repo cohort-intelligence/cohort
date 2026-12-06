@@ -1,0 +1,42 @@
+.navigation-pane,
+.secondary-pane {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  position: relative;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+}
+.navigation-pane .sidebar {
+  width: 100%;
+  height: 100%;
+}
+.navigation-pane {
+  z-index: 1;
+  container: navigation / inline-size;
+}
+.secondary-pane .agent-card,
+.secondary-pane .evidence-panel {
+  width: 100%;
+  min-width: 0;
+}
+.pane-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+}
+.pane-resizer.left {
+  left: -4px;
+}
+.pane-resizer.right {
+  right: -4px;
+}
+.pane-resizer:hover,
+.pane-resizer:focus-visible {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  outline: 1px solid var(--accent);
+}

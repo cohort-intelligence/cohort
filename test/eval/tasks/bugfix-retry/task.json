@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "retry() does not retry rejected promises and loses the real error",
+  "prompt": "`retry(operation, options)` in src/retry.mjs is unreliable. It must call `operation` up to `attempts` times in total, passing the 1-based attempt number; treat both a thrown error and a rejected promise as a failure; wait `delayMs` through the injected `sleep` between attempts but not after the last one; resolve with the first successful result; and, when every attempt fails, reject with the error from the last attempt itself. Right now rejected promises are not retried at all. Fix it and keep the existing tests passing."
+}

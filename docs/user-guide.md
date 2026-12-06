@@ -1,0 +1,259 @@
+# User Guide
+
+This guide covers Cohort's desktop workflow, including Instant chats, Project
+discussions, Agent Teams, the integrated Workbench, Git branches and worktrees,
+approvals, and application settings.
+
+For provider setup see [Providers](./providers.md). For Skills, MCP servers,
+tools, permissions, and storage paths see
+[Plugins, Tools, and Permissions](./plugins-and-tools.md).
+
+## Modes: Instant and Project
+
+The sidebar's top bar switches between two separate modes:
+
+- **Instant** — a lightweight, single-assistant chat with no project folder
+  open. New installations start here.
+- **Project** — a dedicated workspace for a local folder or Git repository with
+  a Multi-Agent Team, project discussions, Git worktrees, and the full Workbench.
+
+Use Left/Right or Home/End to move keyboard focus between **Instant** and
+**Project**, then Enter/Space to activate. Moving focus never starts a fresh
+Instant chat.
+
+### Instant chats without a workspace
+
+Every explicit click on **Instant** opens a blank conversation (unsent scratch
+text, images, and Context files are not carried into the new chat). Empty chats
+do not accumulate in the sidebar; select an existing history row to resume it,
+or reload Cohort to restore the active conversation, draft, and model.
+
+- **Single assistant:** Instant does not use a Multi-Agent Team, project
+  knowledge, or Git tools.
+- **Attachments:** Use **+ > Images** (or paste/drag-and-drop) for images, and
+  **+ > Context files > Choose files from computer** to attach text files copied
+  into that chat. Use **+ > Link** to attach an HTTPS URL as a clickable
+  reference without fetching it.
+- **Capabilities:** Like Project Agents, Instant starts with no Skills or MCP
+  services selected. Use the model popover's **Skills** and **Tools** tabs to
+  enable items from **Global > Plugins**; choices persist across restarts.
+  Instant includes managed non-Git built-in tools (such as Fetch and Shell under
+  normal approvals) and an isolated per-session scratch directory
+  (`COHORT_SESSION_DIR`).
+- **Manual Terminal:** The **Tools** picker offers **Terminal** in Instant,
+  starting in your Home directory. It is a manual shell, separate from the
+  assistant. Files and Git Diffs are project-only.
+
+### Project home and switching folders
+
+Activating **Project** opens the project home (or returns to the active project
+when coming from Instant; click the top-left folder name or press **Cmd+O /
+Ctrl+O** to open another folder directly).
+
+- Recent folders and worktrees appear newest first (up to 20 entries), with
+  search by name or path, a **Worktree** badge when applicable, and individual
+  removal (**x**) that only removes the shortcut without deleting files or
+  history.
+- Each recent entry reopens its exact directory, including linked worktrees.
+- Browsing the project home does not discard drafts, create chats, mark
+  background messages read, or stop running Terminals.
+
+### Project startup
+
+When you open a project that has no discussions yet, Cohort displays a
+**Project startup** page before entering chat:
+
+- **Git repository:** Shows the current branch/worktree and working-tree status,
+  recommends the safest starting action (**Create a new worktree** on a dirty
+  default branch, **Create a new branch** on a clean default branch, or
+  **Start here** when already on a feature branch/worktree or unborn HEAD), and
+  expands branch/worktree setup forms inline.
+- **Plain folder:** Offers **Initialize Git repository** (`git init` without
+  creating commits) or **Start in local folder**, preserving project settings
+  across initialization.
+- Projects with existing discussions restore their active discussion directly.
+
+## Working with Agent Teams
+
+Each project has a **Project Team** shared across its **Discussions**. Only the
+**Coordinator** is predefined and cannot be removed. A Team can have up to eight
+members.
+
+Describe your goal in a discussion to the **Coordinator**:
+
+- Questions and planning requests remain advisory and do not imply code edits.
+- For implementation or review, the Coordinator can work directly or organize
+  focused teammates using built-in orchestration tools:
+  - `list_agent_capabilities` — reads current members, connected Provider/model
+    catalogues, and safe Plugin library metadata (never credentials or Skill
+    bodies).
+  - `create_agent` — creates one or a batch of teammates (with a single
+    **Confirm setup** card when assigning a different connected Provider or
+    library capabilities beyond the Coordinator's current selection).
+  - `update_agent` — updates an idle teammate while preserving omitted fields.
+  - `remove_agent` — removes one or more idle teammates after confirmation
+    (unless **Allow all** is enabled), never removing the Coordinator or busy
+    members.
+  - `team_meeting` — gathers focused perspectives without editing files.
+  - `call_agent` — delegates concrete implementation, investigation, or
+    cross-model review.
+- Members edit the selected workspace directly; there is no hidden Task
+  pipeline or mandatory patch-apply gate. Same-directory writable invocations
+  are serialized, while separate directories can run independently.
+- No workflow automatically commits, pushes, publishes, or deploys.
+
+### Creating and switching Agents
+
+- Click **+** in the sidebar's **Project Team** (or **New Agent** in
+  **Settings > Repository > Agent Team**) to add an Agent directly with its own
+  name, instructions, runtime, and Skills/MCP selections.
+- Initial runtime values are copied once; each Agent's runtime and capability
+  selections are saved independently rather than dynamically inherited from Team
+  defaults.
+- Select any member in **Project Team** to talk to it directly inside the
+  current discussion. When a project has multiple Agents, **To:** in the
+  composer identifies the active recipient.
+- Right-click an Agent (or discussion) or use its hover **...** menu to
+  configure, rename, duplicate, archive, or delete it. Deleting a discussion
+  permanently removes its saved session folder (history, attachments, tool
+  outputs, approvals, and scratch files).
+
+### Message composer and slash commands
+
+- Press **Enter** or click **Send** to submit. While the Agent is busy, new
+  instructions queue until the next conversation boundary (**Sending…** →
+  **Queued**). **Stop response** cancels the active run and its children
+  without rolling back completed edits.
+- Click the model indicator in the composer to open the anchored Agent popover
+  (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
+  selections in this popover save immediately for the active Agent.
+- Type `/` at the start of a message to open Cohort's slash command menu
+  (paths such as `/src/main.ts` and mid-message `/` characters are sent as plain
+  text; unknown single-token `/commands` prompt before sending):
+
+  | Command                            | Scope              | Behavior                                                                                  |
+  | ---------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+  | `/compact [focus]`                 | Project + Instant  | Summarizes prior turns into a compaction checkpoint card without invoking tools           |
+  | `/review [focus]`                  | Project (Git repo) | Requests a structured, read-only code review of uncommitted changes                       |
+  | `/new [title]`                     | Project + Instant  | Starts a new discussion or Instant chat                                                   |
+  | `/model`                           | Project + Instant  | Opens the active Agent's live Provider/model selector                                     |
+  | `/permissions [manual\|allow-all]` | Project + Instant  | Switches discussion permission mode or opens tool permission controls                     |
+  | `/diff`                            | Project (Git repo) | Opens or focuses the Workbench **Git Diffs** tab                                          |
+  | `/stop`                            | Project + Instant  | Stops the active user-owned response                                                      |
+  | `/<skill-slug> [instructions]`     | Project + Instant  | Explicitly invokes an assigned Skill (uses `/skill:<slug>` when disambiguation is needed) |
+
+## Workbench: Files, Terminal, and Git Diffs
+
+Open **Tools** in the workspace header to launch **Files**, **Terminal**, or
+**Git Diffs** alongside the conversation (usable even before creating a
+discussion or connecting a Provider):
+
+- Files and Git Diffs maintain one reusable tab per working directory; Terminal
+  creates independent sessions (numbered **Terminal 1**, **Terminal 2**, etc.
+  when multiple exist, up to 4 running shells per window).
+- Each working directory retains up to 32 tabs. Drag the split divider to resize
+  the workbench, or expand/restore/hide it. Narrow windows switch cleanly with
+  **Back to conversation**.
+
+### Files
+
+- Displays folders from the selected worktree's file index (Git-tracked and
+  non-ignored untracked files) with path filtering, keyboard navigation, and
+  read-only syntax-highlighted previews.
+- Previews accept UTF-8 text up to 1 MiB (files over 256 KiB or 5,000 lines
+  render as complete plain text). Use **Refresh files** to update the index.
+
+### Terminal
+
+- A real interactive shell completely separate from Agent Shell tools,
+  approvals, and chat history. Cohort never injects decrypted Provider or MCP
+  credentials into user terminals.
+- Windows prefers PowerShell 7 from an absolute `PATH` entry and falls back to
+  Windows PowerShell. macOS uses the login shell.
+- Configure a custom monospace or Nerd Font in \*\*Settings > Global > Appearance
+  > Terminal font\*\* (no shell restart required).
+- Shortcuts: `Ctrl+C` interrupts the foreground process; `Ctrl+Shift+C/V`
+  (Windows) or `Cmd+C/V` (macOS) copies/pastes; `Ctrl/Cmd+Shift+M` toggles `Tab`
+  between shell completion and keyboard focus navigation.
+- Running shells persist across hide, Settings, discussion switches, tray
+  minimize, and same-directory branch/HEAD operations. Closing a running tab
+  confirms stopping its shell and descendants; typing `exit` closes the tab
+  automatically.
+
+### Git Diffs
+
+- Groups changes into **Changes** (working tree) and **Staged Changes** (index)
+  with unified line-numbered diffs and per-file or group stage/unstage controls.
+- Write a commit message and choose **Commit staged changes** (`Ctrl/Cmd+Enter`)
+  to commit only staged contents. There is no automatic stage-all, amend, or
+  push; repository hooks and commit signing are not run.
+- Staging, unstaging, and committing work while an Agent is running without
+  interrupting the run or closing Terminals. Status refreshes every 3 seconds
+  while visible and on window focus.
+- Text diffs are bounded to 512 KiB / 5,000 lines and 5,000 files per group;
+  oversized diffs direct you to Terminal.
+
+## Branches and worktrees
+
+For any project inside a Git repository (including nested folders and linked
+worktrees), the **Choose source workspace** selector stays visible at the
+top-left of the workspace header across conversations, collapsed navigation, and
+Workbench views. Instant discussions never show this selector.
+
+- **Local folder:** Checks out an existing local branch in the project's
+  original directory, preserving uncommitted edits when safe and protecting
+  ignored files. If tracked changes conflict, Cohort leaves the working tree
+  untouched and lets you cancel or explicitly **Force checkout**.
+- **Existing worktrees:** Enters the linked worktree's directory directly
+  without changing its branch.
+- **New branch / New worktree:** Starts from a selected branch or worktree's
+  committed HEAD (uncommitted and ignored files are not copied into new
+  worktrees). New worktree destinations must not already exist and must sit
+  outside source worktrees and Cohort data.
+- Project identity, Team configuration, and discussions stay shared across the
+  main checkout and all linked worktrees of the same repository.
+- Branch checkout waits for active work using that directory to finish or stop.
+  Detected external branch/HEAD changes interrupt affected active runs and start
+  a fresh code-context segment while keeping earlier discussion history visible.
+
+## Conversation activity, approvals, and background operation
+
+### Activity cards and approvals
+
+- Tool calls and reasoning collapse to compact summaries when completed and can
+  be expanded independently by mouse or keyboard.
+- Pending tool permission requests and explicit user questions appear in a
+  queue above the composer, one card at a time (use previous/next controls or
+  arrow keys to navigate). Pending requests from other projects remain
+  accessible and identify their exact origin.
+- Every approval decision (allowed, denied, answered, or cancelled) leaves an
+  expandable record in the originating discussion across restarts.
+
+### Menu bar / system tray and quitting
+
+- Closing or minimizing the window hides Cohort to the macOS menu bar or Windows
+  system tray while keeping running Agents, connections, drafts, and Terminals
+  alive. `Cmd+Q` / `Ctrl+Q` also minimizes to tray/menu bar.
+- To exit completely, right-click the Cohort tray/menu bar icon and choose
+  **Quit Cohort**. If Agents are actively running, Cohort restores the window
+  and asks for confirmation before stopping work, cleaning up terminal process
+  trees, and saving state.
+
+## Settings and appearance
+
+Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
+**Esc** or the back arrow to return without losing drafts or reading position).
+
+- **Global > Appearance:** Select **System**, **Light**, or **Dark** monochrome
+  themes, configure **Terminal font**, and toggle **Accessibility > Reduce
+  transparency** (OS accessibility preferences always take precedence).
+- **Global > Providers:** Manage Built-in accounts and Saved custom Provider
+  connections.
+- **Global > Plugins:** Manage the shared Skills and MCP library, configure
+  credentials, check/update items, and run **Import from tools**.
+- **Repository > Agent Team:** Edit Team members, roles, instructions,
+  runtimes, capabilities, and tool permissions (visual editor or **Edit JSON**).
+  Apply changes with **Save Team** or revert with **Discard Team changes**.
+- All settings live under Cohort's application user-data directory
+  (`settings.yaml` and `repositories/<repoKey>/team.yaml`), never inside your
+  project repository.

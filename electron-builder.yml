@@ -1,0 +1,39 @@
+appId: dev.cohort.workspace
+productName: Cohort
+directories:
+  buildResources: resources/branding
+  output: dist
+files:
+  - out/**/*
+  - resources/branding/**/*
+  - package.json
+  - LICENSE
+  - NOTICE
+  - THIRD_PARTY_NOTICES.txt
+# SDK runtimes load native libraries and executables by path; keep assets on the real filesystem.
+asar: false
+electronDist: node_modules/electron/dist
+mac:
+  icon: resources/branding/icon.icns
+  target: dir
+  category: public.app-category.developer-tools
+  # Local contributor builds use ad-hoc signing so `npm run pack:mac` works without an Apple Developer ID.
+  # Public releases must sign with Developer ID, set hardenedRuntime: true, and notarize;
+  # see docs/packaging-macos.md and docs/credential-security.md.
+  identity: '-'
+  hardenedRuntime: false
+win:
+  icon: resources/branding/icon.ico
+  target: nsis
+  artifactName: Cohort-${version}-win-${arch}-Setup.${ext}
+nsis:
+  guid: bc1437cd-9939-5b99-9858-78c197601004
+  include: scripts/packaging/windows-install-guard.nsh
+  installerIcon: resources/branding/icon.ico
+  uninstallerIcon: resources/branding/icon.ico
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: false
+npmRebuild: false

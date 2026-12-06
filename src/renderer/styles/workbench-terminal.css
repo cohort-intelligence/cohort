@@ -1,0 +1,91 @@
+.terminal-emulator {
+  --terminal-selection: #ffffff33;
+  min-inline-size: 0;
+  min-block-size: 0;
+  flex: 1;
+  margin: 8px 10px 0;
+  color: var(--text);
+  background: var(--bg);
+}
+:root[data-theme='light'] .terminal-emulator {
+  --terminal-selection: #00000022;
+}
+.terminal-emulator > .xterm {
+  block-size: 100%;
+}
+.terminal-emulator .xterm-viewport {
+  background-color: var(--bg);
+}
+.workbench-terminal-toolbar {
+  font-size: 11px;
+}
+.terminal-status {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workbench-terminal-start {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+.terminal-started-in {
+  margin: 0;
+  padding: 8px 12px 0;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workbench-terminal-intro {
+  margin: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  max-inline-size: 540px;
+}
+.terminal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  min-block-size: 32px;
+  flex-shrink: 0;
+  border-block-start: 1px solid var(--border);
+}
+.terminal-footer button {
+  color: var(--muted);
+  font-size: 10px;
+}
+.terminal-tab-mode[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.workbench-close-dialog {
+  max-inline-size: min(460px, calc(100vw - 48px));
+  margin: auto;
+  padding: 24px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--dialog-border);
+  border-radius: 14px;
+  box-shadow: var(--modal-shadow);
+}
+.workbench-close-dialog::backdrop {
+  background: var(--modal-scrim);
+}
+.workbench-close-dialog .workbench-directory {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.workbench-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 24px;
+}

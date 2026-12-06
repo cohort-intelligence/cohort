@@ -1,0 +1,72 @@
+import type { Options } from '@anthropic-ai/claude-agent-sdk'
+import type { AgentRequest } from '../../runtime/interfaces/runtime'
+import { reasoningEffortSchema } from '../../../../shared/contracts'
+import { providerProcessEnvironment } from '../../../providers/environment'
+
+export const ANTHROPIC_BASE_URL = 'https://api.anthropic.com'
+
+export function claudeEnvironment(
+  agent: AgentRequest['agent'],
+  inherited: NodeJS.ProcessEnv,
+  isolatedConfig?: string,
+): NonNullable<Options['env']> {
+  const provider = agent.provider
+  const native = provider?.type === 'claude-code'
+  if (provider && provider.type !== 'anthropic' && !native)
+    throw new Error(
+      `The Claude Code harness requires an Anthropic-compatible Provider; "${provider.type}" is not supported. Resolve Provider profiles before invoking the harness.`,
+    )
+  const endpoint = provider?.type === 'anthropic' ? provider : undefined
+  const baseUrl = endpoint?.baseUrl ?? ANTHROPIC_BASE_URL
+  const url = new URL(baseUrl)
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    baseUrl.includes('?') ||
+    baseUrl.includes('#') ||
+    /[\u0000-\u0020\u007f]/.test(baseUrl)
+  )
+    throw new Error('Use an HTTP(S) Anthropic endpoint without credentials, query or fragment.')
+  if (native && agent.apiKey !== undefined)
+    throw new Error('The native Claude Code account cannot use a Provider API key.')
+  const apiKey = agent.apiKey
+  if (endpoint?.apiKeyEnv && !apiKey?.trim())
+    throw new Error(`The Anthropic Provider requires environment variable ${endpoint.apiKeyEnv}.`)
+  if (apiKey !== undefined && !apiKey.trim())
+    throw new Error('The Anthropic Provider API key is empty.')
+  // Subscription login may read the user's existing Claude credentials, but
+  // only for the official endpoint. Custom endpoints must bring their own key;
+  // unauthenticated local endpoints are intentionally not supported yet.
+  if (endpoint && (!apiKey || !isolatedConfig))
+    throw new Error(
+      'A custom Anthropic endpoint requires its own API key; native login is only used with the official Anthropic endpoint.',
+    )
+
+  // env replaces the child environment in this SDK. Never change the host process
+  // or let inherited endpoint, OAuth, cloud-provider, model or config overrides win.
+  const env = providerProcessEnvironment(inherited, endpoint ? agent.environment : undefined)
+  if (native && inherited.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = inherited.CLAUDE_CONFIG_DIR
+  if (endpoint) {
+    env.CLAUDE_CONFIG_DIR = isolatedConfig
+    // Keep an alternative auth variable out of the child when mapping a named secret.
+    delete env.ANTHROPIC_API_KEY
+    delete env.ANTHROPIC_AUTH_TOKEN
+  }
+  env.ANTHROPIC_BASE_URL = url.href.replace(/\/$/, '')
+  if (apiKey)
+    env[endpoint?.authType === 'bearer' ? 'ANTHROPIC_AUTH_TOKEN' : 'ANTHROPIC_API_KEY'] = apiKey
+  env.CLAUDE_AGENT_SDK_CLIENT_APP = 'cohort-desktop/0.1.0'
+  env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
+  return env
+}
+
+export function claudeEffort(agent: AgentRequest['agent']): Options['effort'] {
+  if (agent.reasoningEffort == null) return undefined
+  const effort = reasoningEffortSchema.safeParse(agent.reasoningEffort)
+  if (!effort.success) throw new Error('This reasoning effort is not supported by Claude Code.')
+  if (!agent.model?.trim()) throw new Error('Explicit reasoning effort requires a model ID.')
+  return effort.data
+}

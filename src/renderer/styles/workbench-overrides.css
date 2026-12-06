@@ -1,0 +1,29 @@
+@container tool-tab (inline-size < 112px) {
+  .workbench-tab-label {
+    display: none;
+  }
+  .workbench-tab-ordinal {
+    display: inline;
+  }
+}
+@container tool-header (inline-size < 240px) {
+  .workbench-header-actions > button {
+    min-inline-size: 24px;
+    padding-inline: 3px;
+  }
+}
+@media (forced-colors: active) {
+  .workbench-tab.active,
+  .file-tree-row.selected {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  .workbench-source span {
+    color: CanvasText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workbench-pane button {
+    transition: none;
+  }
+}

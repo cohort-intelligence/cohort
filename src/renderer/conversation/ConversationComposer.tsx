@@ -1,0 +1,499 @@
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowUp, ChevronRight, FileDiff, Link2, Plug, Square, X } from 'lucide-react'
+import type {
+  AgentRun,
+  Discussion,
+  Project,
+  TeamMember,
+  WorkspaceCommand,
+} from '../../shared/contracts'
+import { COMMAND } from '../../shared/command-types'
+import { DISCUSSION_STATUS } from '../../shared/conversation-values'
+import { AGENT_RUN_OWNER, AGENT_RUN_PHASE } from '../../shared/runtime-values'
+import type { WorkbenchTarget } from '../workbench/navigation'
+import { errorMessage } from '../../shared/contracts'
+import { ATTACHMENT_LIMITS, uniqueAttachments, type Attachment } from '../../shared/attachments'
+import { ComposerAttachmentPicker } from './ComposerAttachmentPicker'
+import { AttachmentList } from './AttachmentList'
+import { imageUploads } from './image-input'
+import { SlashCommandMenu } from './SlashCommandMenu'
+import { useSlashCommands, type SendOverride } from './useSlashCommands'
+import { runPhaseLabel } from '../workspace/runtime-feedback'
+import { isPersonal } from '../../shared/personal'
+
+interface Props {
+  project: Project
+  discussion: Discussion
+  member: TeamMember | undefined
+  run: AgentRun | undefined
+  authenticated: boolean
+  requiresCopilot?: boolean
+  draft: string
+  pending: boolean
+  sending: boolean
+  composer: RefObject<HTMLTextAreaElement | null>
+  changeDraft(content: string): void
+  send(override?: SendOverride): Promise<void>
+  createDiscussion?(focus?: boolean, title?: string): Promise<void>
+  command(command: WorkspaceCommand): Promise<boolean>
+  setEvidence(view: WorkbenchTarget): void
+  images?: Attachment[]
+  imageGuidance?: string | null
+  changeImages?(update: (current: Attachment[]) => Attachment[]): void
+  links: readonly string[]
+  changeLinks(update: (current: readonly string[]) => string[]): void
+  pluginPanel?: ReactNode
+  agentSettings?: ReactNode
+  permissionControl?: ReactNode
+  connectProvider?(): void
+}
+
+function ConversationComposer({
+  project,
+  discussion,
+  member,
+  run,
+  authenticated,
+  requiresCopilot = true,
+  draft,
+  pending,
+  sending,
+  composer,
+  changeDraft,
+  send,
+  createDiscussion,
+  command,
+  setEvidence,
+  images = [],
+  imageGuidance,
+  changeImages,
+  links,
+  changeLinks,
+  pluginPanel,
+  agentSettings,
+  permissionControl,
+  connectProvider,
+}: Props) {
+  const personal = isPersonal(project)
+  const showRecipient = !personal && (project.team.members.length > 1 || !member)
+  const formId = useId()
+  const recipientId = `${formId}-recipient`
+  const messageDescription = showRecipient
+    ? `${recipientId} composer-send-guidance`
+    : 'composer-send-guidance'
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const [importing, setImporting] = useState(false)
+  const importingRef = useRef(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const addImages = async (files?: File[]): Promise<void> => {
+    if (!changeImages) return
+    if (importingRef.current || pending) {
+      setImageError('Wait for the current action to finish, then add these images again.')
+      return
+    }
+    importingRef.current = true
+    setImporting(true)
+    setImageError(null)
+    try {
+      const imported = files
+        ? await window.cohort.importImages(discussion.id, await imageUploads(files))
+        : (await window.cohort.chooseFiles(discussion.id, 'images')).attachments
+      const combined = uniqueAttachments([...images, ...imported])
+      if (combined.length > ATTACHMENT_LIMITS.count)
+        throw new Error('Attach at most 20 images to one message.')
+      changeImages((current) => uniqueAttachments([...current, ...imported]))
+    } catch (failure) {
+      console.error('Image attachment failed:', failure)
+      setImageError(errorMessage(failure))
+    } finally {
+      importingRef.current = false
+      setImporting(false)
+    }
+  }
+  const canFollowUp =
+    run?.owner === AGENT_RUN_OWNER.user &&
+    run.phase === AGENT_RUN_PHASE.discussion &&
+    run.discussionId === discussion.id
+  const hasContent = Boolean(draft.trim() || images.length || links.length)
+  const canSend = Boolean(
+    member &&
+    (authenticated || !requiresCopilot) &&
+    hasContent &&
+    (!run || canFollowUp) &&
+    !pending &&
+    !importing &&
+    !imageGuidance,
+  )
+  const slash = useSlashCommands({
+    project,
+    discussion,
+    member,
+    run,
+    authenticated,
+    requiresCopilot,
+    pending,
+    canFollowUp,
+    draft,
+    composer,
+    changeDraft,
+    send,
+    createDiscussion,
+    command,
+    setEvidence,
+    openModelSelector: () => {
+      if (connectProvider) {
+        connectProvider()
+        return
+      }
+      toolbarRef.current?.querySelector<HTMLButtonElement>('[data-slash-trigger="model"]')?.click()
+    },
+    openPermissionsSelector: () => {
+      toolbarRef.current
+        ?.querySelector<HTMLButtonElement>('[data-slash-trigger="permissions"]')
+        ?.click()
+    },
+  })
+  const canSubmit = canSend || (slash.isSlashCommand && !importing)
+  const sendGuidance = sending
+    ? 'Wait for the current submission to finish.'
+    : canFollowUp
+      ? 'Send additional instructions to this discussion. They will be handled at the next conversation boundary.'
+      : run
+        ? `${member?.name ?? 'This Agent'} is busy with ${runPhaseLabel(run.phase).toLowerCase()} ${
+            run.owner === AGENT_RUN_OWNER.coordinator
+              ? 'for the coordinator'
+              : 'from your conversation'
+          }. Wait for it to finish before sending; your draft stays editable.`
+        : pending
+          ? 'Wait for the current action to finish before sending.'
+          : !member
+            ? 'Choose an Agent before sending.'
+            : !authenticated && requiresCopilot
+              ? `Connect ${personal ? 'a model provider' : 'Copilot'} before sending. Your draft is kept.`
+              : importing
+                ? 'Preparing images. Your draft is kept.'
+                : imageGuidance
+                  ? imageGuidance
+                  : !hasContent
+                    ? 'Write a message to send. Enter sends; Shift+Enter adds a new line.'
+                    : 'Enter sends; Shift+Enter adds a new line.'
+
+  const isGitProject = !personal && Boolean(project.workspace?.repositoryPath)
+  const changedFiles = project.changeSummary?.files ?? project.changes.length
+  const showChangesPill = isGitProject && changedFiles > 0
+  const changesAriaLabel = project.changeSummary
+    ? `Review ${changedFiles} changed ${changedFiles === 1 ? 'file' : 'files'} in Git Diffs (+${project.changeSummary.additions}, -${project.changeSummary.deletions})`
+    : `Review ${changedFiles} changed ${changedFiles === 1 ? 'file' : 'files'} in Git Diffs`
+
+  return (
+    <div className="composer-wrap">
+      {pluginPanel}
+      <SlashCommandMenu
+        listId={slash.listId}
+        open={slash.menuOpen}
+        query={slash.query}
+        items={slash.items}
+        activeIndex={slash.activeIndex}
+        feedback={slash.feedback}
+        canSendPlain={canSend}
+        selectItem={slash.selectItem}
+        hoverIndex={slash.setActiveIndex}
+        sendAsPlainText={slash.sendAsPlainText}
+        dismissFeedback={slash.dismissFeedback}
+      />
+      {showChangesPill && (
+        <div className="composer-changes-bar">
+          <button
+            type="button"
+            className="composer-changes-pill"
+            aria-label={changesAriaLabel}
+            title="Open Git Diffs"
+            onClick={() => setEvidence({ kind: 'changes' })}
+          >
+            <span className="composer-changes-lead">
+              <FileDiff size={13} aria-hidden="true" />
+              <span className="composer-changes-count">
+                {changedFiles} {changedFiles === 1 ? 'file' : 'files'} changed
+              </span>
+            </span>
+            <span className="composer-changes-meta">
+              {project.changeSummary && (
+                <span className="composer-changes-lines" aria-hidden="true">
+                  <span className="composer-changes-added">+{project.changeSummary.additions}</span>
+                  <span className="composer-changes-removed">
+                    -{project.changeSummary.deletions}
+                  </span>
+                </span>
+              )}
+              <ChevronRight size={13} aria-hidden="true" />
+            </span>
+          </button>
+        </div>
+      )}
+      <div
+        className={`composer${dragging ? ' dragging-images' : ''}`}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) {
+            event.preventDefault()
+            setDragging(true)
+          }
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            setDragging(false)
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          setDragging(false)
+          void addImages(Array.from(event.dataTransfer.files))
+        }}
+      >
+        {discussion.contextFiles.length > 0 && (
+          <div className="context-chips">
+            {discussion.contextFiles.map((path) => (
+              <span className="context-chip" key={path}>
+                <button
+                  title={`Preview source file ${path}`}
+                  onClick={() => setEvidence({ kind: 'files', path })}
+                >
+                  {path}
+                </button>
+                <button
+                  aria-label={`Remove context ${path}`}
+                  disabled={discussion.status !== DISCUSSION_STATUS.idle}
+                  onClick={() =>
+                    void command({
+                      type: COMMAND.setContext,
+                      discussionId: discussion.id,
+                      paths: discussion.contextFiles.filter((item) => item !== path),
+                      attachmentIds: (discussion.contextAttachments ?? []).map(
+                        (attachment) => attachment.id,
+                      ),
+                    })
+                  }
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <AttachmentList
+          discussionId={discussion.id}
+          attachments={discussion.contextAttachments ?? []}
+          remove={
+            discussion.status === DISCUSSION_STATUS.idle
+              ? (id) =>
+                  void command({
+                    type: COMMAND.setContext,
+                    discussionId: discussion.id,
+                    paths: discussion.contextFiles,
+                    attachmentIds: (discussion.contextAttachments ?? [])
+                      .filter((attachment) => attachment.id !== id)
+                      .map((attachment) => attachment.id),
+                  })
+              : undefined
+          }
+        />
+        <AttachmentList
+          discussionId={discussion.id}
+          attachments={images}
+          remove={
+            pending
+              ? undefined
+              : (id) => changeImages?.((current) => current.filter((image) => image.id !== id))
+          }
+        />
+        {links.length > 0 && (
+          <div className="context-chips" role="group" aria-label="Attached links">
+            {links.map((link) => (
+              <span className="context-chip composer-link-chip" key={link}>
+                <Link2 size={13} aria-hidden="true" />
+                <span className="composer-link-label" title={link}>
+                  {link}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Remove link ${link}`}
+                  title="Remove link"
+                  disabled={pending}
+                  onClick={() => changeLinks((current) => current.filter((url) => url !== link))}
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        {imageError && (
+          <p className="error" role="alert">
+            {imageError}
+          </p>
+        )}
+        {imageGuidance && (
+          <p className="error" role="alert">
+            {imageGuidance}
+          </p>
+        )}
+        {importing && (
+          <p className="muted" role="status">
+            Preparing images…
+          </p>
+        )}
+        <span id="composer-send-guidance" className="sr-only">
+          {sendGuidance}
+        </span>
+        <form
+          id={formId}
+          className="composer-message"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (slash.isSlashCommand) {
+              void slash.handleSubmit()
+              return
+            }
+            if (canSend) {
+              composer.current?.focus({ preventScroll: true })
+              void send()
+            }
+          }}
+        >
+          {showRecipient && (
+            <p id={recipientId} className="composer-recipient">
+              To: <strong>{member?.name ?? 'Choose an Agent'}</strong>
+            </p>
+          )}
+          <label className="sr-only" htmlFor={`${formId}-message`}>
+            Message
+          </label>
+          <textarea
+            id={`${formId}-message`}
+            ref={composer}
+            aria-label="Message"
+            aria-describedby={messageDescription}
+            aria-expanded={slash.menuOpen || undefined}
+            aria-controls={slash.menuOpen ? slash.listId : undefined}
+            aria-activedescendant={slash.activeDescendantId}
+            placeholder={
+              canFollowUp
+                ? personal
+                  ? 'Add to this chat...'
+                  : 'Add instructions for the team...'
+                : run
+                  ? `${member?.name ?? 'This Agent'} is busy. Your draft stays editable.`
+                  : authenticated || !requiresCopilot || connectProvider
+                    ? personal
+                      ? 'Ask anything, or type / for commands...'
+                      : 'Describe a task, bug, or question, or type / for commands...'
+                    : `Write a message, then connect ${personal ? 'a provider' : 'Copilot'} to send`
+            }
+            value={draft}
+            disabled={pending && !sending}
+            readOnly={sending}
+            rows={2}
+            onChange={(event) => changeDraft(event.target.value)}
+            onPaste={(event) => {
+              if (sending) return
+              const files = Array.from(event.clipboardData.files).filter((file) =>
+                file.type.startsWith('image/'),
+              )
+              if (files.length) {
+                event.preventDefault()
+                void addImages(files)
+              }
+            }}
+            onKeyDown={(event) => {
+              if (slash.handleKeyDown(event)) return
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                if (canSubmit) event.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+        </form>
+        <div className="composer-toolbar">
+          <div className="composer-options" ref={toolbarRef}>
+            <ComposerAttachmentPicker
+              key={`${discussion.id}:${project.workspace?.id ?? project.path}`}
+              project={project}
+              discussion={discussion}
+              command={command}
+              addImages={() => void addImages()}
+              imagesDisabled={pending || importing}
+              links={links}
+              linksDisabled={pending}
+              addLink={(link) => {
+                changeLinks((current) => [...new Set([...current, link])])
+                composer.current?.focus({ preventScroll: true })
+              }}
+            />
+            {connectProvider ? (
+              <button
+                type="button"
+                className="agent-settings-trigger agent-runtime-trigger"
+                onClick={connectProvider}
+              >
+                <Plug size={14} aria-hidden="true" />
+                <span className="agent-runtime-model-name">Connect provider</span>
+              </button>
+            ) : (
+              (agentSettings ?? (
+                <span className="model-label">
+                  {member?.model ?? project.team.defaults.model ?? 'Copilot default'}
+                </span>
+              ))
+            )}
+            {permissionControl}
+          </div>
+          <div className="composer-actions">
+            {run &&
+            run.owner === AGENT_RUN_OWNER.user &&
+            run.phase === AGENT_RUN_PHASE.discussion &&
+            run.discussionId === discussion.id ? (
+              <button
+                className="send-button stop"
+                aria-label="Stop response"
+                onClick={() =>
+                  void command({
+                    type: COMMAND.stopDiscussion,
+                    discussionId: discussion.id,
+                    memberId: member?.id,
+                  })
+                }
+              >
+                <Square size={15} fill="currentColor" />
+              </button>
+            ) : null}
+            {
+              <button
+                className="send-button"
+                type="submit"
+                form={formId}
+                aria-label="Send message"
+                aria-describedby={messageDescription}
+                title={sendGuidance}
+                disabled={!canSubmit}
+              >
+                <ArrowUp size={18} />
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function renderConversationComposer(props: Props) {
+  return (
+    <ConversationComposer
+      key={`${props.project.id}:${props.discussion.id}:${props.member?.id}`}
+      {...props}
+    />
+  )
+}

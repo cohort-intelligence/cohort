@@ -1,0 +1,5 @@
+{
+  "kind": "investigation",
+  "title": "Invoices are a few cents short",
+  "prompt": "Finance reports invoices that are a few cents short. Example: 3 units at 19.99 with no tax is invoiced as $59.94 instead of $59.97, while 3 units at 19.50 is correct. Find the cause across the money, tax and invoice modules, fix it at its source rather than compensating in the invoice total, and add a regression test. Amounts are entered as decimal numbers with at most two decimals and may be negative for refunds. Keep the existing tests passing."
+}

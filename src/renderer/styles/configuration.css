@@ -1,0 +1,637 @@
+.agent-card {
+  width: 310px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border);
+  background: var(--sidebar);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.agent-card-header {
+  padding: 22px 20px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.agent-card-header h2 {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.agent-card-header .badge {
+  margin-left: 0;
+}
+.agent-card-body {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 20px;
+}
+.agent-card-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.team-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.draft-status {
+  color: var(--accent);
+  font-size: 11px;
+}
+.agent-card .actions {
+  flex-wrap: wrap;
+}
+.agent-run,
+.agent-card .muted,
+.capability-note {
+  font-size: 11px;
+}
+.agent-run {
+  color: var(--accent);
+  margin: 12px 0 8px;
+}
+@media (max-width: 1150px) {
+  .agent-card {
+    width: 270px;
+  }
+  .conversation {
+    padding: 24px 22px 18px;
+  }
+  .composer-wrap {
+    padding: 0 22px 16px;
+  }
+}
+.error-banner {
+  padding: 11px 25px;
+  background: var(--error-banner-bg);
+  color: var(--error-text);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.error-content {
+  flex: 1;
+  min-width: 0;
+}
+.error-details {
+  margin-top: 6px;
+}
+.error-details summary {
+  cursor: pointer;
+}
+.error-details pre {
+  max-height: 160px;
+  overflow: auto;
+  margin-bottom: 0;
+}
+.error {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-radius: 6px;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.error-notice {
+  margin: 0 0 1em;
+}
+.warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.scrollable {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.team-panel {
+  container: team-editor / inline-size;
+  padding: 35px;
+  max-width: 840px;
+  width: 100%;
+  margin: 0 auto;
+}
+.team-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 16px;
+}
+.team-toolbar h2,
+.team-toolbar .actions,
+.team-file-actions .actions {
+  margin: 0;
+}
+.team-toolbar button,
+.team-file-actions button {
+  min-block-size: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: normal;
+}
+.team-agent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.team-roster,
+.team-agent-editor {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--raised);
+}
+.team-roster {
+  padding: 10px;
+}
+.team-roster-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding: 0 4px 8px;
+  font-size: 11px;
+}
+.team-roster-heading h3,
+.team-agent-editor > h3 {
+  margin: 0;
+}
+.team-roster ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.team-roster button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  width: 100%;
+  min-block-size: 40px;
+  height: 100%;
+  gap: 0;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.team-roster button[aria-pressed='true'] {
+  background: var(--hover);
+  border-color: var(--border-strong);
+  color: var(--bright);
+  font-weight: 600;
+}
+.team-roster small {
+  font-size: 10px;
+  font-weight: 400;
+}
+.team-agent-editor {
+  padding: 14px 16px 8px;
+}
+.team-agent-editor > h3 {
+  margin-block-end: 12px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.team-agent-editor:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.team-agent-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr);
+  align-items: start;
+  gap: 12px;
+}
+.team-fixed-role {
+  display: flex;
+  align-items: center;
+  padding-inline: 10px;
+  min-block-size: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.team-disclosure {
+  border-block-start: 1px solid var(--border);
+}
+.team-disclosure > summary {
+  min-block-size: 38px;
+  padding: 9px 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.team-disclosure > summary .muted {
+  margin-inline-start: 6px;
+  font-size: 11px;
+  font-weight: 400;
+}
+.team-disclosure-content {
+  min-inline-size: 0;
+  padding: 8px 4px;
+}
+.team-remove-agent {
+  display: inline-flex;
+  min-block-size: 32px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.team-shared-settings {
+  margin-block-start: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.team-shared-settings > summary {
+  padding-inline: 12px;
+}
+.team-shared-settings > .team-disclosure-content {
+  padding: 10px 16px;
+}
+.team-file-actions {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+.team-file-actions p {
+  font-size: 11px;
+  margin: 0;
+}
+@container team-editor (min-width: 36rem) {
+  .team-agent-layout {
+    grid-template-columns: minmax(165px, 1fr) minmax(0, 2.8fr);
+  }
+  .team-roster ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container team-editor (max-width: 19rem) {
+  .team-roster ul,
+  .team-agent-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-agent-identity {
+    gap: 0;
+  }
+}
+@media (forced-colors: active) {
+  .team-roster button[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+}
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.section-heading h2,
+.section-heading h3 {
+  margin: 0;
+}
+.field {
+  display: grid;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.field input,
+.field select,
+.field textarea {
+  color: var(--text);
+  font-size: 12px;
+}
+@supports (appearance: base-select) {
+  select.cohort-select,
+  select.cohort-select::picker(select) {
+    appearance: base-select;
+  }
+  select.cohort-select {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--input);
+    color: var(--text);
+  }
+  select.cohort-select:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  select.cohort-select::picker-icon {
+    display: none;
+  }
+  select.cohort-select > button.cohort-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: inherit;
+  }
+  select.cohort-select > button.cohort-select-trigger:hover {
+    background: transparent;
+    color: inherit;
+  }
+  .cohort-select-value {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cohort-select-value > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cohort-select-chevron {
+    flex: none;
+    color: var(--muted);
+  }
+  select.cohort-select::picker(select) {
+    margin-block: 4px;
+    padding: 5px;
+    max-height: min(280px, 50dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--acrylic-popup);
+    backdrop-filter: var(--surface-blur);
+    color: var(--popup-text);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      var(--popup-shadow);
+  }
+  select.cohort-select optgroup {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  select.cohort-select optgroup::before {
+    padding: 4px 8px;
+  }
+  select.cohort-select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--popup-text);
+  }
+  select.cohort-select option:disabled {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+  select.cohort-select option:not(:disabled):hover,
+  select.cohort-select option:not(:disabled):focus-visible {
+    background: var(--hover);
+  }
+  select.cohort-select option:checked {
+    background: var(--hover);
+    color: var(--bright);
+  }
+  select.cohort-select option::checkmark {
+    order: 2;
+    margin-inline-start: auto;
+    color: var(--accent);
+  }
+}
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 9px 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.checkbox input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.checkbox small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.agent-capability-picker {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.agent-capability-picker > legend,
+.agent-capability-title {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agent-capability-scope {
+  margin: 6px 0 12px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.agent-capability-scope strong {
+  color: var(--text);
+}
+.agent-capability-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.agent-capability-header .agent-capability-scope {
+  margin: 2px 0 0;
+}
+.agent-capability-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.agent-capability-filters .field {
+  min-inline-size: 0;
+  margin: 0;
+  flex: 1 1 8rem;
+}
+.agent-capability-filters .field:has(select) {
+  flex: 0 1 7.5rem;
+}
+.agent-capability-select-all {
+  min-block-size: 32px;
+  font-size: 12px;
+}
+.agent-capability-filters > .agent-capability-select-all {
+  align-self: flex-end;
+}
+.agent-capability-header > .agent-capability-select-all {
+  flex-shrink: 0;
+  min-block-size: 24px;
+  margin-inline-start: auto;
+}
+.agent-capability-header > .agent-capability-select-all:hover {
+  background: transparent;
+  color: var(--accent);
+}
+.agent-capability-select-all[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+  text-decoration: none;
+}
+.agent-capability-list {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.agent-capability-item {
+  --capability-item-background: transparent;
+  background-color: var(--capability-item-background);
+  border-radius: 6px;
+}
+.agent-capability-item:has(> .agent-capability-option > input:checked) {
+  --capability-item-background: var(--hover);
+}
+.agent-capability-option {
+  margin: 0;
+  padding: 7px 8px;
+  font-size: 12px;
+}
+.agent-capability-description {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.agent-capability-description .muted {
+  font-size: 10px;
+}
+.agent-capability-picker .capability-note {
+  margin: 8px 0 0;
+}
+dialog.agent-create-dialog {
+  width: min(580px, calc(100vw - 32px));
+  max-height: min(760px, calc(100dvh - 48px));
+  padding: 0;
+  overflow: hidden;
+  background: var(--acrylic-surface);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--dialog-border);
+  border-radius: 16px;
+  box-shadow: var(--modal-shadow);
+}
+dialog.agent-create-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.agent-create-dialog form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  max-height: inherit;
+}
+.agent-create-header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-block-size: 60px;
+  padding: 7px 24px;
+  margin: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.agent-create-header h2 {
+  margin: 0;
+}
+.agent-create-body {
+  flex: 1;
+  min-block-size: 0;
+  padding: 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.agent-create-body > :last-child {
+  margin-block-end: 0;
+}
+.agent-create-advanced {
+  border-block: 1px solid var(--border);
+  margin-bottom: 20px;
+  padding-block: 12px;
+}
+.agent-create-advanced > summary {
+  cursor: pointer;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.agent-create-advanced > summary .muted {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+}
+.agent-create-advanced[open] > summary {
+  margin-bottom: 18px;
+}
+.agent-create-footer {
+  flex: none;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+}
+.agent-create-footer p {
+  font-size: 11px;
+  margin: 0 0 10px;
+}
+.agent-create-footer .actions {
+  margin: 0;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.plugin-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--raised);
+  padding: 16px;
+  margin: 14px 0;
+}
+.configuration {
+  font-size: 11px;
+}

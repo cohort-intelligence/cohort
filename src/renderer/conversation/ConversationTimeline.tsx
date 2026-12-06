@@ -1,0 +1,132 @@
+import type { ReactNode } from 'react'
+import type { Activity, Message, Project, TeamMember } from '../../shared/contracts'
+import {
+  conversationTimeline,
+  INPUT_MESSAGE_ID_SEPARATOR,
+  userInputId,
+} from '../../shared/conversation-timeline'
+import { MESSAGE_KIND, MESSAGE_ROLE } from '../../shared/conversation-values'
+import { ActivityGroup } from './ActivityGroup'
+import { ActivityItem } from './ActivityItem'
+import { AgentCallCard } from './AgentCallCard'
+import { AgentCreatedCard } from './AgentCreatedCard'
+import { parseAgentCallActivity } from './agent-calls'
+import { activitySections } from './activity-groups'
+import { agentMessagePreview, describeTimelineMessage } from './agent-messages'
+import { isMessageVisible } from './message-visibility'
+import { MessageItem } from './MessageItem'
+
+interface Props {
+  project: Project
+  discussionId: string
+  member?: TeamMember
+  messages: Message[]
+  pendingMessage?: Message
+  activities: Activity[]
+  openExternal(href: string): void
+  openAgent?(memberId: string): void
+  configureAgent?(memberId: string, source?: HTMLElement): void
+  pluginCard?(activity: Activity): ReactNode
+}
+
+export function renderConversationTimeline({
+  project,
+  discussionId,
+  member,
+  messages,
+  pendingMessage,
+  activities,
+  openExternal,
+  openAgent,
+  configureAgent,
+  pluginCard,
+}: Props) {
+  const name = (id: string | null | undefined): string =>
+    project.team.members.find((item) => item.id === id)?.name ?? id ?? 'Agent'
+  const visibleMessages = messages.filter(isMessageVisible)
+  if (pendingMessage) visibleMessages.push(pendingMessage)
+  const indices = new Map(visibleMessages.map((item, index) => [item.id, index]))
+  const entries = conversationTimeline(visibleMessages, activities)
+  let previousMessage: Message | undefined
+  return activitySections(entries).map((entry) => {
+    if (entry.kind === 'activities') {
+      return <ActivityGroup key={entry.items[0]?.id} activities={entry.items} memberName={name} />
+    }
+    if (entry.kind === 'activity') {
+      const { agentCreation, agentUpdate } = entry.item
+      if (agentCreation)
+        return (
+          <AgentCreatedCard
+            key={entry.item.id}
+            creation={agentCreation}
+            member={project.team.members.find(({ id }) => id === agentCreation.memberId)}
+            openAgent={openAgent}
+            configureAgent={configureAgent}
+          />
+        )
+      if (agentUpdate)
+        return (
+          <AgentCreatedCard
+            key={entry.item.id}
+            kind="updated"
+            creation={agentUpdate}
+            member={project.team.members.find(({ id }) => id === agentUpdate.memberId)}
+            openAgent={openAgent}
+            configureAgent={configureAgent}
+          />
+        )
+      if (pluginCard && (entry.item.pluginSetup || entry.item.mcpIssue))
+        return pluginCard(entry.item)
+      const agentCall = parseAgentCallActivity(entry.item)
+      if (agentCall)
+        return (
+          <AgentCallCard
+            key={entry.item.id}
+            activity={entry.item}
+            call={agentCall}
+            members={project.team.members}
+            openAgent={openAgent}
+          />
+        )
+      return (
+        <ActivityItem
+          key={entry.item.id}
+          activity={entry.item}
+          memberName={name(entry.item.memberId)}
+        />
+      )
+    }
+    const message = entry.item
+    const sending = message === pendingMessage
+    const inputId = sending ? message.id : userInputId(message)
+    const index = indices.get(message.id) ?? 0
+    const presentation = describeTimelineMessage(project, member, visibleMessages, index)
+    const reasoning = message.kind === MESSAGE_KIND.reasoning
+    const compaction = message.kind === MESSAGE_KIND.compaction
+    const standaloneCard = reasoning || compaction
+    const continuation =
+      !standaloneCard &&
+      !presentation.agentToAgent &&
+      previousMessage?.role === message.role &&
+      previousMessage.memberId === message.memberId &&
+      (message.role === MESSAGE_ROLE.user
+        ? previousMessage.recipientId === message.recipientId
+        : message.memberId !== null)
+    if (!standaloneCard) previousMessage = presentation.agentToAgent ? undefined : message
+    return (
+      <MessageItem
+        key={inputId ? `${INPUT_MESSAGE_ID_SEPARATOR}${inputId}` : message.id}
+        discussionId={discussionId}
+        message={message}
+        sending={sending}
+        author={presentation.author}
+        avatar={presentation.avatar}
+        hideMeta={presentation.hideMeta}
+        continuation={continuation}
+        agentToAgent={presentation.agentToAgent}
+        preview={presentation.agentToAgent ? agentMessagePreview(message) : undefined}
+        openExternal={openExternal}
+      />
+    )
+  })
+}

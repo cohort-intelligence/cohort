@@ -1,0 +1,5 @@
+{
+  "kind": "feature",
+  "title": "Slug options and accented letters",
+  "prompt": "Extend slugify in src/slug.js. (1) Accented letters should be kept as their base letter instead of being dropped, so \"Crème Brûlée!\" becomes \"creme-brulee\". (2) Accept an optional second argument { separator, maxLength }. separator replaces the default \"-\" between words. maxLength limits the length of the result by dropping whole words from the end, never leaving a trailing separator; only when the first word alone is longer than maxLength is that word cut to maxLength characters. Calls without options must behave as before apart from the accent handling. Add tests for the new behavior."
+}

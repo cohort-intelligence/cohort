@@ -1,0 +1,128 @@
+.agent-call-card {
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-call-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.agent-call-row {
+  cursor: pointer;
+}
+
+button.agent-call-row:hover {
+  background: var(--hover);
+  color: var(--bright);
+}
+
+.agent-call-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.agent-call-card.failed .agent-call-icon,
+.agent-call-card.failed .agent-call-title {
+  color: var(--error-text);
+}
+
+.agent-call-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.agent-call-title {
+  flex-shrink: 0;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.agent-call-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.agent-call-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+button.agent-call-row:hover .agent-call-open {
+  color: var(--bright);
+}
+
+.agent-call-removed {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-call-card.meeting {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.agent-call-meeting-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agent-call-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 22px;
+}
+
+.agent-call-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+button.agent-call-chip:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
+  color: var(--bright);
+}
+
+.agent-call-chip.static {
+  cursor: default;
+  color: var(--muted);
+}

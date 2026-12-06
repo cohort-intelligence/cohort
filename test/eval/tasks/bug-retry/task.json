@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "Rejected promises are not retried",
+  "prompt": "retry in src/retry.js is supposed to retry failing operations, but an operation that returns a rejected promise fails on the first attempt without being retried. It also waits once more after the final attempt before giving up, which delays every failure. Fix both problems and keep the existing tests passing."
+}

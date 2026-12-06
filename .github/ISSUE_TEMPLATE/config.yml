@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/cohort-intelligence/cohort/discussions
+    about: Ask questions, share workflows, or discuss ideas before opening a feature request.
+  - name: Security Advisories
+    url: https://github.com/cohort-intelligence/cohort/security/advisories/new
+    about: Report security vulnerabilities privately (do not open a public issue).

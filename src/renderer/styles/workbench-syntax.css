@@ -1,0 +1,48 @@
+.workbench-source .hljs-keyword,
+.workbench-source .hljs-selector-tag,
+.workbench-source .hljs-literal {
+  color: #c6a9e3;
+}
+.workbench-source .hljs-string,
+.workbench-source .hljs-attr,
+.workbench-source .hljs-addition {
+  color: #a4ca99;
+}
+.workbench-source .hljs-number,
+.workbench-source .hljs-params,
+.workbench-source .hljs-variable {
+  color: #d7b48a;
+}
+.workbench-source .hljs-title,
+.workbench-source .hljs-name,
+.workbench-source .hljs-built_in {
+  color: #93bed9;
+}
+.workbench-source .hljs-comment,
+.workbench-source .hljs-quote {
+  color: #a1a1a1;
+}
+:root[data-theme='light'] .workbench-source .hljs-keyword,
+:root[data-theme='light'] .workbench-source .hljs-selector-tag,
+:root[data-theme='light'] .workbench-source .hljs-literal {
+  color: #714596;
+}
+:root[data-theme='light'] .workbench-source .hljs-string,
+:root[data-theme='light'] .workbench-source .hljs-attr,
+:root[data-theme='light'] .workbench-source .hljs-addition {
+  color: #386338;
+}
+:root[data-theme='light'] .workbench-source .hljs-number,
+:root[data-theme='light'] .workbench-source .hljs-params,
+:root[data-theme='light'] .workbench-source .hljs-variable {
+  color: #805627;
+}
+:root[data-theme='light'] .workbench-source .hljs-title,
+:root[data-theme='light'] .workbench-source .hljs-name,
+:root[data-theme='light'] .workbench-source .hljs-built_in {
+  color: #265d86;
+}
+:root[data-theme='light'] .workbench-source .hljs-comment,
+:root[data-theme='light'] .workbench-source .hljs-quote {
+  color: #666666;
+}

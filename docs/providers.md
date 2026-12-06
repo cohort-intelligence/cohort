@@ -1,0 +1,140 @@
+# Model Providers and Harnesses
+
+In Cohort, a **Provider** is an account or compatible API connection supplying
+models, and a **Harness** is the execution engine behind it. Every Agent selects
+one Provider connection and one model from that connection's live catalogue—there
+is no separate runtime picker, no free-text model ID fallback, and no silent
+fallback to another connection.
+
+Cohort does not check accounts at startup or when opening Settings. Open
+**Settings > Global > Providers** (or **Manage providers** from the composer
+Model popover) and choose **Check accounts** to detect existing native logins
+without sending prompts or repository content.
+
+## Built-in accounts
+
+Use **Settings > Global > Providers > Built-in accounts** to connect official
+native subscriptions in the following order:
+
+1. **Codex** — uses the bundled Codex CLI (`app-server` JSON-RPC) with your
+   ChatGPT / Codex login.
+2. **Claude Code** — uses `@anthropic-ai/claude-agent-sdk` with your Claude Code
+   login.
+3. **Google Gemini** — uses Google's Antigravity CLI over ACP with personal
+   Google OAuth.
+4. **GitHub Copilot** — uses `@github/copilot-sdk` with your authenticated
+   GitHub Copilot account.
+
+Existing native logins are reused across restarts. **Sign out** asks for
+confirmation and signs out the underlying native CLI account without deleting
+saved Providers, Team bindings, or discussion history.
+
+### Setting up Google Gemini
+
+1. Install
+   [Google Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli#download-and-install)
+   version `1.5.14` or newer, then restart Cohort if `agy` was just added to
+   `PATH`.
+2. Open **Settings > Global > Providers > Built-in accounts**, click **Sign in**
+   on **Google Gemini**, and complete personal Google sign-in in your browser.
+3. Select **Google Gemini** in Agent or Team settings and pick a model from its
+   live catalogue.
+
+Gemini supports streamed chat, imported images, assigned Skills, and
+Cohort-managed MCP and built-in tools over Antigravity's ACP HTTP MCP bridge
+(omitting project-only Git and Team tools in Instant). The built-in account
+never falls back to API keys or Vertex AI.
+
+## Custom connections
+
+Create, edit, or remove custom connections under \*\*Settings > Global > Providers
+
+> Custom connections\*\* (available on Windows and macOS). Multiple named
+> connections can coexist alongside Built-in accounts.
+
+Click **New custom connection**, choose a display name, pick one of the four
+official **Harnesses**, optionally click a **Quick fill** template, enter
+credentials, and click **Save connection**. Use **Check** after saving to verify
+the connection by fetching its model catalogue (no chat message is sent).
+
+| Harness            | Supported custom connection modes                                                                                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Codex**          | **OpenAI Responses** (compatible Responses endpoint with a named API-key variable) or **Ollama** (local Responses endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable)                    |
+| **Claude Code**    | Compatible Anthropic Messages endpoint (optional same-origin **Model catalogue endpoint**) with **API key** (`ANTHROPIC_API_KEY`) or **Bearer token** (`ANTHROPIC_AUTH_TOKEN`), plus Quick fill templates      |
+| **Google Gemini**  | `GEMINI_API_KEY` via Antigravity ACP (preview; restricted to Google's Gemini API; real-CLI Project-mode coverage not yet verified)                                                                             |
+| **GitHub Copilot** | **GitHub Copilot token** (`COPILOT_GITHUB_TOKEN`, separate from the signed-in account) or **Ollama / OpenAI Chat** (Chat Completions endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable) |
+
+### Claude Code custom endpoints and Quick fill previews
+
+- Supply only one credential (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`). If
+  you leave the default authentication mode unchanged and enter only
+  `ANTHROPIC_AUTH_TOKEN`, Cohort selects Bearer token authentication.
+- Set a **Model catalogue endpoint** when a compatible service lists models on a
+  separate path on the same site. When set, **Check** and model pickers query
+  only that endpoint using the same credential as a Bearer token.
+- Endpoints, protocols, and authentication modes are immutable after saving;
+  changing them requires creating a new connection.
+
+The **Quick fill** buttons only prefill a new Claude Code draft:
+
+| Quick fill (Preview) | Endpoint                                               | Model catalogue endpoint                   |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------ |
+| Zhipu GLM            | `https://open.bigmodel.cn/api/anthropic`               | `https://open.bigmodel.cn/api/paas/v4`     |
+| DeepSeek             | `https://api.deepseek.com/anthropic`                   | `https://api.deepseek.com`                 |
+| MiniMax              | `https://api.minimax.cn/anthropic`                     | `https://api.minimax.cn/v1`                |
+| Kimi (Moonshot)      | `https://api.moonshot.cn/anthropic`                    | `https://api.moonshot.cn/v1`               |
+| Alibaba Bailian      | `https://coding.dashscope.aliyuncs.com/apps/anthropic` | `https://coding.dashscope.aliyuncs.com/v1` |
+
+> **Preview notice:** Quick fill templates are derived from service
+> documentation and unauthenticated probes; catalogue listing, chat, Skills,
+> MCP, and project tools are not verified with live keys for every service. For
+> example, the Bailian Coding Plan catalogue responds without a token, so a
+> green **Check** does not validate the token itself. Use
+> `npm run test:provider` (see [Evaluation and Smoke Checks](./evaluation.md))
+> to verify a service with your own key against Cohort's Provider support
+> standard.
+
+## Per-connection environment variables and secrets
+
+- Each custom connection runs in an isolated child process environment (total
+  variable size capped at 28 KB; names are case-insensitively unique; reserved
+  variables controlling executable discovery, config routing, or tool policy are
+  blocked). Remote endpoints sending credentials require HTTPS.
+- Claude Code connections also support quick-add shorthands for
+  `API_TIMEOUT_MS`, `CLAUDE_CODE_MAX_RETRIES`, and
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (integer below `10,000,000`; useful when a
+  model has a smaller context window than Claude Code's 200,000-token default).
+- Every saved environment value is write-only and encrypted at rest using
+  Electron `safeStorage` (Windows DPAPI or macOS Keychain) with bound v1
+  envelopes and no plaintext fallback. Saved values are never returned to the
+  renderer, Team YAML, or exports. Leave an existing value blank to retain it,
+  enter a new value to rotate it, or delete it explicitly. See
+  [Credential Security](./credential-security.md) for full invariants.
+
+## Provider support standard
+
+To qualify as a **supported LLM Provider** in Project mode, a connection and
+harness must verify all three capabilities end to end through Cohort's shared
+`ToolAgentRuntime` (including approval and denial):
+
+1. **Skills** — load and follow `SKILL.md` instructions and supporting resources
+   assigned to the Agent.
+2. **MCP** — discover and invoke tools from assigned MCP services.
+3. **Project tools** — execute enabled built-in workspace tools (Files, Shell,
+   project checks) under Cohort's permission rules.
+
+Integrations missing verified end-to-end coverage remain labeled **preview**.
+
+## Switching Providers and recovery
+
+- Stop active Agent work before editing connections, and reassign any Team,
+  Agent, or Instant references before removing a connection.
+- Changing an Agent's Provider after it has already run in a discussion does not
+  replay its prior history into the new connection; start a new discussion or
+  restore the original connection to continue.
+- Cohort does not migrate legacy CC-Switch or pre-v2 inline `harness` settings.
+  If startup or Repository reload reports an unrecognized `harness` key, close
+  Cohort, back up the file named in the error (`team.yaml` or
+  `personal/space.json`), remove only the obsolete `harness` property while
+  leaving valid `provider`, `model`, and session references intact, then reopen
+  or reload.

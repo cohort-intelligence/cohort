@@ -1,0 +1,5 @@
+{
+  "kind": "refactor",
+  "title": "Remove duplicated validation rules",
+  "prompt": "src/signup.js and src/profile.js each contain their own copy of the email and display-name rules, and the copies have already started to drift in formatting. Refactor without changing behavior: create src/validation.js exporting validateEmail(value) and validateDisplayName(value), each returning the existing error message for an invalid value or null for a valid one, and make both modules use it instead of their own copies. validateSignup and validateProfileUpdate must return exactly the same results as before, and the existing tests must keep passing."
+}

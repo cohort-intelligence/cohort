@@ -1,0 +1,27 @@
+.popover-panel {
+  --text: var(--popup-text);
+  --muted: var(--text);
+  position: fixed;
+  position-area: block-start span-inline-end;
+  position-try-fallbacks: flip-inline, flip-block;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--acrylic-popup);
+  backdrop-filter: var(--surface-blur);
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--popup-shadow);
+}
+
+@supports not (position-area: block-start span-inline-end) {
+  .popover-panel {
+    inset: 16px auto auto 50%;
+    transform: translateX(-50%);
+  }
+}

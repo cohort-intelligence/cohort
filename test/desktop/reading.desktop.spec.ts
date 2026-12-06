@@ -1,0 +1,582 @@
+import { expect, test } from '@playwright/test'
+import type { Message } from '../../src/shared/contracts'
+import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
+import { openSettings, setAppearance } from '../support/settings'
+import { selectRecentProject } from '../support/project-navigation'
+import { openWorkspaceTool } from '../support/workbench'
+import {
+  application,
+  page,
+  interactionState,
+  fixtureWindow,
+  waitForMinimumViewport,
+  readingHistory,
+  setupWorkspaceSuite,
+} from '../support/workspace-fixture'
+
+setupWorkspaceSuite()
+
+test('reasoning folds into a compact row and consecutive replies keep one nameplate', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Simplify the setup guide'
+  const reasoning: Message = {
+    id: 'live-reasoning',
+    role: 'assistant',
+    memberId: topic.memberId,
+    kind: 'reasoning',
+    content:
+      'Both setup sections install the same dependencies. I will check [the setup notes](https://example.invalid/setup) before recommending what to merge.',
+    status: 'streaming',
+    createdAt: 4,
+  }
+  const reply: Message = {
+    id: 'continuation',
+    role: 'assistant',
+    memberId: topic.memberId,
+    content:
+      'Merge the two install instructions into one command. Keep the optional setup separate.',
+    status: 'streaming',
+    createdAt: 5,
+  }
+  const prompt: Message = {
+    id: 'setup-prompt',
+    role: 'user',
+    memberId: null,
+    recipientId: topic.memberId,
+    inputSource: 'user',
+    content: 'Which steps can we simplify in the setup guide?',
+    status: 'complete',
+    createdAt: 1,
+  }
+  topic.messages = [
+    prompt,
+    {
+      ...reply,
+      id: 'first-reply',
+      content: 'I will compare the quick start with the full setup instructions.',
+      status: 'complete',
+      createdAt: 2,
+    },
+    reasoning,
+  ]
+  state.activities = [
+    {
+      id: 'read-setup',
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      memberId: topic.memberId,
+      runId: null,
+      label: 'Read setup guide',
+      detail: 'Compared both sets of instructions.',
+      status: 'complete',
+      createdAt: 3,
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'dark')
+    state.settings = (await fixture.evaluate(() => window.cohort.bootstrap())).settings
+    const update = () =>
+      fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    const capture = (name: string) =>
+      fixture.screenshot({ path: test.info().outputPath(`${name}.png`) })
+    const section = fixture.locator('[data-timeline-id="live-reasoning"]')
+    const summary = section.locator('summary')
+    const notes = section.getByRole('button', { name: 'the setup notes', exact: true })
+    const firstReply = fixture.locator('[data-timeline-id="first-reply"]')
+    const continuation = fixture.locator('[data-timeline-id="continuation"]')
+    await expect(section).toHaveAttribute('open')
+    await expect(notes).toBeVisible()
+    await expect(firstReply.locator('.message-meta strong')).toHaveText('Coordinator')
+    const expanded = (await section.boundingBox())!
+    await capture('01-streaming-reasoning-dark')
+    await notes.focus()
+    await expect(notes).toBeFocused()
+    reasoning.status = 'complete'
+    topic.messages.push(reply)
+    await update()
+    await expect(section).not.toHaveAttribute('open')
+    await expect(notes).toBeHidden()
+    await expect(summary).toBeFocused()
+    await expect(continuation.getByText(reply.content)).toBeVisible()
+    await expect(continuation.locator('.avatar')).toHaveCount(0)
+    await expect(continuation.locator('.message-status')).toHaveText('streaming')
+    const collapsed = (await section.boundingBox())!
+    expect(collapsed.width).toBeLessThan(expanded.width / 2)
+    expect(collapsed.height).toBeLessThan(expanded.height)
+    await capture('02-auto-folded-reply-dark')
+
+    await summary.press('Enter')
+    await expect(notes).toBeVisible()
+    reply.status = 'complete'
+    topic.messages.push({
+      ...prompt,
+      id: 'follow-up',
+      content: 'Can you show the shorter version?',
+      createdAt: 6,
+    })
+    await update()
+    await expect(fixture.locator('[data-timeline-id="follow-up"]')).toHaveAttribute(
+      'aria-label',
+      'You',
+    )
+    await expect(fixture.locator('[data-timeline-id="follow-up"] .message-meta')).toHaveCount(0)
+    await expect(continuation.locator('.message-meta')).toHaveCount(0)
+    await expect(section).toHaveAttribute('open')
+    await capture('03-reopened-and-speaker-change-dark')
+
+    await setAppearance(fixture, 'light')
+    const nativeWindow = await application.browserWindow(fixture)
+    await nativeWindow.evaluate((window) => window.setSize(900, 620))
+    await nativeWindow.dispose()
+    await waitForMinimumViewport(fixture)
+    await expect(section).toHaveAttribute('open')
+    await summary.press('Enter')
+    await expect(section).not.toHaveAttribute('open')
+    await firstReply.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    await fixture.locator('.conversation-scroll').evaluate((element) => element.scrollBy(0, -12))
+    await expect(firstReply).toBeInViewport({ ratio: 1 })
+    await expect(summary).toBeInViewport({ ratio: 1 })
+    await expect(continuation).toBeInViewport({ ratio: 1 })
+    await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'light')
+    await capture('04-compact-layout-narrow-light')
+
+    await continuation.click({ button: 'right' })
+    await expect(continuation.locator('.timeline-time')).toBeVisible()
+    await expect(continuation.locator('.avatar')).toHaveCount(0)
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('scroll bursts coalesce view writes and pagehide flushes the latest position for reload', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  state.discussions[0]!.messages = readingHistory('coordinator')
+  const fixture = await fixtureWindow(state, [], undefined, { retainSnapshot: true })
+  try {
+    const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    await composer.fill('Draft survives batched scroll storage')
+    await fixture.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    const area = fixture.locator('.conversation-scroll')
+    const immediate = await area.evaluate((element) => {
+      const writes: string[] = []
+      Reflect.set(window, 'cohortScrollWrites', writes)
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'cohort:ui:v2') writes.push(value)
+        original.call(this, key, value)
+      }
+      for (let index = 0; index < 100; index++) {
+        element.scrollTop = 100 + index
+        element.dispatchEvent(new Event('scroll'))
+      }
+      return writes.length
+    })
+    expect(immediate).toBe(0)
+    await expect
+      .poll(() => fixture.evaluate(() => Reflect.get(window, 'cohortScrollWrites').length))
+      .toBe(1)
+    const flushed = await area.evaluate((element) => {
+      for (let index = 0; index < 100; index++) {
+        element.scrollTop = 350 + index
+        element.dispatchEvent(new Event('scroll'))
+      }
+      window.dispatchEvent(new Event('pagehide'))
+      return {
+        count: Reflect.get(window, 'cohortScrollWrites').length,
+        position: element.scrollTop,
+      }
+    })
+    expect(flushed.count).toBe(2)
+    await fixture.reload()
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(flushed.position)
+    await expect(composer).toHaveValue('Draft survives batched scroll storage')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('new results follow the bottom but preserve earlier reading and count streaming entries once', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.messages = readingHistory('coordinator')
+  const fixture = await fixtureWindow(state)
+  try {
+    await fixture
+      .getByRole('textbox', { name: 'Message', exact: true })
+      .fill('Keep this unsent draft')
+    await expect.poll(() => fixture.evaluate(() => document.hasFocus())).toBe(true)
+    const area = fixture.locator('.conversation-scroll')
+    const gap = () =>
+      area.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight)
+    await expect.poll(gap).toBeLessThanOrEqual(32)
+    topic.messages.push({
+      id: 'reading-long-result',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: Array.from(
+        { length: 26 },
+        (_, index) => `Result ${index}. ${'A detailed new result. '.repeat(35)}`,
+      ).join('\n\n'),
+      status: 'complete',
+      createdAt: Date.now(),
+    })
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('[data-timeline-id="reading-long-result"]')).toBeVisible()
+    await expect.poll(gap).toBeLessThanOrEqual(32)
+    await expect(fixture.getByRole('button', { name: 'Jump to latest', exact: true })).toHaveCount(
+      0,
+    )
+    const historyHeight = await area.evaluate((element) => element.clientHeight)
+    const composerBounds = await fixture.locator('.composer-wrap').boundingBox()
+    const reasoning = fixture.locator('[data-timeline-id="reading-history-0"]')
+    await expect(reasoning).not.toHaveAttribute('open')
+    await reasoning.locator('summary').click()
+    await expect(reasoning).toHaveAttribute('open')
+    await area.evaluate((element) => {
+      element.scrollTop = 80
+    })
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(80)
+    await expect(fixture.locator('.conversation-updates')).toContainText('Reading earlier messages')
+    await expect(fixture.locator('.conversation-updates')).toHaveCSS('position', 'absolute')
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveClass('sr-only')
+    const jumpBounds = await fixture
+      .getByRole('button', { name: 'Jump to latest', exact: true })
+      .boundingBox()
+    expect(jumpBounds!.width).toBeLessThanOrEqual(36)
+    expect(jumpBounds!.height).toBeLessThanOrEqual(36)
+    expect(await area.evaluate((element) => element.clientHeight)).toBe(historyHeight)
+    expect(await fixture.locator('.composer-wrap').boundingBox()).toEqual(composerBounds)
+    topic.messages.push(
+      {
+        id: 'reading-stream',
+        role: 'assistant',
+        memberId: 'coordinator',
+        content: 'Partial A',
+        status: 'streaming',
+        createdAt: Date.now() + 1,
+      },
+      {
+        id: 'reading-own-input',
+        role: 'user',
+        memberId: null,
+        recipientId: 'coordinator',
+        inputSource: 'user',
+        content: 'My own input is not an unread result.',
+        status: 'complete',
+        createdAt: Date.now() + 2,
+      },
+    )
+    state.activities.push({
+      id: 'reading-tool',
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      memberId: 'coordinator',
+      runId: null,
+      label: 'Reading source',
+      detail: 'Tool started',
+      status: 'running',
+      createdAt: Date.now() + 3,
+    })
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+      '2 new updates',
+    )
+    await expect(fixture.locator('.conversation-update-count')).toHaveText('2')
+    expect(await area.evaluate((element) => element.clientHeight)).toBe(historyHeight)
+    expect(await fixture.locator('.composer-wrap').boundingBox()).toEqual(composerBounds)
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(80)
+    for (const content of ['Partial B', 'More streamed output', 'Final streamed answer']) {
+      topic.messages.find((item) => item.id === 'reading-stream')!.content = content
+      state.activities[0]!.detail = content
+      await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+      await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+        '2 new updates',
+      )
+    }
+    topic.messages.find((item) => item.id === 'reading-stream')!.status = 'complete'
+    state.activities[0]!.status = 'complete'
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+      '2 new updates',
+    )
+    await expect(reasoning).toHaveAttribute('open')
+    await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
+      'Keep this unsent draft',
+    )
+    for (const theme of ['light', 'dark']) {
+      await setAppearance(fixture, theme)
+      await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(80)
+      await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+        '2 new updates',
+      )
+    }
+    const nativeWindow = await application.browserWindow(fixture)
+    await nativeWindow.evaluate((window) => window.setSize(900, 620))
+    await nativeWindow.dispose()
+    await waitForMinimumViewport(fixture)
+    for (const selector of [
+      '.conversation-updates button',
+      '.composer-wrap textarea',
+      '.send-button',
+    ]) {
+      const bounds = await fixture.locator(selector).evaluate((element) => {
+        const box = element.getBoundingClientRect()
+        return {
+          positive: box.width > 0 && box.height > 0,
+          fits: box.x >= 0 && box.y >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+        }
+      })
+      expect(bounds).toEqual({ positive: true, fits: true })
+    }
+    await test.info().attach('new-results-minimum-window', {
+      body: await fixture.screenshot({
+        path: test.info().outputPath('new-results-minimum-window.png'),
+      }),
+      contentType: 'image/png',
+    })
+    const jump = fixture.getByRole('button', { name: 'Jump to latest', exact: true })
+    await jump.focus()
+    await jump.press('Enter')
+    await expect.poll(gap).toBeLessThanOrEqual(32)
+    await expect(fixture.locator('.conversation-updates')).toHaveCount(0)
+    await expect(
+      fixture.getByRole('tab', { name: 'Coordinator', exact: true }).locator('.unread-badge'),
+    ).toHaveCount(0)
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([
+      { type: 'save-appearance', appearance: 'light' },
+      { type: 'save-appearance', appearance: 'dark' },
+    ])
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('unread results stay isolated across Agents, topics, projects, hidden evidence and reloads', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.messages = readingHistory('coordinator')
+  const fixture = await fixtureWindow(state, [], undefined, { retainSnapshot: true })
+  try {
+    const coordinator = fixture.getByRole('tab', { name: 'Coordinator', exact: true })
+    const reviewer = fixture.getByRole('tab', { name: 'Reviewer', exact: true })
+    const area = fixture.locator('.conversation-scroll')
+    await area.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await expect(fixture.locator('.conversation-updates')).toBeVisible()
+    await reviewer.click()
+    topic.messages.push(
+      {
+        id: 'unread-reviewer',
+        role: 'assistant',
+        memberId: 'reviewer',
+        content: 'A visible Reviewer response',
+        status: 'complete',
+        createdAt: Date.now(),
+      },
+      {
+        id: 'unread-coordinator',
+        role: 'assistant',
+        memberId: 'coordinator',
+        content: 'Coordinator response while you read another Agent',
+        status: 'complete',
+        createdAt: Date.now() + 1,
+      },
+    )
+    state.discussions[1]!.messages.push({
+      id: 'unread-other-topic',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: 'A result in another topic',
+      status: 'complete',
+      createdAt: Date.now() + 2,
+    })
+    state.discussions[2]!.messages[0]!.content = 'Updated Reviewer result in another project'
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(coordinator).toHaveAccessibleDescription('1 unread updates')
+    await expect(reviewer.locator('.unread-badge')).toHaveCount(0)
+    const otherTopic = fixture
+      .getByRole('navigation', { name: 'Project discussions' })
+      .getByRole('button', { name: 'Running UX topic', exact: true })
+    await expect(otherTopic).toHaveAccessibleDescription('Unread updates')
+    await coordinator.click()
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(0)
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+      '1 new update',
+    )
+    const settings = await openSettings(fixture)
+    topic.messages.push({
+      id: 'unread-hidden-panel',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: 'Output received while settings were open',
+      status: 'complete',
+      createdAt: Date.now() + 3,
+    })
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+    await expect(coordinator).toHaveAccessibleDescription('2 unread updates')
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+      '2 new updates',
+    )
+    await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await expect(coordinator.locator('.unread-badge')).toHaveCount(0)
+    await openWorkspaceTool(fixture, 'Files')
+    await fixture.getByRole('button', { name: 'Expand workspace tool', exact: true }).click()
+    await expect(area).toBeHidden()
+    topic.messages.push({
+      id: 'unread-expanded-evidence',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: 'Output behind full-width evidence',
+      status: 'complete',
+      createdAt: Date.now() + 4,
+    })
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(
+      fixture.getByRole('tab', { name: 'Coordinator', exact: true, includeHidden: true }),
+    ).toHaveAccessibleDescription('1 unread updates')
+    await fixture.getByRole('button', { name: 'Close Files tab', exact: true }).click()
+    await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
+      '1 new update',
+    )
+    await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await expect(coordinator.locator('.unread-badge')).toHaveCount(0)
+    await fixture.reload()
+    await expect(fixture.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(otherTopic).toHaveAccessibleDescription('Unread updates')
+    await selectRecentProject(fixture, 'interaction-other')
+    await expect(fixture.locator('.conversation')).not.toContainText(
+      'Updated Reviewer result in another project',
+    )
+    await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
+    await reviewer.click()
+    await expect(fixture.locator('.conversation')).toContainText(
+      'Updated Reviewer result in another project',
+    )
+    await expect(reviewer.locator('.unread-badge')).toHaveCount(0)
+    await selectRecentProject(fixture, topic.projectId)
+    await expect(otherTopic).toHaveAccessibleDescription('Unread updates')
+    await otherTopic.click()
+    await expect(otherTopic.locator('.unread-dot')).toHaveCount(0)
+    expect(
+      (await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).every(
+        (command: { type: string }) => command.type === 'open-recent-workspace',
+      ),
+    ).toBe(true)
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('discussion unread dots clear on opening independently of Agent counts and scroll position', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[1]!
+  topic.messages = readingHistory('coordinator')
+  const fixture = await fixtureWindow(state, [], undefined, { retainSnapshot: true })
+  try {
+    const navigation = fixture.getByRole('navigation', { name: 'Project discussions' })
+    const currentTopic = navigation.getByRole('button', { name: 'Current UX topic', exact: true })
+    const targetTopic = navigation.getByRole('button', { name: topic.title, exact: true })
+    const coordinator = fixture.getByRole('tab', { name: 'Coordinator', exact: true })
+    const reviewer = fixture.getByRole('tab', { name: 'Reviewer', exact: true })
+    const area = fixture.locator('.conversation-scroll')
+    await targetTopic.click()
+    await area.evaluate((element) => {
+      element.scrollTop = 0
+    })
+    await expect(fixture.getByRole('button', { name: 'Jump to latest', exact: true })).toBeVisible()
+    await currentTopic.click()
+    topic.messages.push(
+      {
+        id: 'discussion-dot-coordinator',
+        role: 'assistant',
+        memberId: 'coordinator',
+        content: 'New Coordinator response',
+        status: 'complete',
+        createdAt: Date.now(),
+      },
+      {
+        id: 'discussion-dot-reviewer',
+        role: 'assistant',
+        memberId: 'reviewer',
+        content: 'New Reviewer response',
+        status: 'complete',
+        createdAt: Date.now() + 1,
+      },
+    )
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(targetTopic.locator('.unread-dot')).toBeVisible()
+    await expect(targetTopic).toHaveAccessibleDescription('Unread updates')
+    await expect(targetTopic).toHaveText(topic.title)
+    await expect(targetTopic.locator('.unread-badge')).toHaveCount(0)
+
+    await targetTopic.click()
+    await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
+    await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(0)
+    await expect(coordinator).toHaveAccessibleDescription('1 unread updates')
+    await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
+    await currentTopic.click()
+    await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
+    await fixture.reload()
+    await expect(currentTopic).toHaveAttribute('aria-current', 'page')
+    await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
+
+    topic.messages.at(-1)!.content = 'A subsequent Reviewer update'
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(targetTopic.locator('.unread-dot')).toBeVisible()
+    await targetTopic.click()
+    await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
+    await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('unread storage failures are explicit and do not remove conversation history', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  state.discussions[0]!.messages = readingHistory('coordinator')
+  const fixture = await fixtureWindow(state)
+  try {
+    await expect
+      .poll(() => fixture.evaluate((key) => localStorage.getItem(key), READ_RECEIPTS_STORAGE_KEY))
+      .not.toBeNull()
+    await fixture.evaluate(
+      (key) => localStorage.setItem(key, 'not valid JSON'),
+      READ_RECEIPTS_STORAGE_KEY,
+    )
+    await fixture.reload()
+    await expect(fixture.locator('.error-banner')).toContainText(
+      'Unread status could not be restored',
+    )
+    await expect(fixture.locator('[data-timeline-id="reading-history-29"]')).toBeVisible()
+    await fixture.getByRole('button', { name: 'Dismiss error', exact: true }).click()
+    await fixture.evaluate((key) => {
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new Error('Unread fixture storage is full')
+        original.call(this, name, value)
+      }
+    }, READ_RECEIPTS_STORAGE_KEY)
+    state.discussions[0]!.messages.push({
+      id: 'unread-storage-result',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: 'History remains available even when read status cannot persist',
+      status: 'complete',
+      createdAt: Date.now(),
+    })
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('.error-banner')).toContainText(
+      'Unread status could not be saved: Unread fixture storage is full',
+    )
+    await expect(fixture.locator('.conversation')).toContainText(
+      'History remains available even when read status cannot persist',
+    )
+  } finally {
+    await fixture.close()
+  }
+})

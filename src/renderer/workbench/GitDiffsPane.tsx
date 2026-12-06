@@ -1,0 +1,434 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  Check,
+  Copy,
+  Download,
+  FileDiff,
+  GitBranch,
+  GitCommitHorizontal,
+  GitCompareArrows,
+  RefreshCw,
+  SquareTerminal,
+} from 'lucide-react'
+import { errorMessage } from '../../shared/contracts/errors'
+import {
+  GIT_DIFF_LIMITS,
+  type GitDiff,
+  type GitMutation,
+  type GitSnapshot,
+} from '../../shared/git-diffs'
+import {
+  sameWorkbenchScope,
+  type WorkbenchContext,
+  type WorkbenchGitTab,
+} from '../../shared/workbench'
+import { GitChangeList, groupLabels, statusLabels } from './GitChangeList'
+import { GitDiffPreview } from './GitDiffPreview'
+import './git-diffs.css'
+
+export function GitDiffsPane({
+  context,
+  view,
+  visible,
+  workspacePicker,
+  change,
+  refresh,
+  terminal,
+  report,
+}: {
+  context: WorkbenchContext
+  view: WorkbenchGitTab
+  visible: boolean
+  workspacePicker?(branch: string | null | undefined): ReactNode
+  change(update: (previous: WorkbenchGitTab) => WorkbenchGitTab): void
+  refresh(): Promise<boolean>
+  terminal(): void
+  report(message: string): void
+}) {
+  const id = useId()
+  const [snapshot, setSnapshot] = useState<GitSnapshot | null>(null)
+  const [diff, setDiff] = useState<GitDiff | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [readError, setReadError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+  const readEpoch = useRef(0)
+  const [generation, reload] = useState(0)
+  const message = useRef<HTMLTextAreaElement>(null)
+  const current = snapshot && sameWorkbenchScope(snapshot.scope, context.scope) ? snapshot : null
+  const ready = current?.state === 'ready' ? current : null
+  const selected = ready?.[view.group].find((file) => file.path === view.path)
+  const preview =
+    diff &&
+    sameWorkbenchScope(diff.scope, context.scope) &&
+    diff.selection.path === view.path &&
+    diff.selection.group === view.group &&
+    diff.revision === ready?.revision
+      ? diff
+      : null
+  const conflicted = ready?.changes.some((file) => file.conflicted) ?? false
+
+  useEffect(() => {
+    if (!visible) return
+    let active = true
+    let running = false
+    setLoading(true)
+    const load = async (): Promise<void> => {
+      if (running || busyRef.current) return
+      running = true
+      const epoch = readEpoch.current
+      const isCurrent = (): boolean => active && epoch === readEpoch.current && !busyRef.current
+      try {
+        const next = await window.cohort.git.status(context.scope)
+        if (!isCurrent()) return
+        setSnapshot(next)
+        if (
+          next.state === 'ready' &&
+          view.path &&
+          next[view.group].some((file) => file.path === view.path)
+        ) {
+          const patch = await window.cohort.git.diff(
+            context.scope,
+            { path: view.path, group: view.group },
+            next.revision,
+          )
+          if (!isCurrent()) return
+          setDiff((previous) =>
+            previous?.patch === patch.patch &&
+            previous.revision === patch.revision &&
+            sameWorkbenchScope(previous.scope, patch.scope) &&
+            previous.selection.path === patch.selection.path &&
+            previous.selection.group === patch.selection.group &&
+            previous.limited === patch.limited &&
+            previous.binary === patch.binary
+              ? previous
+              : patch,
+          )
+        } else {
+          setDiff(null)
+          if (next.state === 'ready' && view.path)
+            change((previous) =>
+              previous.path === view.path && previous.group === view.group
+                ? { ...previous, path: null }
+                : previous,
+            )
+        }
+        if (isCurrent()) setReadError(null)
+      } catch (error) {
+        if (isCurrent()) setReadError(errorMessage(error))
+      } finally {
+        running = false
+        if (isCurrent()) setLoading(false)
+      }
+    }
+    void load()
+    const timer = setInterval(() => {
+      void load()
+    }, 3_000)
+    const focus = (): void => {
+      void load()
+    }
+    window.addEventListener('focus', focus)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('focus', focus)
+    }
+  }, [
+    context.scope.projectId,
+    context.scope.directoryKey,
+    context.scope.sourceId,
+    visible,
+    view.path,
+    view.group,
+    generation,
+  ])
+
+  const mutate = async (mutation: GitMutation): Promise<void> => {
+    if (busyRef.current) return
+    readEpoch.current++
+    busyRef.current = true
+    setBusy(true)
+    setReadError(null)
+    setActionError(null)
+    setSuccess(null)
+    try {
+      await window.cohort.git.mutate(context.scope, mutation)
+    } catch (error) {
+      setActionError(errorMessage(error))
+      busyRef.current = false
+      setBusy(false)
+      reload((value) => value + 1)
+      return
+    }
+    if (mutation.action === 'commit') {
+      change((previous) => ({
+        ...previous,
+        message: previous.message === mutation.message ? '' : previous.message,
+      }))
+      setSuccess('Committed staged changes locally.')
+    } else {
+      const group = mutation.action === 'stage' ? 'staged' : 'changes'
+      change((previous) =>
+        previous.path && mutation.paths.includes(previous.path) ? { ...previous, group } : previous,
+      )
+    }
+    try {
+      if (!(await refresh()))
+        setActionError(
+          'Git was updated, but the project could not refresh. Refresh Git Diffs before the next operation.',
+        )
+    } catch (error) {
+      setActionError(`Git was updated, but the project could not refresh: ${errorMessage(error)}`)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+      reload((value) => value + 1)
+    }
+  }
+
+  const commit = (): void => {
+    if (busyRef.current) return
+    if (!view.message.trim()) {
+      setActionError('Enter a commit message before committing.')
+      message.current?.focus()
+    } else if (!ready?.staged.length) {
+      setActionError('Stage at least one change before committing.')
+    } else if (conflicted) {
+      setActionError('Resolve the merge conflicts in Terminal or your editor before committing.')
+    } else
+      void mutate({
+        action: 'commit',
+        revision: ready.revision,
+        ...(ready.stagedRevision ? { stagedRevision: ready.stagedRevision } : {}),
+        message: view.message,
+      })
+  }
+  const unavailable = current?.state === 'missing-git' || current?.state === 'not-repository'
+
+  return (
+    <section className="git-diffs" aria-label="Git Diffs">
+      <div className="git-context-bar">
+        {workspacePicker ? (
+          workspacePicker(ready ? (ready.branch ?? 'Detached HEAD') : undefined)
+        ) : (
+          <span className="git-branch-label" title={context.directory}>
+            <GitBranch size={14} />
+            {ready ? (ready.branch ?? 'Detached HEAD') : 'Source control'}
+          </span>
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Refresh Git Diffs"
+          title="Refresh Git Diffs"
+          disabled={busy}
+          onClick={() => reload((value) => value + 1)}
+        >
+          <RefreshCw size={15} />
+        </button>
+      </div>
+      {readError && (
+        <p className="git-error error" role="alert">
+          {readError}
+        </p>
+      )}
+      {actionError && (
+        <p className="git-error error" role="alert">
+          {actionError}
+        </p>
+      )}
+      {success && (
+        <p className="git-success" role="status">
+          <Check size={14} />
+          {success}
+        </p>
+      )}
+      {!current || unavailable ? (
+        <div className="workbench-empty-note git-unavailable" role="status">
+          <GitCompareArrows size={30} />
+          <h3>
+            {!current
+              ? loading
+                ? 'Loading Git Diffs…'
+                : 'Git Diffs unavailable'
+              : current.state === 'missing-git'
+                ? 'Install Git to view changes'
+                : 'This folder is not managed by Git'}
+          </h3>
+          <p>
+            {!current
+              ? 'Read changes from the selected working directory.'
+              : current.state === 'missing-git'
+                ? 'Git is not installed or is not available on the application PATH. Install Git, then restart Cohort if needed.'
+                : 'Initialize Git in Terminal, or open an existing Git repository or worktree.'}
+          </p>
+          <div className="git-empty-actions">
+            {current?.state === 'missing-git' ? (
+              <button
+                type="button"
+                onClick={() =>
+                  void window.cohort
+                    .openExternal('https://git-scm.com/downloads')
+                    .catch((error: unknown) => report(errorMessage(error)))
+                }
+              >
+                <Download size={15} />
+                Install Git
+              </button>
+            ) : (
+              current && (
+                <button type="button" onClick={terminal}>
+                  <SquareTerminal size={15} />
+                  Open Terminal
+                </button>
+              )
+            )}
+            <button type="button" onClick={() => reload((value) => value + 1)}>
+              Check again
+            </button>
+          </div>
+        </div>
+      ) : (
+        ready && (
+          <div className="git-diffs-content">
+            <div className="git-control-column" aria-busy={busy}>
+              <form
+                className="git-commit-form"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  commit()
+                }}
+              >
+                <label htmlFor={`${id}-message`}>Commit message</label>
+                <textarea
+                  ref={message}
+                  id={`${id}-message`}
+                  name="message"
+                  rows={3}
+                  placeholder="Message (Ctrl/Cmd+Enter to commit)"
+                  value={view.message}
+                  aria-describedby={`${id}-commit-help`}
+                  maxLength={GIT_DIFF_LIMITS.message}
+                  required
+                  disabled={busy}
+                  onChange={(event) =>
+                    change((previous) => ({ ...previous, message: event.target.value }))
+                  }
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      (event.ctrlKey || event.metaKey) &&
+                      !event.altKey &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault()
+                      event.currentTarget.form?.requestSubmit()
+                    }
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="primary git-commit-button"
+                  disabled={busy || !view.message.trim() || !ready.staged.length || conflicted}
+                >
+                  <GitCommitHorizontal size={16} />
+                  {busy ? 'Updating Git…' : 'Commit staged changes'}
+                </button>
+                <p id={`${id}-commit-help`}>
+                  Staged files only · local commit. Hooks and signing are not run.
+                </p>
+              </form>
+              {conflicted && (
+                <p className="git-preview-notice" role="status">
+                  Resolve merge conflicts in Terminal or your editor first.
+                </p>
+              )}
+              {(['staged', 'changes'] as const).map((group) => (
+                <GitChangeList
+                  key={group}
+                  group={group}
+                  files={ready[group]}
+                  view={view}
+                  disabled={busy || conflicted}
+                  select={(group, path) => change((previous) => ({ ...previous, group, path }))}
+                  mutate={(action, paths) => {
+                    void mutate({ action, paths, revision: ready.revision })
+                  }}
+                />
+              ))}
+            </div>
+            <div className="git-diff-preview">
+              {selected ? (
+                <>
+                  <div className="git-preview-heading">
+                    <div>
+                      <strong title={selected.path}>{selected.path}</strong>
+                      <small>
+                        {groupLabels[view.group]} ·{' '}
+                        {statusLabels[selected.status] ?? selected.status}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Copy Git diff"
+                      title="Copy Git diff"
+                      disabled={!preview || preview.limited}
+                      onClick={() => {
+                        if (preview)
+                          void window.cohort
+                            .copy(preview.patch)
+                            .catch((error: unknown) => report(errorMessage(error)))
+                      }}
+                    >
+                      <Copy size={14} />
+                    </button>
+                  </div>
+                  {preview?.limited ? (
+                    <div className="workbench-empty-note" role="status">
+                      <FileDiff size={28} />
+                      <h3>Diff too large to preview</h3>
+                      <p>
+                        Previews are limited to 512 KiB and 5,000 lines. Review this file in
+                        Terminal.
+                      </p>
+                      <button type="button" onClick={terminal}>
+                        Open Terminal
+                      </button>
+                    </div>
+                  ) : preview ? (
+                    <GitDiffPreview diff={preview} />
+                  ) : (
+                    <div className="workbench-empty-note" role="status">
+                      {readError
+                        ? 'Diff could not be loaded. Refresh to try again.'
+                        : 'Loading diff…'}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="workbench-empty-note git-diff-welcome" role="status">
+                  <GitCompareArrows size={30} />
+                  <h3>
+                    {ready.staged.length || ready.changes.length
+                      ? 'Review your changes'
+                      : 'Working tree clean'}
+                  </h3>
+                  <p>
+                    {ready.staged.length || ready.changes.length
+                      ? 'Select a file to compare its changes. Stage only what you want to commit.'
+                      : 'There are no staged or unstaged changes in this working directory.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "investigation",
+  "title": "The first order of a session is missing from the audit log",
+  "prompt": "The audit log is missing the first order of every session; later orders are recorded. The welcome email for the first order is still sent, and nothing throws. Find out why the audit entry is lost, fix the cause where it originates rather than by reordering the plugins in src/app.js, and add a regression test. Keep the existing tests passing."
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "Back-to-back bookings are rejected",
+  "prompt": "Back-to-back meetings are rejected: a room booked 09:00-10:00 cannot be booked 10:00-11:00, even though bookings are documented as half-open intervals. Fix this in src/booking.js without allowing real double bookings, and keep the existing tests passing."
+}

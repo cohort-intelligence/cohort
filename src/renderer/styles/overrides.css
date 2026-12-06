@@ -1,0 +1,216 @@
+.sidebar.collapsed {
+  padding: calc(var(--chrome-height) + 12px) 7px 18px;
+  align-items: center;
+  gap: 16px;
+  overflow: hidden;
+}
+.sidebar.collapsed .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.sidebar.collapsed .sidebar-expand-button {
+  color: var(--muted);
+}
+.sidebar.collapsed .sidebar-footer {
+  align-self: stretch;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  padding: 10px 0 0;
+}
+.discussion-list {
+  min-height: 0;
+  max-height: none;
+  flex: 1;
+  align-content: start;
+}
+.composer-toolbar,
+.composer-options {
+  flex-wrap: wrap;
+}
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.context-chip button,
+.model-label {
+  font-size: 12px;
+}
+.context-file-list {
+  width: 360px;
+  max-width: calc(100vw - 80px);
+}
+.context-search {
+  width: 100%;
+}
+.context-file-list .checkbox {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.context-results {
+  margin: 10px 0;
+  font-size: 12px;
+}
+.context-chips {
+  max-height: 100px;
+  overflow-y: auto;
+}
+.context-chip {
+  min-width: 0;
+  max-width: 100%;
+}
+.context-chip > button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-card .muted,
+.agent-run,
+.field,
+.checkbox {
+  font-size: 12px;
+}
+.archived-topics {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+.archived-topics-heading,
+.archived-topics-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.archived-topics-heading {
+  margin-bottom: 12px;
+}
+.archived-topics-heading h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.archived-topics > p {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+.archived-topic {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  margin: 7px 0;
+  padding: 12px 14px;
+  gap: 10px;
+  border-radius: 8px;
+  background: transparent;
+}
+.archived-topic > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.archived-topic > span:not(.muted) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.archived-topic > .muted {
+  margin-left: auto;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.archive-heading {
+  padding: 20px 28px 0;
+  flex-shrink: 0;
+  max-height: 45%;
+  overflow-y: auto;
+}
+.archive-heading h2 {
+  margin: 10px 0;
+}
+.archive-empty {
+  padding: 25px 28px;
+}
+.evidence-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.evidence-header > .section-heading > strong {
+  flex: 1;
+  min-width: 0;
+}
+.evidence-header > .section-heading {
+  flex-wrap: wrap;
+}
+.evidence-header-actions {
+  margin-left: auto;
+}
+.evidence-expand-toggle {
+  font-size: 12px;
+}
+.evidence-scope {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 4px 0 10px;
+}
+.evidence-preview-header {
+  flex-wrap: wrap;
+}
+.evidence-preview-path {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.evidence-code-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.evidence-code-scroll > div {
+  min-width: max-content;
+}
+.evidence-code-scroll code {
+  white-space: pre;
+}
+.evidence-body .code-preview,
+.evidence-body .file-row,
+.evidence-empty-results {
+  font-size: 12px;
+}
+.workspace-body.evidence-expanded > .work-area,
+.workspace-body.evidence-expanded > .conversation-dock > .composer-wrap {
+  display: none;
+}
+.workspace-body.evidence-expanded > .evidence-pane {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  width: 100% !important;
+  flex: 1;
+  min-width: 0;
+}
+.workspace-body.evidence-expanded > .evidence-pane > .pane-resizer {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .workspace-body.has-evidence > .work-area,
+  .workspace-body.has-evidence > .conversation-dock > .composer-wrap {
+    display: none;
+  }
+  .workspace-body.has-evidence > .evidence-pane {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100% !important;
+    flex: 1;
+    min-width: 0;
+  }
+  .workspace-body.has-evidence .evidence-expand-toggle,
+  .workspace-body.has-evidence > .evidence-pane > .pane-resizer {
+    display: none;
+  }
+}
+@media (max-height: 650px) {
+  .sidebar-section {
+    margin-top: 8px;
+  }
+}

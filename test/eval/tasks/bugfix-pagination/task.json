@@ -1,0 +1,5 @@
+{
+  "kind": "bugfix",
+  "title": "Pagination skips the first page and drops the last partial page",
+  "prompt": "Users report that the first page of results is skipped and that a final, partially filled page never appears. `paginate(items, page, pageSize)` in src/paginate.mjs takes a 1-based page number. Fix it so page 1 starts at the first item, `totalPages` counts a partial last page, and `hasNext` is true only when a later page exists. An empty list has exactly one empty page. A page past the end returns no items. Keep the existing argument validation and the existing tests passing."
+}

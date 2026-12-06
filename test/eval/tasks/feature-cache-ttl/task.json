@@ -1,0 +1,5 @@
+{
+  "kind": "feature",
+  "title": "Expiring cache entries",
+  "prompt": "Add optional expiry to the Cache class in src/cache.js. The constructor accepts two new options: ttl, a number of milliseconds, and now, a function returning the current time in milliseconds (default Date.now). An entry is gone once ttl milliseconds or more have passed since it was last set: get returns undefined, has returns false and size does not count it. Setting a key again restarts its ttl; reading it does not. Without ttl, entries never expire and the existing least-recently-used eviction must keep working. Add tests for the new behavior."
+}

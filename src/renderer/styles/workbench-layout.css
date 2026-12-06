@@ -1,0 +1,250 @@
+.workspace-header-main {
+  display: flex;
+  align-items: safe center;
+  justify-content: space-between;
+  gap: 12px;
+  min-inline-size: 0;
+  flex: 1;
+}
+.workspace-header[data-workbench-mode] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--workbench-width);
+  gap: 1px;
+  padding: 0;
+}
+.workspace-header[data-workbench-mode] .workspace-header-main {
+  padding-inline: calc(20px + var(--window-controls-start)) 16px;
+}
+.workspace-header[data-workbench-mode] .header-actions {
+  gap: 3px;
+}
+.workspace-header[data-workbench-mode] .header-actions > .icon-button > span,
+.workspace-header[data-workbench-mode] .workbench-tool-picker > span,
+.workspace-header[data-workbench-mode] .workbench-tool-picker > .lucide-chevron-down {
+  display: none;
+}
+.workspace-header[data-workbench-mode] .header-title > .muted,
+.workspace-header[data-workbench-mode] .header-title > .separator {
+  display: none;
+}
+.workspace-header[data-workbench-mode] .source-workspace-button {
+  max-inline-size: 100px;
+}
+.workspace-header[data-workbench-mode] .source-workspace-button > .muted {
+  display: none;
+}
+.workspace-header[data-workbench-mode='compact'],
+.workspace-header[data-workbench-mode='expanded'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace-header[data-workbench-mode='compact'] > .workspace-header-main,
+.workspace-header[data-workbench-mode='expanded'] > .workspace-header-main {
+  display: none;
+}
+.workbench-header {
+  min-inline-size: 0;
+  block-size: var(--chrome-height);
+  display: flex;
+  align-items: safe center;
+  gap: 2px;
+  padding-inline: 8px calc(8px + var(--window-controls-end));
+  container: tool-header / inline-size;
+}
+.workbench-header-actions,
+.workbench-tab-strip,
+.workbench-tabs,
+.workbench-tab {
+  display: flex;
+  align-items: safe center;
+  min-inline-size: 0;
+}
+.workbench-header-actions {
+  gap: 2px;
+  flex-shrink: 0;
+}
+.workbench-header button {
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  -webkit-app-region: no-drag;
+}
+.workbench-tabs {
+  flex: 1;
+  gap: 4px;
+  padding-block: 4px;
+}
+.workbench-tab-strip {
+  flex: 1;
+  gap: 4px;
+}
+.workbench-tab {
+  border-radius: 8px;
+  padding-inline: 2px;
+  flex: 1 1 0;
+  max-inline-size: 160px;
+  color: var(--muted);
+  container: tool-tab / inline-size;
+}
+.workbench-tab:is(.active, :hover, :focus-within) {
+  background: var(--hover);
+  color: var(--text);
+}
+.workbench-tab .workbench-tab-button {
+  flex: 1;
+  gap: 4px;
+  min-inline-size: 0;
+  padding-inline: 4px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+.workbench-tab-button > svg {
+  flex-shrink: 0;
+}
+.workbench-tab-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workbench-tab-ordinal {
+  display: none;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workbench-tab .workbench-tab-close {
+  flex: 0 0 24px;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 3px;
+  border-radius: 5px;
+  opacity: 0;
+}
+.workbench-tab:is(.active, :hover, :focus-within) .workbench-tab-close {
+  opacity: 0.7;
+}
+.workbench-tab .workbench-tab-close:hover {
+  opacity: 1;
+  background: var(--raised);
+}
+.workbench-tabs-more {
+  flex: 0 0 32px;
+  padding-inline: 3px;
+}
+.workbench-tool-menu {
+  inset: auto;
+  position: fixed;
+  position-area: block-end span-inline-start;
+  margin: 6px 0;
+  min-inline-size: 240px;
+  padding: 5px;
+  color: var(--text);
+  background: var(--acrylic-popup);
+  backdrop-filter: var(--surface-blur);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--popup-shadow);
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+  -webkit-app-region: no-drag;
+}
+.workbench-tool-menu:popover-open {
+  display: grid;
+}
+.workbench-tool-menu button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  justify-items: start;
+  gap: 2px 10px;
+  min-block-size: 52px;
+  padding: 9px 10px;
+  background: transparent;
+  border: 0;
+  text-align: start;
+}
+.workbench-tool-menu svg {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.workbench-tool-menu small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 11px;
+}
+.workbench-tabs-menu {
+  min-inline-size: 220px;
+  max-inline-size: calc(100dvi - 16px);
+  max-block-size: min(400px, calc(100dvb - 96px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.workbench-tabs-menu button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 32px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.workbench-tabs-menu button > span {
+  flex: 1;
+}
+.workspace-body[data-workbench-mode='split'] {
+  grid-template-columns: minmax(0, 1fr) var(--workbench-width);
+  column-gap: 1px;
+}
+.workbench-pane {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.workbench-pane::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1px;
+  inline-size: 1px;
+  background: var(--border);
+}
+.workspace-body[data-workbench-mode='compact'],
+.workspace-body[data-workbench-mode='expanded'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace-body[data-workbench-mode='compact'] > .work-area,
+.workspace-body[data-workbench-mode='compact'] > .conversation-dock,
+.workspace-body[data-workbench-mode='expanded'] > .work-area,
+.workspace-body[data-workbench-mode='expanded'] > .conversation-dock {
+  display: none;
+}
+.workspace-body[data-workbench-mode='compact'] > .workbench-pane,
+.workspace-body[data-workbench-mode='expanded'] > .workbench-pane {
+  grid-column: 1;
+}
+.workbench-tool-panel,
+.workbench-files,
+.workbench-file-columns,
+.workbench-file-preview,
+.workbench-tree-pane,
+.terminal-host {
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+.workbench-tool-panel,
+.workbench-files,
+.workbench-file-preview,
+.workbench-tree-pane,
+.terminal-host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}

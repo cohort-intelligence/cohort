@@ -1,0 +1,5 @@
+{
+  "kind": "feature",
+  "title": "Inline values, negated flags and the -- terminator",
+  "prompt": "Extend parseArgs in src/args.js with three pieces of common command-line syntax. (1) --name=value sets the option to everything after the first \"=\", which may be empty or contain further \"=\" characters. (2) --no-name sets the option name to false. (3) A bare -- ends option parsing: every later argument is positional, even if it starts with --. The existing --name value and bare --flag forms must keep working. Add tests for the new syntax."
+}

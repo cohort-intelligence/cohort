@@ -1,0 +1,100 @@
+.structured-diff,
+.diff-change-summary,
+.diff-selected-file,
+.diff-file-navigation {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.diff-change-summary {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.diff-change-summary p,
+.diff-selected-file p {
+  margin: 6px 0 0;
+}
+
+.diff-change-summary strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.diff-line-counts,
+.diff-special-summary,
+.diff-limitation,
+.diff-selected-path {
+  overflow-wrap: anywhere;
+}
+
+.diff-limitation {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.diff-file-navigation {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 10px;
+  font-size: 12px;
+}
+
+.diff-file-navigation select {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.diff-selected-file {
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.diff-selected-path {
+  white-space: normal;
+}
+
+.structured-diff .structured-diff-lines {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-top: 10px;
+  padding: 0;
+}
+
+.structured-diff-lines .diff-row,
+.structured-diff-lines .diff-position-heading {
+  line-height: 1.6;
+}
+
+.structured-diff-lines .diff-position-heading {
+  color: var(--muted);
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.structured-diff-lines .line-number {
+  flex: 0 0 var(--diff-gutter-width);
+  width: var(--diff-gutter-width);
+  min-width: var(--diff-gutter-width);
+  padding-right: 7px;
+  border-right: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.structured-diff-lines code {
+  padding: 0 8px;
+}
+
+.structured-diff-lines .metadata,
+.structured-diff-lines .marker,
+.structured-diff-lines .hunk {
+  color: var(--muted);
+}
+
+.structured-diff-lines .hunk {
+  background: var(--raised);
+}

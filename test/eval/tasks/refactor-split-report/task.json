@@ -1,0 +1,5 @@
+{
+  "kind": "refactor",
+  "title": "Split the report module by responsibility",
+  "prompt": "src/report.js mixes money formatting, order totals and text layout. Split it without changing behavior: move formatCurrency and padColumns to a new src/format.js, move summarize to a new src/totals.js, and leave renderReport in src/report.js. Existing callers import summarize and formatCurrency from src/report.js, so report.js must keep exporting them by re-exporting from the new modules instead of defining them. The rendered report must stay byte-for-byte identical and the existing tests must keep passing."
+}

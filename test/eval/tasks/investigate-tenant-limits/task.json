@@ -1,0 +1,5 @@
+{
+  "kind": "investigation",
+  "title": "Tenants inherit another tenant's limits",
+  "prompt": "Support reports that after a tenant with custom limits is created, tenants created later without any overrides get that first tenant's limits and feature flags instead of the documented defaults. Restarting the process fixes it until the next custom tenant. Find the cause, fix it at its source rather than in the caller that shows the symptom, and add a regression test. Creating a tenant must not change the defaults or the overrides object that was passed in. Keep the existing tests passing."
+}
