@@ -6,6 +6,7 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       platform: { type: 'string' },
+      version: { type: 'string' },
       install: { type: 'boolean' },
       'no-install': { type: 'boolean' },
       help: { type: 'boolean' },
@@ -13,11 +14,12 @@ async function main(): Promise<void> {
   })
   if (values.help) {
     console.log(
-      'Usage: npm run pack:mac -- [--no-install]\n' +
-        '       npm run pack:win-x64 -- [--no-install]\n' +
+      'Usage: npm run pack:mac -- [--no-install] [--version <semver>]\n' +
+        '       npm run pack:win-x64 -- [--no-install] [--version <semver>]\n' +
         'Build and smoke-test, stop old Cohort instances, replace the per-user installation,\n' +
         'then remove older verified releases for this platform. App data is retained.\n' +
         '--no-install only packages and replaces old release outputs; the installed app is untouched.\n' +
+        '--version overrides the packaged app version without modifying package.json.\n' +
         '--install is accepted for compatibility and is already the default.',
     )
     return
@@ -41,6 +43,7 @@ async function main(): Promise<void> {
     platform,
     arch,
     install: !values['no-install'],
+    ...(values.version ? { versionOverride: values.version } : {}),
   })
 }
 

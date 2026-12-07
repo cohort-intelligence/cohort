@@ -46,13 +46,36 @@ export async function runPackagingStages(stages: PackagingStages, install: boole
   }
 }
 
+export function builderArguments(options: {
+  cliPath: string
+  args: string[]
+  arch: PackageArch
+  root: string
+  output: string
+  versionOverride?: string
+}): string[] {
+  return [
+    options.cliPath,
+    ...options.args,
+    `--${options.arch}`,
+    '--publish',
+    'never',
+    `--config.extends=${join(options.root, 'electron-builder.yml')}`,
+    `--config.directories.output=${options.output}`,
+    ...(options.versionOverride
+      ? [`--config.extraMetadata.version=${options.versionOverride}`]
+      : []),
+  ]
+}
+
 export async function packageDesktop(options: {
   root: string
   platform: PackagePlatform
   arch: PackageArch
   install: boolean
+  versionOverride?: string
 }): Promise<void> {
-  const { root, platform, arch, install } = options
+  const { root, platform, arch, install, versionOverride } = options
   const npmCli = process.env.npm_execpath
   if (!npmCli) throw new Error('Run packaging with npm run pack:mac or npm run pack:win-x64.')
   const runNpm = (args: string[], environment: NodeJS.ProcessEnv = {}): void =>
@@ -60,10 +83,11 @@ export async function packageDesktop(options: {
       cwd: root,
       env: { ...process.env, ...environment },
     })
+  const packageVersion = z
+    .object({ version: releaseMetadataSchema.shape.version })
+    .parse(JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))).version
   const metadata = releaseMetadataSchema.parse({
-    ...z
-      .object({ version: releaseMetadataSchema.shape.version })
-      .parse(JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))),
+    version: versionOverride ?? packageVersion,
     revision: execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
       cwd: root,
       encoding: 'utf8',
@@ -105,15 +129,14 @@ export async function packageDesktop(options: {
     const builder = (args: string[]): Promise<void> =>
       runBuilder(
         process.execPath,
-        [
-          require.resolve('electron-builder/cli.js'),
-          ...args,
-          `--${arch}`,
-          '--publish',
-          'never',
-          `--config.extends=${join(root, 'electron-builder.yml')}`,
-          `--config.directories.output=${output}`,
-        ],
+        builderArguments({
+          cliPath: require.resolve('electron-builder/cli.js'),
+          args,
+          arch,
+          root,
+          output,
+          versionOverride,
+        }),
         { cwd: root },
       )
     const smokeTest = (path: string): void =>

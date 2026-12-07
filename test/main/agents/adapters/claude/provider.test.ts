@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { version as packageVersion } from '../../../../../package.json'
 import { agentRequest } from '../../../../support/agent-runtime'
 import {
   ANTHROPIC_BASE_URL,
@@ -36,7 +37,7 @@ describe('Claude Code Provider isolation', () => {
       HOME: 'keep-home',
       CLAUDE_CONFIG_DIR: 'native-account',
       ANTHROPIC_BASE_URL,
-      CLAUDE_AGENT_SDK_CLIENT_APP: 'cohort-desktop/0.1.0',
+      CLAUDE_AGENT_SDK_CLIENT_APP: `cohort-desktop/${packageVersion}`,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     })
     expect(inherited.ANTHROPIC_API_KEY).toBe('stale')

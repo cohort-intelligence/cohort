@@ -4,7 +4,11 @@ import { PassThrough } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runBuilder } from '../../../scripts/packaging/commands'
-import { runPackagingStages, type PackagingStages } from '../../../scripts/packaging/pipeline'
+import {
+  builderArguments,
+  runPackagingStages,
+  type PackagingStages,
+} from '../../../scripts/packaging/pipeline'
 
 vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
@@ -192,6 +196,29 @@ describe('shared desktop packaging pipeline', () => {
     await runPackagingStages(f.pipeline, false)
     expect(f.observed).toEqual(
       order.filter((name) => !['installApp', 'verifyInstallation'].includes(name)),
+    )
+  })
+
+  it('passes extraMetadata.version to electron-builder only when versionOverride is provided', () => {
+    const base = builderArguments({
+      cliPath: 'builder.js',
+      args: ['--win', '--dir'],
+      arch: 'x64',
+      root: 'repo',
+      output: 'out',
+    })
+    expect(base.some((arg) => arg.startsWith('--config.extraMetadata.version='))).toBe(false)
+
+    const overridden = builderArguments({
+      cliPath: 'builder.js',
+      args: ['--mac', '--dir'],
+      arch: 'arm64',
+      root: 'repo',
+      output: 'out',
+      versionOverride: '0.2.0-feat-ci.202612071530.g7dac11',
+    })
+    expect(overridden).toContain(
+      '--config.extraMetadata.version=0.2.0-feat-ci.202612071530.g7dac11',
     )
   })
 })

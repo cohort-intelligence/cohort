@@ -1,4 +1,5 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
+import { version as clientVersion } from '../../../../../package.json'
 import type { AgentRequest } from '../../runtime/interfaces/runtime'
 import { reasoningEffortSchema } from '../../../../shared/contracts'
 import { providerProcessEnvironment } from '../../../providers/environment'
@@ -58,7 +59,7 @@ export function claudeEnvironment(
   env.ANTHROPIC_BASE_URL = url.href.replace(/\/$/, '')
   if (apiKey)
     env[endpoint?.authType === 'bearer' ? 'ANTHROPIC_AUTH_TOKEN' : 'ANTHROPIC_API_KEY'] = apiKey
-  env.CLAUDE_AGENT_SDK_CLIENT_APP = 'cohort-desktop/0.1.0'
+  env.CLAUDE_AGENT_SDK_CLIENT_APP = `cohort-desktop/${clientVersion}`
   env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
   return env
 }
