@@ -8,7 +8,7 @@ const RELEASE_PREFIX = `${BRAND.displayName}-`
 
 export const releaseMetadataSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/),
-  revision: z.string().regex(/^[a-f0-9]{7,40}$/),
+  revision: z.string().regex(/^[a-f0-9]{7,64}$/),
   dirty: z.boolean(),
   builtAt: z.iso.datetime(),
   platform: z.enum(['darwin', 'win-x64']),

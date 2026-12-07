@@ -45,12 +45,12 @@ describe('release version helpers', () => {
   it('builds UTC preview versions with sanitized branch, timestamp, and g-prefixed 6-char sha', () => {
     const date = new Date(Date.UTC(2026, 11, 7, 14, 5, 59))
     expect(formatUtcTimestamp(date)).toBe('202612071405')
-    // Leading-zero numeric SHA prefix remains valid SemVer because of the "g" prefix.
+    // Leading-zero numeric SHA prefix (including 64-char Git SHA-256) remains valid SemVer because of the "g" prefix.
     expect(
       buildPreviewVersion({
         baseVersion: '0.2.0-rc.1',
         branch: 'feat/OAuth_Login',
-        sha: '012345abcdef',
+        sha: '012345abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123',
         date,
       }),
     ).toBe('0.2.0-feat-oauth-login.202612071405.g012345')

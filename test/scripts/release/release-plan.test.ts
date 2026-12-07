@@ -28,7 +28,7 @@ const releasedChangelog = `# Changelog
 - Stable release feature.
 `
 
-const sha = '7dac11d9876543210abcdef1234567890abcdef0'
+const sha = '8ba569f81af1178e12df111a9bfb832013078968aa46f166ecc5a268042111f3'
 
 describe('release plan resolution', () => {
   it('resolves main branch releases without suffix and requires matching changelog entries for stable versions', () => {
@@ -87,12 +87,12 @@ describe('release plan resolution', () => {
     })
     expect(defaultPlan).toMatchObject({
       mode: 'preview',
-      version: '0.2.0-feat-new-ui.202612071530.g7dac11',
-      tag: 'v0.2.0-feat-new-ui.202612071530.g7dac11',
+      version: '0.2.0-feat-new-ui.202612071530.g8ba569',
+      tag: 'v0.2.0-feat-new-ui.202612071530.g8ba569',
       prerelease: true,
       shouldCreateRelease: false,
-      winAssetName: 'Cohort-0.2.0-feat-new-ui.202612071530.g7dac11-win-x64-Setup.exe',
-      macAssetName: 'Cohort-0.2.0-feat-new-ui.202612071530.g7dac11-mac-arm64.zip',
+      winAssetName: 'Cohort-0.2.0-feat-new-ui.202612071530.g8ba569-win-x64-Setup.exe',
+      macAssetName: 'Cohort-0.2.0-feat-new-ui.202612071530.g8ba569-mac-arm64.zip',
     })
 
     const optInPlan = resolveReleasePlan({

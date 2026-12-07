@@ -7,7 +7,7 @@ export const SEMVER_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?$/
 
 const CORE_VERSION_PATTERN = /^(\d+\.\d+\.\d+)/
-const HEX_SHA_PATTERN = /^[0-9a-f]{6,40}$/i
+const HEX_SHA_PATTERN = /^[0-9a-f]{6,64}$/i
 
 export function isValidSemver(version: string): boolean {
   return SEMVER_PATTERN.test(version)
