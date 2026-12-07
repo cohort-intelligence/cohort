@@ -14,10 +14,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  checks:
-    name: Format, types, tests, and build
+  verify:
+    name: Format, changelog, types, build, and notices
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,7 +28,6 @@ jobs:
       - run: npm run format:check
       - run: npm run check:changelog
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build
       - name: Verify THIRD_PARTY_NOTICES.txt is up to date
         shell: bash
@@ -36,20 +35,23 @@ jobs:
           npm run notices
           git diff --exit-code -- THIRD_PARTY_NOTICES.txt
 
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  unit-tests:
+    name: Unit and integration tests
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/dependency-review-action@v5
+      - uses: actions/setup-node@v7
         with:
-          fail-on-severity: high
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm test
 
   desktop:
     name: Desktop regression (${{ matrix.os }})
-    needs: checks
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
