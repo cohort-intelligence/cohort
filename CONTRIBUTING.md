@@ -62,6 +62,7 @@ domains under [src/](./src/).
 | Production bundle build              | `npm run build`                                |
 | Desktop Electron E2E (after `build`) | `npm run test:desktop`                         |
 | Packaging pipeline tests             | `npm run test:packaging`                       |
+| Changelog & version sync check       | `npm run check:changelog`                      |
 | Code formatting check                | `npm run format:check`                         |
 | Code formatting (Prettier)           | `npm run format`                               |
 

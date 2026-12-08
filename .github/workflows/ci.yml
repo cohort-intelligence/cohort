@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 permissions:
@@ -9,19 +11,61 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  checks:
-    name: Types and unit tests
+  verify:
+    name: Format, changelog, types, build, and notices
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
           cache: npm
       - run: npm ci
+      - run: npm run format:check
+      - run: npm run check:changelog
       - run: npm run typecheck
+      - run: npm run build
+      - name: Verify THIRD_PARTY_NOTICES.txt is up to date
+        shell: bash
+        run: |
+          npm run notices
+          git diff --exit-code -- THIRD_PARTY_NOTICES.txt
+
+  unit-tests:
+    name: Unit and integration tests
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
       - run: npm test
+
+  desktop:
+    name: Desktop regression (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run core desktop regressions
+        shell: bash
+        run: npm run test:desktop -- "(reading|error-summary|slash-commands)[.]desktop[.]spec[.]ts"

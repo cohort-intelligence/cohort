@@ -465,8 +465,10 @@ describe('WorkspaceController discussions and configuration', () => {
     await expect(
       f.controller.command({ type: 'set-context', discussionId: f.discussionId, paths: [] }),
     ).rejects.toThrow(/Stop/)
+    const withoutRunning = defaultTeam()
+    withoutRunning.members[0] = { ...withoutRunning.members[0]!, id: 'replacement' }
     await expect(
-      f.controller.command({ type: 'save-team', projectId: f.projectId, team: defaultTeam() }),
+      f.controller.command({ type: 'save-team', projectId: f.projectId, team: withoutRunning }),
     ).rejects.toThrow(/Stop/)
     await expect(
       f.controller.command({

@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+<!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+
 ### Added
 
 - Desktop coding workspace built with Electron, React, and TypeScript for

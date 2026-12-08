@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { version as clientVersion } from '../../../../../package.json'
 import { ModelProviderAdapter } from '../../../providers/model-provider'
 import type { ModelAccountStatus, ModelLoginHint } from '../../../../shared/model-connections'
 import { untilAborted } from '../../runtime/cancellation'
@@ -109,7 +110,7 @@ export class CodexAccount extends ModelProviderAdapter {
     const pending = (async () => {
       z.object({ userAgent: z.string() }).parse(
         await client.request('initialize', {
-          clientInfo: { name: 'cohort-desktop', version: '0.1.0' },
+          clientInfo: { name: 'cohort-desktop', version: clientVersion },
           capabilities: { experimentalApi: true, requestAttestation: false },
         }),
       )

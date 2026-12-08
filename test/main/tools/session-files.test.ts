@@ -8,6 +8,7 @@ import { ToolAgentRuntime } from '../../../src/main/tools/agent-runtime'
 import { WorkspaceStore } from '../../../src/main/workspace/store'
 import { createAgentRequest } from '../../../src/main/agents/configuration/request'
 import { personalProject, PERSONAL_SPACE_ID } from '../../../src/shared/personal'
+import { BUILTIN_PROVIDERS } from '../../../src/shared/tool-settings'
 import type {
   AgentRequest,
   AgentRuntime,
@@ -218,7 +219,7 @@ describe('SessionFileStore and session scratch isolation', () => {
     }
   })
 
-  it('enables tooling and non-Git built-ins in createAgentRequest for Instant', () => {
+  it('enables tooling and all built-ins in createAgentRequest for Instant', () => {
     const project = personalProject('/tmp/scratch/personal')
     project.team.plugins.push({
       id: 'skill-a',
@@ -243,7 +244,7 @@ describe('SessionFileStore and session scratch isolation', () => {
       [],
     )
     expect(req.tooling?.enabled).toBe(true)
-    expect(req.tooling?.settings.builtins).toEqual(['fetch', 'shell'])
+    expect(req.tooling?.settings.builtins).toEqual([...BUILTIN_PROVIDERS])
     expect(req.plugins.map((p) => p.id)).toEqual(['skill-a'])
     expect(req.systemPrompt).toContain('session_file_write')
     expect(req.systemPrompt).toContain('/tmp/scratch/personal/d1')
