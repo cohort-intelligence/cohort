@@ -11,6 +11,9 @@ input.on('line', (line) => {
     case 'fixture/descendant': {
       const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)'], {
         stdio: ['ignore', 'inherit', 'inherit'],
+        // Bypass libuv's Windows kill-on-close job so the child can outlive its
+        // parent with inherited stdio open, as it can with native Codex.
+        detached: process.platform === 'win32',
         windowsHide: true,
       })
       if (request.params?.exitOnEof) input.once('close', () => process.exit(0))

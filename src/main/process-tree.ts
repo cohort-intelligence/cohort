@@ -39,7 +39,7 @@ $start = [DateTimeOffset]::FromUnixTimeMilliseconds(${startedAt - WINDOWS_CLOCK_
 $end = [DateTimeOffset]::FromUnixTimeMilliseconds(${ownedUntil + WINDOWS_CLOCK_MARGIN_MS}).UtcDateTime
 $taskkill = Join-Path $env:SystemRoot 'System32\\taskkill.exe'
 $failures = @()
-foreach ($child in (Get-CimInstance Win32_Process -Filter 'ParentProcessId = ${pid}' -Property ProcessId)) {
+foreach ($child in @(Get-CimInstance Win32_Process -Filter 'ParentProcessId = ${pid}' -Property ProcessId)) {
   $target = $null
   try {
     $target = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
@@ -49,7 +49,11 @@ foreach ($child in (Get-CimInstance Win32_Process -Filter 'ParentProcessId = ${p
     if ($created -lt $start -or $created -gt $end) { continue }
     $filter = 'ParentProcessId = ${pid} AND ProcessId = ' + $child.ProcessId
     if (-not (Get-CimInstance Win32_Process -Filter $filter -Property ProcessId)) { continue }
-    & $taskkill /PID $child.ProcessId /T /F | Out-Null
+    # Captured native stderr can stop taskkill early in Windows PowerShell 5.1.
+    & {
+      $ErrorActionPreference = 'Continue'
+      & $taskkill /PID $child.ProcessId /T /F | Out-Null
+    }
     if ($LASTEXITCODE -ne 0) { throw ('taskkill exited with code ' + $LASTEXITCODE) }
   } catch {
     $detail = $_.Exception.Message

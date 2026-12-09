@@ -60,7 +60,9 @@ describe('Windows process tree termination', () => {
     expect(execute).toHaveBeenCalledWith(
       powershell,
       expect.arrayContaining([
-        expect.stringContaining("Get-CimInstance Win32_Process -Filter 'ParentProcessId = 42'"),
+        expect.stringContaining(
+          "foreach ($child in @(Get-CimInstance Win32_Process -Filter 'ParentProcessId = 42' -Property ProcessId))",
+        ),
         expect.stringContaining('FromUnixTimeMilliseconds(900)'),
         expect.stringContaining('FromUnixTimeMilliseconds(2100)'),
       ]),
