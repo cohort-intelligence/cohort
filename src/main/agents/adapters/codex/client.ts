@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { errorMessage } from '../../../../shared/contracts'
+import { terminateProcessTree } from '../../../process-tree'
 
 export const CODEX_MESSAGE_LIMIT = 32 * 1024 * 1024
 const MAX_QUEUED_MESSAGES = 1024
@@ -109,6 +110,7 @@ export class CodexClient implements CodexSession {
         cwd: options.cwd,
         env: options.env,
         stdio: 'pipe',
+        detached: process.platform !== 'win32',
         windowsHide: true,
       },
     )
@@ -188,24 +190,26 @@ export class CodexClient implements CodexSession {
     this.closing ??= Promise.resolve().then(async () => {
       this.fail(new Error('Codex app-server is closed.'))
       this.process.stdin.end()
-      const kill = setTimeout(() => this.process.kill('SIGKILL'), 2000)
-      let timer: ReturnType<typeof setTimeout> | undefined
-      try {
-        await Promise.race([
-          this.exited,
-          new Promise<never>((_resolve, reject) => {
-            timer = setTimeout(
-              () => reject(new Error('Codex app-server did not stop after cancellation.')),
-              10_000,
-            )
-          }),
-        ])
-      } finally {
-        clearTimeout(kill)
-        clearTimeout(timer)
-      }
+      if (await this.waitForExit(2000)) return
+      await terminateProcessTree(this.process)
+      if (!(await this.waitForExit(8000)))
+        throw new Error('Codex app-server did not stop after cancellation.')
     })
     return this.closing
+  }
+
+  private async waitForExit(milliseconds: number): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        this.exited.then(() => true),
+        new Promise<false>((resolve) => {
+          timer = setTimeout(() => resolve(false), milliseconds)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private write(value: unknown): Promise<void> {

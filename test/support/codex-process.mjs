@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
@@ -6,6 +7,15 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   switch (request.method) {
     case 'fixture/hang':
       break
+    case 'fixture/descendant': {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 10_000)'], {
+        stdio: ['ignore', 'inherit', 'inherit'],
+        windowsHide: true,
+      })
+      setInterval(() => {}, 10_000)
+      send({ id: request.id, result: { pid: child.pid } })
+      break
+    }
     case 'fixture/invalid':
       process.stdout.write('{not-json}\n')
       break

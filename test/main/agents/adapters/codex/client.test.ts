@@ -1,6 +1,6 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   bundledCodexExecutable,
   CodexClient,
@@ -108,4 +108,25 @@ describe('bounded Codex JSON-RPC transport', () => {
       await waiting
       await expect(client.request('fixture/echo', {})).rejects.toThrow('closed')
     }))
+
+  it('terminates descendant processes holding stdio open when closing', async () => {
+    let descendantPid: number | undefined
+    try {
+      await withClient(async (client) => {
+        const response = (await client.request('fixture/descendant', {})) as { pid?: number }
+        expect(typeof response.pid).toBe('number')
+        descendantPid = response.pid
+        await client.close()
+        await vi.waitFor(() => expect(() => process.kill(descendantPid!, 0)).toThrow())
+      })
+    } finally {
+      if (descendantPid !== undefined) {
+        try {
+          process.kill(descendantPid, 'SIGKILL')
+        } catch {
+          // Process already exited.
+        }
+      }
+    }
+  }, 15_000)
 })
