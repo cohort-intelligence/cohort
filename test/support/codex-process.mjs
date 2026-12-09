@@ -2,18 +2,20 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
-createInterface({ input: process.stdin }).on('line', (line) => {
+const input = createInterface({ input: process.stdin })
+input.on('line', (line) => {
   const request = JSON.parse(line)
   switch (request.method) {
     case 'fixture/hang':
       break
     case 'fixture/descendant': {
-      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 10_000)'], {
+      const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)'], {
         stdio: ['ignore', 'inherit', 'inherit'],
         windowsHide: true,
       })
-      setInterval(() => {}, 10_000)
-      send({ id: request.id, result: { pid: child.pid } })
+      if (request.params?.exitOnEof) input.once('close', () => process.exit(0))
+      else setInterval(() => {}, 10_000)
+      send({ id: request.id, result: { pid: child.pid, parentPid: process.pid } })
       break
     }
     case 'fixture/invalid':

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { errorMessage } from '../../../../shared/contracts'
-import { terminateProcessTree } from '../../../process-tree'
+import { terminateProcessTree, trackProcessTree } from '../../../process-tree'
 
 export const CODEX_MESSAGE_LIMIT = 32 * 1024 * 1024
 const MAX_QUEUED_MESSAGES = 1024
@@ -114,6 +114,7 @@ export class CodexClient implements CodexSession {
         windowsHide: true,
       },
     )
+    trackProcessTree(this.process)
     this.exited = new Promise<void>((resolve) => {
       this.process.once('close', (code, signal) => {
         if (!this.closing)
@@ -124,8 +125,11 @@ export class CodexClient implements CodexSession {
           )
         resolve()
       })
+      this.process.on('error', (error) => {
+        this.fail(error)
+        if (this.process.pid === undefined) resolve()
+      })
     })
-    this.process.on('error', (error) => this.fail(error))
     this.process.stdin.on('error', (error) => {
       if (!this.closing) this.fail(error)
     })
@@ -191,9 +195,19 @@ export class CodexClient implements CodexSession {
       this.fail(new Error('Codex app-server is closed.'))
       this.process.stdin.end()
       if (await this.waitForExit(2000)) return
-      await terminateProcessTree(this.process)
-      if (!(await this.waitForExit(8000)))
-        throw new Error('Codex app-server did not stop after cancellation.')
+      let terminationError: Error | undefined
+      try {
+        await terminateProcessTree(this.process)
+      } catch (error) {
+        terminationError = new Error(
+          `Codex app-server termination failed: ${errorMessage(error)}`,
+          {
+            cause: error,
+          },
+        )
+      }
+      if (await this.waitForExit(8000)) return
+      throw terminationError ?? new Error('Codex app-server did not stop after cancellation.')
     })
     return this.closing
   }

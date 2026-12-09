@@ -1,12 +1,36 @@
+import { ChildProcess, spawn } from 'node:child_process'
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { PassThrough } from 'node:stream'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   bundledCodexExecutable,
   CodexClient,
   CODEX_MESSAGE_LIMIT,
 } from '../../../../../src/main/agents/adapters/codex/client'
+import * as processTree from '../../../../../src/main/process-tree'
 import { temporaryDirectory } from '../../../../support/project'
+
+vi.mock('node:child_process', async (original) => {
+  const actual = await original<typeof import('node:child_process')>()
+  return { ...actual, spawn: vi.fn(actual.spawn) }
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+function stubChild(pid?: number) {
+  const child = Object.assign(new ChildProcess(), {
+    pid,
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  })
+  vi.mocked(spawn).mockReturnValueOnce(child)
+  return child
+}
 
 async function withClient(work: (client: CodexClient) => Promise<void>) {
   const directory = await temporaryDirectory()
@@ -109,24 +133,91 @@ describe('bounded Codex JSON-RPC transport', () => {
       await expect(client.request('fixture/echo', {})).rejects.toThrow('closed')
     }))
 
-  it('terminates descendant processes holding stdio open when closing', async () => {
-    let descendantPid: number | undefined
-    try {
-      await withClient(async (client) => {
-        const response = (await client.request('fixture/descendant', {})) as { pid?: number }
-        expect(typeof response.pid).toBe('number')
-        descendantPid = response.pid
-        await client.close()
-        await vi.waitFor(() => expect(() => process.kill(descendantPid!, 0)).toThrow())
-      })
-    } finally {
-      if (descendantPid !== undefined) {
-        try {
-          process.kill(descendantPid, 'SIGKILL')
-        } catch {
-          // Process already exited.
+  it.each([
+    ['hung', false],
+    ['EOF-exiting', true],
+  ] as const)(
+    'terminates a descendant holding stdio open with a %s parent',
+    async (_behavior, exitOnEof) => {
+      let descendantPid: number | undefined
+      try {
+        await withClient(async (client) => {
+          const { pid, parentPid } = (await client.request('fixture/descendant', {
+            exitOnEof,
+          })) as { pid: number; parentPid: number }
+          const parent = vi.mocked(spawn).mock.results.at(-1)?.value
+          descendantPid = pid
+          expect(parent?.pid).toBe(parentPid)
+          expect(() => process.kill(pid, 0)).not.toThrow()
+          const closing = client.close()
+          if (exitOnEof) {
+            await vi.waitFor(
+              () => {
+                expect(parent?.exitCode).toBe(0)
+                expect(() => process.kill(pid, 0)).not.toThrow()
+              },
+              { timeout: 1500 },
+            )
+          }
+          await closing
+          if (!exitOnEof) expect(parent?.exitCode).not.toBe(0)
+          await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+          descendantPid = undefined
+        })
+      } finally {
+        if (descendantPid !== undefined) {
+          try {
+            process.kill(descendantPid, 'SIGKILL')
+          } catch (error) {
+            if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error
+          }
         }
       }
-    }
-  }, 15_000)
+    },
+    25_000,
+  )
+
+  it('does not wait for close after an unsuccessful spawn reports its error', async () => {
+    vi.useFakeTimers()
+    const child = stubChild()
+    const client = new CodexClient({ cwd: process.cwd(), env: {} }, 'missing-codex')
+    const failure = Object.assign(new Error('spawn missing-codex ENOENT'), { code: 'ENOENT' })
+    const request = expect(client.request('initialize', {})).rejects.toBe(failure)
+    child.emit('error', failure)
+    await request
+    const closed = vi.fn()
+    const closing = client.close().then(closed)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(closed).toHaveBeenCalledOnce()
+    await closing
+  })
+
+  it.each([true, false])(
+    'reports a termination error only when the child stays open (closes: %s)',
+    async (exits) => {
+      vi.useFakeTimers()
+      const child = stubChild(123_456)
+      const failure = new Error('Access is denied.')
+      const terminate = vi
+        .spyOn(processTree, 'terminateProcessTree')
+        .mockImplementationOnce(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 9000))
+          throw failure
+        })
+      const client = new CodexClient({ cwd: process.cwd(), env: {} }, 'codex')
+      const closing = client.close().catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(terminate).toHaveBeenCalledWith(child)
+      if (exits) {
+        child.emit('close', 0, null)
+        expect(await closing).toBeUndefined()
+      } else {
+        await vi.advanceTimersByTimeAsync(8000)
+        expect(await closing).toMatchObject({
+          message: expect.stringContaining(failure.message),
+          cause: failure,
+        })
+      }
+    },
+  )
 })
