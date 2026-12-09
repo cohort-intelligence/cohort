@@ -1,5 +1,6 @@
 Cohort - third-party runtime notices
-Generated from installed production packages. Platform packages not installed on this host are not listed.
+Generated from package-lock.json and installed cross-platform production packages.
+Platform-specific packages and missing optional packages are listed from lockfile metadata.
 Keep the licenses distributed inside runtime packages and Electron alongside this file. This inventory is not a substitute for a platform-specific redistribution review.
 
 Built-in marks identify third-party tools and services and do not imply endorsement.
@@ -116,12 +117,52 @@ LICENSE.md
 
 
 ========================================================================
+@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=darwin; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=darwin; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-linux-x64@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.319
+Declared license: SEE LICENSE IN LICENSE.md
+Target platform: os=win32; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
 @anthropic-ai/claude-agent-sdk-win32-x64@0.3.319
 Declared license: SEE LICENSE IN LICENSE.md
-
-LICENSE.md
-© Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
-
+Target platform: os=win32; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
 
 ========================================================================
 @anthropic-ai/sdk@1.3.0
@@ -379,8 +420,52 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Declared license: MIT
 
 ========================================================================
+@github/copilot-sdk-darwin-arm64@1.0.29
+Declared license: MIT
+Target platform: os=darwin; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-darwin-x64@1.0.29
+Declared license: MIT
+Target platform: os=darwin; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-linux-arm64@1.0.29
+Declared license: MIT
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-linux-x64@1.0.29
+Declared license: MIT
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-linuxmusl-arm64@1.0.29
+Declared license: MIT
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-linuxmusl-x64@1.0.29
+Declared license: MIT
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@github/copilot-sdk-win32-arm64@1.0.29
+Declared license: MIT
+Target platform: os=win32; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
 @github/copilot-sdk-win32-x64@1.0.29
 Declared license: MIT
+Target platform: os=win32; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
 
 ========================================================================
 zod@4.6.7
@@ -439,9 +524,124 @@ SOFTWARE.
 
 
 ========================================================================
+@koromix/koffi-android-arm64@3.3.4
+Declared license: MIT
+Target platform: os=android; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-android-x64@3.3.4
+Declared license: MIT
+Target platform: os=android; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-darwin-arm64@3.3.4
+Declared license: MIT
+Target platform: os=darwin; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-darwin-x64@3.3.4
+Declared license: MIT
+Target platform: os=darwin; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-freebsd-arm64@3.3.4
+Declared license: MIT
+Target platform: os=freebsd; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-freebsd-ia32@3.3.4
+Declared license: MIT
+Target platform: os=freebsd; cpu=ia32
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-freebsd-x64@3.3.4
+Declared license: MIT
+Target platform: os=freebsd; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-arm@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=arm
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-arm64@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-ia32@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=ia32
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-loong64@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=loong64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-ppc64@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=ppc64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-riscv64@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=riscv64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-linux-x64@3.3.4
+Declared license: MIT
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-openbsd-arm64@3.3.4
+Declared license: MIT
+Target platform: os=openbsd; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-openbsd-ia32@3.3.4
+Declared license: MIT
+Target platform: os=openbsd; cpu=ia32
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-openbsd-x64@3.3.4
+Declared license: MIT
+Target platform: os=openbsd; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-win32-arm64@3.3.4
+Declared license: MIT
+Target platform: os=win32; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@koromix/koffi-win32-ia32@3.3.4
+Declared license: MIT
+Target platform: os=win32; cpu=ia32
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
 @koromix/koffi-win32-x64@3.3.4
 Declared license: MIT
-No standalone notice was included in this installed package; retain its original package and upstream license metadata.
+Target platform: os=win32; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
 
 ========================================================================
 @modelcontextprotocol/sdk@1.32.1
@@ -550,6 +750,30 @@ software or this license, under any kind of legal claim.***
 @openai/codex@0.167.0
 Declared license: Apache-2.0
 No standalone notice was included in this installed package; retain its original package and upstream license metadata.
+
+========================================================================
+@openai/codex@0.167.0-darwin-arm64
+Declared license: Apache-2.0
+Target platform: os=darwin; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@openai/codex@0.167.0-darwin-x64
+Declared license: Apache-2.0
+Target platform: os=darwin; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@openai/codex@0.167.0-linux-arm64
+Declared license: Apache-2.0
+Target platform: os=linux; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
+@openai/codex@0.167.0-linux-x64
+Declared license: Apache-2.0
+Target platform: os=linux; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
 
 ========================================================================
 @openai/codex-sdk@0.167.0
@@ -760,9 +984,16 @@ limitations under the License.
 
 
 ========================================================================
+@openai/codex@0.167.0-win32-arm64
+Declared license: Apache-2.0
+Target platform: os=win32; cpu=arm64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
+
+========================================================================
 @openai/codex@0.167.0-win32-x64
 Declared license: Apache-2.0
-No standalone notice was included in this installed package; retain its original package and upstream license metadata.
+Target platform: os=win32; cpu=x64
+Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.
 
 ========================================================================
 @opentelemetry/api@1.10.0
