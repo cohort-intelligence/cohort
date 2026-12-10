@@ -42,8 +42,8 @@ Run **Actions → Release** on any non-`main` branch to build unsigned / ad-hoc
 signed test installers without editing tracked files:
 
 - Version format: `<base>-<branch>.<YYYYMMDDHHmm>.g<sha6>` (UTC).
-- Default output: 14-day workflow artifacts only (no Git tag or GitHub Release).
-- Check `publish_prerelease` to also create a Draft Pre-release.
+- Output: 14-day workflow artifacts only. Non-`main` branches never create a Git
+  tag or GitHub Release.
 
 ## Related docs
 

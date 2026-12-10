@@ -25,7 +25,6 @@ export function resolveReleasePlan(options: {
   sha: string
   baseVersion: string
   changelog: string
-  publishPrerelease: boolean
   date?: Date
 }): ResolvedRelease {
   const branch = options.branch.trim().replace(/^refs\/heads\//, '')
@@ -73,7 +72,7 @@ export function resolveReleasePlan(options: {
     version,
     tag: `v${version}`,
     prerelease: true,
-    shouldCreateRelease: options.publishPrerelease,
+    shouldCreateRelease: false,
     winAssetName: `Cohort-${version}-win-x64-Setup.exe`,
     macAssetName: `Cohort-${version}-mac-arm64.zip`,
     notes,
@@ -85,7 +84,6 @@ async function main(): Promise<void> {
     options: {
       branch: { type: 'string' },
       sha: { type: 'string' },
-      'publish-prerelease': { type: 'string' },
       'notes-output': { type: 'string' },
       'github-output': { type: 'string' },
     },
@@ -99,14 +97,12 @@ async function main(): Promise<void> {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const baseVersion = await readAndVerifyPackageVersions(root)
   const changelog = await readFile(join(root, 'CHANGELOG.md'), 'utf8')
-  const publishPrerelease = values['publish-prerelease'] === 'true'
 
   const plan = resolveReleasePlan({
     branch,
     sha,
     baseVersion,
     changelog,
-    publishPrerelease,
   })
 
   if (values['notes-output']) {
