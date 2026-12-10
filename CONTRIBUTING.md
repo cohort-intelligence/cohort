@@ -90,6 +90,9 @@ domains under [src/](./src/).
    (plus relevant desktop specs for UI/IPC changes) pass before requesting
    review.
 
+For cutting a versioned release or running branch preview builds, see
+[docs/releasing.md](./docs/releasing.md).
+
 ## Licensing of contributions
 
 By submitting a pull request or other contribution to Cohort, you agree that

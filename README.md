@@ -289,6 +289,7 @@ and [AGENTS.md](./AGENTS.md) before opening a pull request.
 | [Architecture](./docs/architecture.md)                      | Layer boundaries, harness adapter internals, state ownership, test architecture                                            |
 | [Credential Security](./docs/credential-security.md)        | `safeStorage` envelopes, child-env isolation, redaction, recovery invariants                                               |
 | [Packaging & Distribution](./docs/packaging.md)             | Windows and macOS packaging pipeline, data isolation, code-signing requirements ([macOS guide](./docs/packaging-macos.md)) |
+| [Releasing](./docs/releasing.md)                            | Release preparation, manual GitHub Actions release workflow, preview builds, and tag protection                            |
 | [Evaluation & Smoke Checks](./docs/evaluation.md)           | Opt-in live SDK and provider verification checks                                                                           |
 | [Agent Development Guide](./AGENTS.md)                      | Durable engineering, UI, and testing conventions for contributors and coding agents                                        |
 

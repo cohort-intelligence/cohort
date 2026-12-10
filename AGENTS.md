@@ -7,6 +7,21 @@ identifiers, including `COHORT_*` launch overrides.
 Use this file for durable conventions, [README](README.md) for product behavior and
 commands, and [architecture](docs/architecture.md) for detailed ownership and lifecycles.
 
+## Key documentation
+
+| Document                                                  | Use for                                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [README](README.md)                                       | Product overview, setup and daily commands                                            |
+| [Architecture](docs/architecture.md)                      | Layer boundaries, harness internals, state ownership and lifecycles                   |
+| [Credential security](docs/credential-security.md)        | `safeStorage` envelopes, child-env isolation, redaction and recovery invariants       |
+| [Providers & Harnesses](docs/providers.md)                | Built-in accounts, custom connections, protocol routing and quick-fill presets        |
+| [Plugins, Tools & Permissions](docs/plugins-and-tools.md) | Skills, MCP services, imports, built-in tools, approval scopes and storage layout     |
+| [Packaging & Distribution](docs/packaging.md)             | Windows/macOS packaging pipeline, data isolation and [macOS](docs/packaging-macos.md) |
+| [Releasing](docs/releasing.md)                            | `release:prepare`, Release PRs, GitHub Actions release workflow and tag protection    |
+| [Evaluation & Smoke Checks](docs/evaluation.md)           | Opt-in live SDK/provider smoke checks and multi-agent evaluation runner               |
+| [User Guide](docs/user-guide.md)                          | End-user workflows across Instant, Project, Teams and Workbench                       |
+| [Contributing](CONTRIBUTING.md)                           | Contributor setup, validation commands and PR guidelines                              |
+
 ## Architecture and ownership
 
 | Location                  | Responsibility                                                                |
@@ -280,6 +295,7 @@ not as a routine response to unrelated failures.
   formatting, references and factual accuracy; application tests are unnecessary
   unless a documentation check requires them.
 - Keep this guide about durable conventions. Update it when ownership or design
-  rules change; leave detailed workflows in [architecture](docs/architecture.md)
-  and [credential security](docs/credential-security.md), rather than duplicating
-  feature inventories, SDK versions, test counts or benchmark results here.
+  rules change; leave detailed workflows in [architecture](docs/architecture.md),
+  [credential security](docs/credential-security.md) and [releasing](docs/releasing.md),
+  rather than duplicating feature inventories, SDK versions, test counts or benchmark
+  results here.
