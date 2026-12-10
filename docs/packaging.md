@@ -71,29 +71,9 @@ dist/releases/
 
 ## Release workflow (GitHub Actions)
 
-Cohort separates PR validation ([ci.yml](../.github/workflows/ci.yml)) from
-installer builds ([release.yml](../.github/workflows/release.yml)):
-
-- **Prepare a release PR:** Add user-facing entries under `## [Unreleased]` in
-  [CHANGELOG.md](../CHANGELOG.md), then run
-  `npm run release:prepare -- <version>` (for example, `0.2.0`). The script
-  updates [package.json](../package.json), [package-lock.json](../package-lock.json),
-  and moves `## [Unreleased]` into `## [<version>] - YYYY-MM-DD` with updated
-  compare links. Review and merge the Release PR into `main`.
-- **Release from `main`:** Trigger the **Release** workflow via
-  `workflow_dispatch` on `main`. The pipeline verifies package/lockfile version
-  sync, validates and extracts the matching `CHANGELOG.md` section, ensures
-  `v<version>` does not already exist, builds and smoke-tests Windows x64 and
-  macOS arm64 installers, verifies cross-platform snapshots, generates
-  `SHA256SUMS.txt`, and creates a **Draft** GitHub Release targeting the exact
-  tested commit. Clicking **Publish release** in GitHub automatically creates
-  the `v<version>` tag on that commit.
-- **Branch preview builds:** Trigger the **Release** workflow on any non-`main`
-  branch. The pipeline computes an isolated preview version
-  `<base>-<branch>.<YYYYMMDDHHmm>.g<sha6>` (UTC timestamp and 6-character SHA),
-  packages both platforms via `--version` without modifying tracked files, and
-  uploads 14-day workflow artifacts without creating a Git tag or Release (unless
-  `publish_prerelease` is explicitly enabled).
+CI release preparation, manual GitHub Actions releases, Draft Releases, tag
+protection, and branch preview builds are documented in
+[Releasing](./releasing.md).
 
 ## Public distribution requirements
 
