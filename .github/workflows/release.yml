@@ -156,7 +156,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Create GitHub Release draft
+    name: Publish GitHub Release
     needs: [prepare, package-windows, package-macos]
     if: github.ref == 'refs/heads/main' && needs.prepare.outputs.should_create_release == 'true'
     runs-on: ubuntu-latest
@@ -189,7 +189,7 @@ jobs:
             --sha "$COMMIT_SHA" \
             --win-asset-name "$WIN_ASSET_NAME" \
             --mac-asset-name "$MAC_ASSET_NAME"
-      - name: Create GitHub Release draft targeting this commit
+      - name: Publish GitHub Release targeting this commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,7 +209,6 @@ jobs:
             --target "$COMMIT_SHA"
             --title "Cohort ${RELEASE_VERSION}"
             --notes-file release-assets/release-notes.md
-            --draft
           )
           if [ "$IS_PRERELEASE" = "true" ]; then
             args+=(--prerelease)
@@ -221,12 +220,10 @@ jobs:
             release-assets/snapshot-mac-arm64.json \
             release-assets/SHA256SUMS.txt)
           {
-            echo "## Draft Release Created"
+            echo "## Release Published"
             echo ""
             echo "- **Version:** \`${RELEASE_VERSION}\`"
-            echo "- **Tag (created on publish):** \`${TARGET_TAG}\` -> \`${COMMIT_SHA}\`"
+            echo "- **Tag:** \`${TARGET_TAG}\` -> \`${COMMIT_SHA}\`"
             echo "- **Prerelease:** \`${IS_PRERELEASE}\`"
-            echo "- **Draft URL:** ${RELEASE_URL}"
-            echo ""
-            echo "Review the attached artifacts and release notes, then click **Publish release** in GitHub to tag \`${COMMIT_SHA}\` and publish."
+            echo "- **Release URL:** ${RELEASE_URL}"
           } >> "$GITHUB_STEP_SUMMARY"

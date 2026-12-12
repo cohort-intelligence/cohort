@@ -9,8 +9,8 @@ the manual [Release workflow](../.github/workflows/release.yml).
 
 - **`main` (`Protect main`):** PR required, Squash Merge only, CI checks
   ([ci.yml](../.github/workflows/ci.yml)) must pass.
-- **`v*` tags (`Protect release tags`):** Creation, update, and deletion are
-  restricted to Repository Admins.
+- **`v*` tags (`Protect release tags`):** Updates, deletions, and force pushes
+  are restricted to Repository Admins.
 
 ## Cut a release
 
@@ -32,9 +32,8 @@ the manual [Release workflow](../.github/workflows/release.yml).
    (`workflow_dispatch`). The workflow validates versions and changelog notes,
    checks that `v<version>` does not exist, packages and smoke-tests Windows x64
    and macOS arm64 installers, verifies snapshots, generates `SHA256SUMS.txt`,
-   and creates a **Draft** GitHub Release targeting the exact tested commit.
-5. Review the Draft Release and click **Publish release** (requires Repository
-   Admin). Publishing automatically creates the `v<version>` tag on that commit.
+   uploads the assets, and publishes the GitHub Release targeting the exact
+   tested commit (creating the `v<version>` tag automatically).
 
 ## Branch preview builds
 
