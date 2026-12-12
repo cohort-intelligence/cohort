@@ -61,12 +61,13 @@ describe('Windows process tree termination', () => {
       powershell,
       expect.arrayContaining([
         expect.stringContaining(
-          "foreach ($child in @(Get-CimInstance Win32_Process -Filter 'ParentProcessId = 42' -Property ProcessId))",
+          "ManagementObjectSearcher]::new('SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = 42')",
         ),
+        expect.stringContaining('Win32_Process.Handle='),
         expect.stringContaining('FromUnixTimeMilliseconds(900)'),
         expect.stringContaining('FromUnixTimeMilliseconds(2100)'),
       ]),
-      expect.objectContaining({ windowsHide: true, timeout: expect.any(Number) }),
+      expect.objectContaining({ windowsHide: true, timeout: 30_000 }),
     )
   })
 
@@ -117,6 +118,23 @@ describe('Windows process tree termination', () => {
 
     await expect(terminateProcessTree(child)).rejects.toMatchObject({
       message: expect.stringContaining('Get-CimInstance: Access is denied.'),
+      cause: failure,
+    })
+  })
+
+  it('reports a timeout distinctly when PowerShell cleanup is killed without stderr', async () => {
+    const child = childProcess()
+    trackProcessTree(child)
+    exit(child)
+    const failure = Object.assign(new Error('Command timed out'), {
+      killed: true,
+      signal: 'SIGTERM',
+      stderr: '',
+    })
+    execute.mockRejectedValueOnce(failure)
+
+    await expect(terminateProcessTree(child)).rejects.toMatchObject({
+      message: expect.stringContaining('Timed out waiting for Windows PowerShell and WMI.'),
       cause: failure,
     })
   })

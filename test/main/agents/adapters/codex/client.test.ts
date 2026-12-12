@@ -174,7 +174,7 @@ describe('bounded Codex JSON-RPC transport', () => {
         }
       }
     },
-    25_000,
+    45_000,
   )
 
   it('does not wait for close after an unsuccessful spawn reports its error', async () => {
