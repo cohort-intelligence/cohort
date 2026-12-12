@@ -61,7 +61,7 @@ async function main(): Promise<void> {
       '  - Moved "## [Unreleased]" entries into CHANGELOG.md\n\n' +
       'Next steps:\n' +
       '  1. Review the diff and open a Release PR to main.\n' +
-      '  2. After the Release PR merges, run the Release workflow on main to build and create a Draft Release.',
+      '  2. After the Release PR merges, run the Release workflow on main to build and publish the GitHub Release.',
   )
 }
 

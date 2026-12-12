@@ -71,7 +71,7 @@ dist/releases/
 
 ## Release workflow (GitHub Actions)
 
-CI release preparation, manual GitHub Actions releases, Draft Releases, tag
+CI release preparation, manual GitHub Actions releases, GitHub Releases, tag
 protection, and branch preview builds are documented in
 [Releasing](./releasing.md).
 
