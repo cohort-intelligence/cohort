@@ -30,7 +30,8 @@ the manual [Release workflow](../.github/workflows/release.yml).
    verifies version sync and changelog format), and merge.
 4. In GitHub **Actions → Release**, click **Run workflow** on `main`
    (`workflow_dispatch`). The workflow validates versions and changelog notes,
-   checks that `v<version>` does not exist, packages and smoke-tests Windows x64
+   checks that `v<version>` does not exist, runs the full CI suite
+   ([ci.yml](../.github/workflows/ci.yml)), packages and smoke-tests Windows x64
    and macOS arm64 installers, verifies snapshots, generates `SHA256SUMS.txt`,
    uploads the assets, and publishes the GitHub Release targeting the exact
    tested commit (creating the `v<version>` tag automatically).
