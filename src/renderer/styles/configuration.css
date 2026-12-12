@@ -56,7 +56,10 @@
     width: 270px;
   }
   .conversation {
-    padding: 24px 22px 18px;
+    padding: 24px 22px calc(18px + var(--conversation-dock-height, 0px));
+  }
+  .conversation-updates {
+    padding-inline: 22px;
   }
   .composer-wrap {
     padding: 0 22px 16px;

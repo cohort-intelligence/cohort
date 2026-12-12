@@ -47,6 +47,11 @@
   --acrylic-sidebar: var(--sidebar);
   --acrylic-navigation: var(--sidebar);
   --acrylic-surface: var(--raised);
+  --acrylic-composer: var(--raised);
+  --acrylic-composer-pill: var(--user-bubble);
+  --composer-muted: var(--muted);
+  --composer-blur: none;
+  --composer-shadow: inset 0 1px 0 var(--glass-highlight), var(--card-shadow);
   --acrylic-modal: var(--raised);
   --acrylic-popup: var(--raised);
   --surface-blur: none;
@@ -135,6 +140,12 @@
     --acrylic-sidebar: rgb(10 10 10 / 58%);
     --acrylic-navigation: rgb(18 18 18 / 88%);
     --acrylic-surface: rgb(30 30 30 / 90%);
+    --acrylic-composer: rgb(24 24 24 / 76%);
+    --acrylic-composer-pill: rgb(20 20 20 / 64%);
+    --composer-muted: #cfcfcf;
+    --composer-blur: blur(20px) saturate(1.35);
+    --composer-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 9%), 0 4px 16px rgb(0 0 0 / 28%), 0 14px 36px rgb(0 0 0 / 32%);
     --acrylic-modal: rgb(22 22 22 / 80%);
     --acrylic-popup: rgb(24 24 24 / 85%);
     --surface-blur: blur(24px);
@@ -144,6 +155,12 @@
     --acrylic-sidebar: rgb(255 255 255 / 52%);
     --acrylic-navigation: rgb(249 249 249 / 92%);
     --acrylic-surface: rgb(255 255 255 / 90%);
+    --acrylic-composer: rgb(255 255 255 / 78%);
+    --acrylic-composer-pill: rgb(246 246 247 / 66%);
+    --composer-muted: #4a4a4a;
+    --composer-blur: blur(20px) saturate(1.35);
+    --composer-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 92%), 0 4px 16px rgb(0 0 0 / 6%), 0 14px 34px rgb(0 0 0 / 8%);
     --acrylic-modal: rgb(255 255 255 / 80%);
     --acrylic-popup: rgb(252 252 252 / 85%);
   }
@@ -154,6 +171,11 @@
   --acrylic-sidebar: var(--sidebar);
   --acrylic-navigation: var(--sidebar);
   --acrylic-surface: var(--raised);
+  --acrylic-composer: var(--raised);
+  --acrylic-composer-pill: var(--user-bubble);
+  --composer-muted: var(--muted);
+  --composer-blur: none;
+  --composer-shadow: inset 0 1px 0 var(--glass-highlight), var(--card-shadow);
   --acrylic-modal: var(--raised);
   --acrylic-popup: var(--raised);
   --modal-scrim: var(--bg);
@@ -167,6 +189,11 @@
     --acrylic-sidebar: var(--sidebar);
     --acrylic-navigation: var(--sidebar);
     --acrylic-surface: var(--raised);
+    --acrylic-composer: var(--raised);
+    --acrylic-composer-pill: var(--user-bubble);
+    --composer-muted: var(--muted);
+    --composer-blur: none;
+    --composer-shadow: inset 0 1px 0 var(--glass-highlight), var(--card-shadow);
     --acrylic-modal: var(--raised);
     --acrylic-popup: var(--raised);
     --modal-scrim: var(--bg);

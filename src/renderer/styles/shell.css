@@ -716,10 +716,29 @@ dialog.source-workspace-dialog {
   display: flex;
   flex-direction: column;
 }
+.workspace-body:has(> .work-area > .conversation-history) > .work-area {
+  grid-row: 1 / -1;
+}
 .conversation-dock {
+  position: relative;
+  z-index: 3;
   grid-column: 1;
   grid-row: 2;
   min-width: 0;
+  pointer-events: none;
+}
+.conversation-dock > * {
+  pointer-events: none;
+}
+.conversation-dock .composer-wrap > *,
+.conversation-dock .approval-queue > * {
+  pointer-events: auto;
+}
+.conversation-dock .composer-changes-bar {
+  pointer-events: none;
+}
+.conversation-dock .composer-changes-pill {
+  pointer-events: auto;
 }
 .conversation-dock:empty {
   display: none;

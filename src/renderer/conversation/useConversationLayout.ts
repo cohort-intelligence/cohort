@@ -38,6 +38,7 @@ export function useConversationLayout({
   modal,
 }: Options) {
   const messageArea = useRef<HTMLDivElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const following = useRef(true)
   const revealedMessage = useRef<string | undefined>(undefined)
@@ -60,13 +61,45 @@ export function useConversationLayout({
     trackScroll()
   }
 
+  const syncDockHeight = (allowFollow: boolean): void => {
+    const dockElement = dock.current
+    const host = dockElement?.parentElement
+    const area = messageArea.current
+    if (!dockElement || !host || !area || !area.clientHeight) return
+    const height = Math.ceil(dockElement.getBoundingClientRect().height)
+    const previous = Number.parseInt(host.style.getPropertyValue('--conversation-dock-height'), 10)
+    host.style.setProperty('--conversation-dock-height', `${height}px`)
+    if (
+      allowFollow &&
+      Number.isFinite(previous) &&
+      previous > 0 &&
+      height > 0 &&
+      height !== previous &&
+      following.current
+    ) {
+      area.scrollTop = area.scrollHeight
+      trackScroll()
+    }
+  }
+
   useLayoutEffect(() => {
+    syncDockHeight(false)
     const element = messageArea.current
     if (element && viewKey && element.clientHeight) {
       element.scrollTop = uiRef.current.scrolls[viewKey] ?? element.scrollHeight
       trackScroll()
     } else setAtLatest(false)
   }, [viewKey, settingsOpen, evidenceOpen, evidenceExpanded, conversationHidden, hasTranscript])
+
+  useLayoutEffect(() => {
+    const dockElement = dock.current
+    if (!dockElement) return
+    const observer = new ResizeObserver(() => syncDockHeight(true))
+    observer.observe(dockElement)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
 
   useLayoutEffect(() => {
     if (
@@ -108,5 +141,5 @@ export function useConversationLayout({
     return () => observer.disconnect()
   }, [viewKey, settingsOpen, hasTranscript])
 
-  return { messageArea, composer, atLatest, trackScroll, jumpToLatest }
+  return { messageArea, dock, composer, atLatest, trackScroll, jumpToLatest }
 }

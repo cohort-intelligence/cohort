@@ -219,7 +219,32 @@ test('conversation code blocks highlight by language, copy exact code with statu
       pyCode,
     ])
 
-    // 6. Light theme + narrow window visual verification.
+    // 6. Light theme + narrow window + floating translucent composer verification.
+    const translucent = await fixture.evaluate(() => {
+      const workArea = document.querySelector('.work-area')!.getBoundingClientRect()
+      const dock = document.querySelector('.conversation-dock')!.getBoundingClientRect()
+      const composer = getComputedStyle(document.querySelector('.composer')!)
+      const pill = getComputedStyle(document.querySelector('.composer-changes-pill')!)
+      const body = document.querySelector('.workspace-body')!
+      return {
+        workAreaBottom: Math.round(workArea.bottom),
+        dockBottom: Math.round(dock.bottom),
+        dockHeight: parseFloat(
+          getComputedStyle(body).getPropertyValue('--conversation-dock-height'),
+        ),
+        composerBg: composer.backgroundColor,
+        composerBlur: composer.backdropFilter,
+        pillBg: pill.backgroundColor,
+        pillBlur: pill.backdropFilter,
+      }
+    })
+    expect(translucent.workAreaBottom).toBeGreaterThanOrEqual(translucent.dockBottom - 1)
+    expect(translucent.dockHeight).toBeGreaterThan(60)
+    expect(translucent.composerBlur).toBe('blur(20px) saturate(1.35)')
+    expect(translucent.pillBlur).toBe('blur(20px) saturate(1.35)')
+    expect(translucent.composerBg).toContain('rgba(')
+    expect(translucent.pillBg).toContain('rgba(')
+
     await setAppearance(fixture, 'light')
     await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'light')
     await replyArticle.scrollIntoViewIfNeeded()
