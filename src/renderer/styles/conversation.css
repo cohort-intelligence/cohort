@@ -231,6 +231,125 @@
   border-radius: 10px;
   overflow-x: auto;
 }
+.markdown-code-block {
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input);
+}
+.markdown-code-block:first-child {
+  margin-top: 0;
+}
+.markdown-code-block:last-child {
+  margin-bottom: 0;
+}
+.markdown-code-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 34px;
+  padding: 4px 8px 4px 12px;
+  border-block-end: 1px solid var(--border);
+  border-radius: 9px 9px 0 0;
+  background: var(--raised);
+}
+.markdown-code-language {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.markdown-code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.markdown-code-copy-status {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+.markdown-code-copy:has(.markdown-code-copy-button[data-copied]) .markdown-code-copy-status {
+  opacity: 1;
+  color: var(--text);
+}
+.markdown-code-copy:has(.markdown-code-copy-button[data-failed]) .markdown-code-copy-status {
+  opacity: 1;
+  color: var(--error-text);
+}
+.markdown-code-copy-button {
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.markdown-code-copy-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--bright);
+}
+.markdown-code-copy-button[data-copied],
+.markdown-code-copy-button[data-copied]:hover:not(:disabled) {
+  color: var(--diff-added-text);
+}
+.markdown-code-copy-button[data-failed],
+.markdown-code-copy-button[data-failed]:hover:not(:disabled) {
+  color: var(--error-text);
+}
+.markdown-code-copy-icon-done {
+  display: none;
+}
+.markdown-code-copy-button[data-copied] .markdown-code-copy-icon-idle {
+  display: none;
+}
+.markdown-code-copy-button[data-copied] .markdown-code-copy-icon-done {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .markdown-code-copy-button[data-copied] .markdown-code-copy-icon-done {
+    animation: code-copy-check 160ms ease-out;
+  }
+}
+@keyframes code-copy-check {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+.markdown .markdown-code-pre {
+  margin: 0;
+  padding: 12px 15px;
+  border: 0;
+  border-radius: 0 0 9px 9px;
+  background: transparent;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 4;
+  line-height: 1.55;
+}
+.markdown-code-block > .markdown-code-pre:first-child {
+  border-radius: 9px;
+}
+.markdown .markdown-code-pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.markdown-code-source {
+  display: block;
+  min-inline-size: max-content;
+}
 .markdown table {
   border-collapse: collapse;
   width: 100%;

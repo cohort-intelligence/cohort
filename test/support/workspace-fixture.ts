@@ -380,6 +380,7 @@ export async function fixtureWindow(
       return ${JSON.stringify(options.diff ?? '+Synthetic fixture diff\n-Synthetic removed line')};
     };
     const copies = [];
+    let copyFailure = null;
     const attachmentEntries = new Map(
       JSON.parse(sessionStorage.getItem('renderer-fixture-attachments') ?? ${JSON.stringify(JSON.stringify(options.attachments ?? []))})
         .map((entry) => [entry.attachment.id, entry])
@@ -467,7 +468,11 @@ export async function fixtureWindow(
         sendReplyBlocked = value;
         if (!value) for (const resolve of sendReplyWaiters.splice(0)) resolve();
       },
-      copy: async (content) => { copies.push(content); },
+      copy: async (content) => {
+        if (copyFailure) throw new Error(copyFailure);
+        copies.push(content);
+      },
+      setCopyFailure: (message) => { copyFailure = message; },
       openExternal: async (url) => { commands.push({ type: 'open-url', url }); },
       setFileReadsBlocked: (blocked) => { fileReadsBlocked = blocked; },
       releaseFileRead: (path, failure) => {
