@@ -1,48 +1,97 @@
-.workbench-source .hljs-keyword,
-.workbench-source .hljs-selector-tag,
-.workbench-source .hljs-literal {
+:is(.workbench-source, .markdown-code-source)
+  :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag, .hljs-template-tag) {
   color: #c6a9e3;
 }
-.workbench-source .hljs-string,
-.workbench-source .hljs-attr,
-.workbench-source .hljs-addition {
+:is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-string,
+    .hljs-attr,
+    .hljs-addition,
+    .hljs-regexp,
+    .hljs-selector-attr,
+    .hljs-template-variable
+  ) {
   color: #a4ca99;
 }
-.workbench-source .hljs-number,
-.workbench-source .hljs-params,
-.workbench-source .hljs-variable {
+:is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-number,
+    .hljs-params,
+    .hljs-variable,
+    .hljs-type,
+    .hljs-attribute,
+    .hljs-symbol,
+    .hljs-bullet,
+    .hljs-link
+  ) {
   color: #d7b48a;
 }
-.workbench-source .hljs-title,
-.workbench-source .hljs-name,
-.workbench-source .hljs-built_in {
+:is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-title,
+    .hljs-name,
+    .hljs-built_in,
+    .hljs-property,
+    .hljs-section,
+    .hljs-selector-class,
+    .hljs-selector-id,
+    .hljs-meta
+  ) {
   color: #93bed9;
 }
-.workbench-source .hljs-comment,
-.workbench-source .hljs-quote {
+:is(.workbench-source, .markdown-code-source) :is(.hljs-comment, .hljs-quote) {
   color: #a1a1a1;
 }
-:root[data-theme='light'] .workbench-source .hljs-keyword,
-:root[data-theme='light'] .workbench-source .hljs-selector-tag,
-:root[data-theme='light'] .workbench-source .hljs-literal {
+:is(.workbench-source, .markdown-code-source) .hljs-deletion {
+  color: var(--diff-removed-text);
+}
+:root[data-theme='light']
+  :is(.workbench-source, .markdown-code-source)
+  :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag, .hljs-template-tag) {
   color: #714596;
 }
-:root[data-theme='light'] .workbench-source .hljs-string,
-:root[data-theme='light'] .workbench-source .hljs-attr,
-:root[data-theme='light'] .workbench-source .hljs-addition {
+:root[data-theme='light']
+  :is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-string,
+    .hljs-attr,
+    .hljs-addition,
+    .hljs-regexp,
+    .hljs-selector-attr,
+    .hljs-template-variable
+  ) {
   color: #386338;
 }
-:root[data-theme='light'] .workbench-source .hljs-number,
-:root[data-theme='light'] .workbench-source .hljs-params,
-:root[data-theme='light'] .workbench-source .hljs-variable {
+:root[data-theme='light']
+  :is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-number,
+    .hljs-params,
+    .hljs-variable,
+    .hljs-type,
+    .hljs-attribute,
+    .hljs-symbol,
+    .hljs-bullet,
+    .hljs-link
+  ) {
   color: #805627;
 }
-:root[data-theme='light'] .workbench-source .hljs-title,
-:root[data-theme='light'] .workbench-source .hljs-name,
-:root[data-theme='light'] .workbench-source .hljs-built_in {
+:root[data-theme='light']
+  :is(.workbench-source, .markdown-code-source)
+  :is(
+    .hljs-title,
+    .hljs-name,
+    .hljs-built_in,
+    .hljs-property,
+    .hljs-section,
+    .hljs-selector-class,
+    .hljs-selector-id,
+    .hljs-meta
+  ) {
   color: #265d86;
 }
-:root[data-theme='light'] .workbench-source .hljs-comment,
-:root[data-theme='light'] .workbench-source .hljs-quote {
+:root[data-theme='light']
+  :is(.workbench-source, .markdown-code-source)
+  :is(.hljs-comment, .hljs-quote) {
   color: #666666;
 }

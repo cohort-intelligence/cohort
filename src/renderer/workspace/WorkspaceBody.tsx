@@ -116,7 +116,7 @@ export function renderWorkspaceBody({
     imageGuidance,
   } = view
   const { rememberScroll, changeDraft, changeImages, changeLinks } = navigation
-  const { messageArea, composer, atLatest, trackScroll, jumpToLatest } = conversation
+  const { messageArea, dock, composer, atLatest, trackScroll, jumpToLatest } = conversation
   const {
     answers,
     setAnswers,
@@ -278,7 +278,7 @@ export function renderWorkspaceBody({
           </div>
         )}
       </div>
-      <div className="conversation-dock">
+      <div className="conversation-dock" ref={dock}>
         <span className="sr-only" role="status">
           {pendingMessage ? 'Sending message…' : ''}
         </span>

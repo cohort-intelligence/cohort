@@ -1,22 +1,6 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
-import {
-  fileSyntax,
-  highlightEligibility,
-  type HighlightNode,
-  type HighlightResult,
-} from './highlight'
-
-function renderTokens(nodes: HighlightNode[]): ReactNode[] {
-  return nodes.map((node, index) =>
-    node.type === 'text' ? (
-      node.value
-    ) : (
-      <span className={node.classes.join(' ')} key={index}>
-        {renderTokens(node.children)}
-      </span>
-    ),
-  )
-}
+import { memo, useEffect, useMemo, useState } from 'react'
+import { fileSyntax, highlightEligibility, type HighlightResult } from './highlight'
+import { renderHighlightTokens } from './highlight-tokens'
 
 export const SyntaxPreview = memo(function SyntaxPreview({
   path,
@@ -101,7 +85,7 @@ export const SyntaxPreview = memo(function SyntaxPreview({
           {lines}
         </pre>
         <pre className="workbench-source">
-          <code>{current?.nodes ? renderTokens(current.nodes) : content}</code>
+          <code>{current?.nodes ? renderHighlightTokens(current.nodes) : content}</code>
         </pre>
       </div>
     </>

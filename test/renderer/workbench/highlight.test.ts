@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  codeFenceSyntax,
   fileSyntax,
   highlightEligibility,
   type HighlightNode,
-  type HighlightResult,
+  type HighlightWorkerRequest,
+  type HighlightWorkerResponse,
 } from '../../../src/renderer/workbench/highlight'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -15,13 +17,15 @@ function text(nodes: HighlightNode[]): string {
 async function highlighter() {
   vi.resetModules()
   const worker: {
-    onmessage: ((event: { data: { language: string; content: string } }) => void) | null
-    postMessage: ReturnType<typeof vi.fn<(result: HighlightResult) => void>>
+    onmessage: ((event: { data: HighlightWorkerRequest }) => void) | null
+    postMessage: ReturnType<typeof vi.fn<(result: HighlightWorkerResponse) => void>>
   } = { onmessage: null, postMessage: vi.fn() }
   vi.stubGlobal('self', worker)
   await import('../../../src/renderer/workbench/highlight.worker')
-  return (language: string, content: string): HighlightResult => {
-    worker.onmessage!({ data: { language, content } })
+  return (language: string, content: string, id?: number): HighlightWorkerResponse => {
+    worker.onmessage!({
+      data: id === undefined ? { language, content } : { id, language, content },
+    })
     return worker.postMessage.mock.calls.at(-1)![0]
   }
 }
@@ -96,5 +100,43 @@ describe('bounded local syntax highlighting', () => {
     const empty = highlight('typescript', '')
     expect(empty.error).toBeNull()
     expect(text(empty.nodes!)).toBe('')
+  })
+
+  it('resolves markdown fence languages including aliases, plain text, unknown tags and omitted info', () => {
+    expect(codeFenceSyntax('language-ts')).toEqual({ grammar: 'typescript', label: 'TypeScript' })
+    expect(codeFenceSyntax('language-C++')).toEqual({ grammar: 'cpp', label: 'C++' })
+    expect(codeFenceSyntax('language-c#')).toEqual({ grammar: 'csharp', label: 'C#' })
+    expect(codeFenceSyntax('language-py')).toEqual({ grammar: 'python', label: 'Python' })
+    expect(codeFenceSyntax('language-sh')).toEqual({ grammar: 'bash', label: 'Shell' })
+    expect(codeFenceSyntax('language-dockerfile')).toEqual({
+      grammar: 'dockerfile',
+      label: 'Dockerfile',
+    })
+    expect(codeFenceSyntax('language-toml')).toEqual({ grammar: 'ini', label: 'TOML' })
+    expect(codeFenceSyntax('language-diff')).toEqual({ grammar: 'diff', label: 'Diff' })
+    expect(codeFenceSyntax('language-txt')).toEqual({ grammar: null, label: 'Plain text' })
+    expect(codeFenceSyntax('language-hcl')).toEqual({ grammar: null, label: 'hcl' })
+    expect(codeFenceSyntax(undefined)).toBeNull()
+    expect(codeFenceSyntax('   ')).toBeNull()
+  })
+
+  it('highlights additional conversation grammars and echoes optional request ids', async () => {
+    const highlight = await highlighter()
+    for (const [language, content] of [
+      ['go', 'func main() { fmt.Println("hi") }\n'],
+      ['rust', 'fn main() { let count: usize = 42; }\n'],
+      ['cpp', 'int main() { return 0; }\n'],
+      ['csharp', 'public sealed class App {}\n'],
+      ['sql', 'SELECT id, name FROM users WHERE active = 1;\n'],
+      ['diff', '--- a/app.ts\n+++ b/app.ts\n-old\n+new\n'],
+      ['dockerfile', 'FROM node:24-alpine\nRUN npm ci\n'],
+      ['ini', '[server]\nport = 8080\n'],
+    ]) {
+      const result = highlight(language!, content!, 7)
+      expect(result.id).toBe(7)
+      expect(result.error).toBeNull()
+      expect(result.nodes?.some((node) => node.type === 'token')).toBe(true)
+      expect(text(result.nodes!)).toBe(content)
+    }
   })
 })

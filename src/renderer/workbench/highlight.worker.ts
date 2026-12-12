@@ -1,33 +1,45 @@
-import { createLowlight } from 'lowlight'
-import javascript from 'highlight.js/lib/languages/javascript'
-import typescript from 'highlight.js/lib/languages/typescript'
-import json from 'highlight.js/lib/languages/json'
-import css from 'highlight.js/lib/languages/css'
-import xml from 'highlight.js/lib/languages/xml'
-import markdown from 'highlight.js/lib/languages/markdown'
-import yaml from 'highlight.js/lib/languages/yaml'
-import python from 'highlight.js/lib/languages/python'
-import bash from 'highlight.js/lib/languages/bash'
+import { common, createLowlight } from 'lowlight'
+import cmake from 'highlight.js/lib/languages/cmake'
+import dart from 'highlight.js/lib/languages/dart'
+import dockerfile from 'highlight.js/lib/languages/dockerfile'
+import dos from 'highlight.js/lib/languages/dos'
+import elixir from 'highlight.js/lib/languages/elixir'
+import groovy from 'highlight.js/lib/languages/groovy'
+import haskell from 'highlight.js/lib/languages/haskell'
+import http from 'highlight.js/lib/languages/http'
+import latex from 'highlight.js/lib/languages/latex'
+import nginx from 'highlight.js/lib/languages/nginx'
 import powershell from 'highlight.js/lib/languages/powershell'
+import protobuf from 'highlight.js/lib/languages/protobuf'
+import scala from 'highlight.js/lib/languages/scala'
 import { errorMessage } from '../../shared/contracts/errors'
-import type { HighlightNode, HighlightResult } from './highlight'
+import type {
+  HighlightNode,
+  HighlightResult,
+  HighlightWorkerRequest,
+  HighlightWorkerResponse,
+} from './highlight'
 
 const lowlight = createLowlight({
-  javascript,
-  typescript,
-  json,
-  css,
-  xml,
-  markdown,
-  yaml,
-  python,
-  bash,
+  ...common,
+  cmake,
+  dart,
+  dockerfile,
+  dos,
+  elixir,
+  groovy,
+  haskell,
+  http,
+  latex,
+  nginx,
   powershell,
+  protobuf,
+  scala,
 })
 type Node = ReturnType<typeof lowlight.highlight>['children'][number]
 const tokenClass = /^(hljs-[a-z\d_-]+|[a-z\d]+_)$/i
 
-self.onmessage = (event: MessageEvent<{ language: string; content: string }>) => {
+self.onmessage = (event: MessageEvent<HighlightWorkerRequest>) => {
   let count = 0
   const convert = (node: Node): HighlightNode => {
     if (++count > 50_000) throw new Error('The syntax token limit was exceeded.')
@@ -54,5 +66,7 @@ self.onmessage = (event: MessageEvent<{ language: string; content: string }>) =>
       error: `Syntax highlighting failed: ${errorMessage(error)}. Plain text is shown.`,
     }
   }
-  self.postMessage(result)
+  const response: HighlightWorkerResponse =
+    event.data.id === undefined ? result : { ...result, id: event.data.id }
+  self.postMessage(response)
 }

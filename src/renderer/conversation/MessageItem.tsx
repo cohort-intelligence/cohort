@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import type { Message } from '../../shared/contracts'
 import { MESSAGE_KIND, MESSAGE_STATUS } from '../../shared/conversation-values'
 import { AttachmentList } from './AttachmentList'
+import { MarkdownCodePre, MarkdownStreamingContext } from './CodeBlock'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
 
 interface Props {
@@ -52,6 +53,7 @@ export const MessageItem = memo(function MessageItem({
           {children}
         </button>
       ),
+      pre: MarkdownCodePre,
     }),
     [openExternal],
   )
@@ -77,18 +79,20 @@ export const MessageItem = memo(function MessageItem({
         : message.status
   const content = (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-        {message.content ||
-          (streaming
-            ? compaction
-              ? 'Summarizing earlier turns...'
-              : 'Thinking...'
-            : reasoning
-              ? '(No reasoning content.)'
-              : compaction
-                ? '(No compaction summary.)'
-                : '(No response content.)')}
-      </ReactMarkdown>
+      <MarkdownStreamingContext.Provider value={streaming}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+          {message.content ||
+            (streaming
+              ? compaction
+                ? 'Summarizing earlier turns...'
+                : 'Thinking...'
+              : reasoning
+                ? '(No reasoning content.)'
+                : compaction
+                  ? '(No compaction summary.)'
+                  : '(No response content.)')}
+        </ReactMarkdown>
+      </MarkdownStreamingContext.Provider>
     </div>
   )
   if (compaction)
