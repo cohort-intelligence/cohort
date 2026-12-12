@@ -1,0 +1,229 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Validate version and changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mode: ${{ steps.resolve.outputs.mode }}
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      prerelease: ${{ steps.resolve.outputs.prerelease }}
+      should_create_release: ${{ steps.resolve.outputs.should_create_release }}
+      win_asset_name: ${{ steps.resolve.outputs.win_asset_name }}
+      mac_asset_name: ${{ steps.resolve.outputs.mac_asset_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run check:changelog
+      - name: Resolve release plan
+        id: resolve
+        shell: bash
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          npx tsx scripts/resolve-release.ts \
+            --branch "$BRANCH_NAME" \
+            --sha "$COMMIT_SHA" \
+            --notes-output release-notes.md \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Ensure target tag does not already exist
+        if: github.ref == 'refs/heads/main' && steps.resolve.outputs.should_create_release == 'true'
+        shell: bash
+        env:
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/${TARGET_TAG}")" ]; then
+            echo "Error: tag ${TARGET_TAG} already exists on origin." >&2
+            exit 1
+          fi
+      - name: Upload release notes
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 14
+          if-no-files-found: error
+
+  package-windows:
+    name: Package Windows x64
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Build and verify Windows x64 installer
+        shell: bash
+        env:
+          RELEASE_MODE: ${{ needs.prepare.outputs.mode }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ "$RELEASE_MODE" = "release" ]; then
+            npm run pack:win-x64 -- --no-install
+          else
+            npm run pack:win-x64 -- --no-install --version "$RELEASE_VERSION"
+          fi
+      - name: Stage and verify Windows artifact
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+          ASSET_NAME: ${{ needs.prepare.outputs.win_asset_name }}
+        run: |
+          npx tsx scripts/stage-release-artifact.ts \
+            --platform win-x64 \
+            --arch x64 \
+            --version "$RELEASE_VERSION" \
+            --sha "$COMMIT_SHA" \
+            --asset-name "$ASSET_NAME" \
+            --snapshot-name snapshot-win-x64.json \
+            --stage-dir release-stage/win-x64
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: cohort-win-x64-${{ needs.prepare.outputs.version }}
+          path: release-stage/win-x64/*
+          retention-days: 14
+          if-no-files-found: error
+
+  package-macos:
+    name: Package macOS arm64
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Build and verify macOS arm64 archive
+        shell: bash
+        env:
+          RELEASE_MODE: ${{ needs.prepare.outputs.mode }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if [ "$RELEASE_MODE" = "release" ]; then
+            npm run pack:mac -- --no-install
+          else
+            npm run pack:mac -- --no-install --version "$RELEASE_VERSION"
+          fi
+      - name: Stage and verify macOS artifact
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+          ASSET_NAME: ${{ needs.prepare.outputs.mac_asset_name }}
+        run: |
+          npx tsx scripts/stage-release-artifact.ts \
+            --platform darwin \
+            --arch arm64 \
+            --version "$RELEASE_VERSION" \
+            --sha "$COMMIT_SHA" \
+            --asset-name "$ASSET_NAME" \
+            --snapshot-name snapshot-mac-arm64.json \
+            --stage-dir release-stage/mac-arm64
+      - name: Upload macOS archive artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: cohort-mac-arm64-${{ needs.prepare.outputs.version }}
+          path: release-stage/mac-arm64/*
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, package-windows, package-macos]
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.should_create_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - name: Download release notes and staged installers
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Verify cross-platform snapshots and generate SHA256SUMS.txt
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+          WIN_ASSET_NAME: ${{ needs.prepare.outputs.win_asset_name }}
+          MAC_ASSET_NAME: ${{ needs.prepare.outputs.mac_asset_name }}
+        run: |
+          npx tsx scripts/verify-release-artifacts.ts \
+            --dir release-assets \
+            --version "$RELEASE_VERSION" \
+            --sha "$COMMIT_SHA" \
+            --win-asset-name "$WIN_ASSET_NAME" \
+            --mac-asset-name "$MAC_ASSET_NAME"
+      - name: Publish GitHub Release targeting this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          COMMIT_SHA: ${{ github.sha }}
+          WIN_ASSET_NAME: ${{ needs.prepare.outputs.win_asset_name }}
+          MAC_ASSET_NAME: ${{ needs.prepare.outputs.mac_asset_name }}
+        run: |
+          if [ -n "$(git ls-remote --tags origin "refs/tags/${TARGET_TAG}")" ]; then
+            echo "Error: tag ${TARGET_TAG} already exists on origin." >&2
+            exit 1
+          fi
+          args=(
+            release create "$TARGET_TAG"
+            --target "$COMMIT_SHA"
+            --title "Cohort ${RELEASE_VERSION}"
+            --notes-file release-assets/release-notes.md
+          )
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          RELEASE_URL=$(gh "${args[@]}" \
+            "release-assets/${WIN_ASSET_NAME}" \
+            "release-assets/${MAC_ASSET_NAME}" \
+            release-assets/snapshot-win-x64.json \
+            release-assets/snapshot-mac-arm64.json \
+            release-assets/SHA256SUMS.txt)
+          {
+            echo "## Release Published"
+            echo ""
+            echo "- **Version:** \`${RELEASE_VERSION}\`"
+            echo "- **Tag:** \`${TARGET_TAG}\` -> \`${COMMIT_SHA}\`"
+            echo "- **Prerelease:** \`${IS_PRERELEASE}\`"
+            echo "- **Release URL:** ${RELEASE_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"

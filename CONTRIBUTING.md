@@ -62,6 +62,7 @@ domains under [src/](./src/).
 | Production bundle build              | `npm run build`                                |
 | Desktop Electron E2E (after `build`) | `npm run test:desktop`                         |
 | Packaging pipeline tests             | `npm run test:packaging`                       |
+| Changelog & version sync check       | `npm run check:changelog`                      |
 | Code formatting check                | `npm run format:check`                         |
 | Code formatting (Prettier)           | `npm run format`                               |
 
@@ -88,6 +89,9 @@ domains under [src/](./src/).
 6. Ensure `npm run typecheck`, relevant `npm test` suites, and `npm run build`
    (plus relevant desktop specs for UI/IPC changes) pass before requesting
    review.
+
+For cutting a versioned release or running branch preview builds, see
+[docs/releasing.md](./docs/releasing.md).
 
 ## Licensing of contributions
 

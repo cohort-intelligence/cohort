@@ -1,11 +1,26 @@
+import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 const send = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
-createInterface({ input: process.stdin }).on('line', (line) => {
+const input = createInterface({ input: process.stdin })
+input.on('line', (line) => {
   const request = JSON.parse(line)
   switch (request.method) {
     case 'fixture/hang':
       break
+    case 'fixture/descendant': {
+      const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)'], {
+        stdio: ['ignore', 'inherit', 'inherit'],
+        // Bypass libuv's Windows kill-on-close job so the child can outlive its
+        // parent with inherited stdio open, as it can with native Codex.
+        detached: process.platform === 'win32',
+        windowsHide: true,
+      })
+      if (request.params?.exitOnEof) input.once('close', () => process.exit(0))
+      else setInterval(() => {}, 10_000)
+      send({ id: request.id, result: { pid: child.pid, parentPid: process.pid } })
+      break
+    }
     case 'fixture/invalid':
       process.stdout.write('{not-json}\n')
       break

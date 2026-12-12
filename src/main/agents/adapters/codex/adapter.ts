@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { stringify } from 'smol-toml'
 import { z } from 'zod'
+import { version as clientVersion } from '../../../../../package.json'
 import { errorMessage } from '../../../../shared/contracts'
 import { untilAborted } from '../../runtime/cancellation'
 import { InterruptedRun } from '../../runtime/errors'
@@ -157,7 +158,7 @@ export class CodexAdapter implements AgentRuntime {
         await untilAborted(
           () =>
             client!.request('initialize', {
-              clientInfo: { name: 'cohort-desktop', version: '0.1.0' },
+              clientInfo: { name: 'cohort-desktop', version: clientVersion },
               capabilities: { experimentalApi: true, requestAttestation: false },
             }),
           controller.signal,

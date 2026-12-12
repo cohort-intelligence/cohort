@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+<!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+
+## [0.0.1] - 2026-12-10
+
 ### Added
 
 - Desktop coding workspace built with Electron, React, and TypeScript for
@@ -34,3 +38,6 @@ and this project adheres to
 - Opt-in multi-agent evaluation runner (`npm run eval`) comparing `single`,
   `team`, and `cross-review` schemes.
 - Licensed under the Apache License, Version 2.0.
+
+[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/cohort-intelligence/cohort/releases/tag/v0.0.1

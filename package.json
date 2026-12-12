@@ -1,6 +1,6 @@
 {
   "name": "cohort-desktop",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "A desktop coding workspace for agent teams",
@@ -43,6 +43,8 @@
     "test:provider": "tsx test/smoke/provider-smoke.ts",
     "eval": "tsx test/eval/run.ts",
     "notices": "tsx scripts/generate-notices.ts",
+    "check:changelog": "tsx scripts/check-changelog.ts",
+    "release:prepare": "tsx scripts/prepare-release.ts",
     "pack:mac": "tsx scripts/package-desktop.ts --platform darwin",
     "pack:win-x64": "tsx scripts/package-desktop.ts --platform win-x64",
     "format": "prettier --write --end-of-line auto src scripts test \"*.json\" \"*.ts\" \"*.yml\" \"*.md\" \"docs/**/*.md\" \".github/**/*.md\" \".github/**/*.yml\"",

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from 'smol-toml'
-import { codexConfiguration } from '../../../../../src/main/agents/adapters/codex/provider'
+import {
+  codexAccountConfiguration,
+  codexConfiguration,
+} from '../../../../../src/main/agents/adapters/codex/provider'
 import { codexRequest } from './test-support'
 import { stringify } from 'smol-toml'
 
@@ -44,6 +47,9 @@ describe('Codex Provider boundary', () => {
         shell_tool: false,
         hooks: false,
         goals: false,
+        plugins: false,
+        plugin_discovery_prefetch: false,
+        daemon_auto_start: false,
         skip_host_skill_discovery: true,
         view_image: false,
       },
@@ -65,6 +71,15 @@ describe('Codex Provider boundary', () => {
     expect(result.env).not.toHaveProperty('COHORT_CODEX_API_KEY')
     expect(result.config.model_providers).not.toHaveProperty('cohort.env_key')
     expect(result.config.model_providers).toMatchObject({ cohort: { requires_openai_auth: false } })
+  })
+
+  it('disables native background plugin sync and daemon autostart for account checks', () => {
+    const config = codexAccountConfiguration('cohort-native-test')
+    expect(config.features).toMatchObject({
+      plugins: false,
+      plugin_discovery_prefetch: false,
+      daemon_auto_start: false,
+    })
   })
 
   it('requires a resolved key, even when the named variable is set in the parent', () => {

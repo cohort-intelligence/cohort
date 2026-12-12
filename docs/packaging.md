@@ -60,10 +60,20 @@ dist/releases/
 
 - Packaging includes the current working tree (marking `-dirty` in `snapshot.json`
   when uncommitted changes exist) and never commits, tags, or pushes.
+- Pass `--version <semver>` (for example,
+  `npm run pack:win-x64 -- --no-install --version 0.2.0-feat-demo.202612071530.g7dac11`)
+  to override the packaged app version via `electron-builder` without modifying
+  [package.json](../package.json) or marking the snapshot dirty.
 - Installed copies use `%APPDATA%\Cohort\` (Windows) or
   `~/Library/Application Support/Cohort/` (macOS), isolated from `npm run dev`'s
   `cohort-desktop` profile. Application data is never deleted during upgrades or
   uninstall. There is no auto-updater yet.
+
+## Release workflow (GitHub Actions)
+
+CI release preparation, manual GitHub Actions releases, GitHub Releases, tag
+protection, and branch preview builds are documented in
+[Releasing](./releasing.md).
 
 ## Public distribution requirements
 

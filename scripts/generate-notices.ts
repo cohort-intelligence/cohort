@@ -1,5 +1,7 @@
+import { realpathSync } from 'node:fs'
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
-import { basename, join, resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
 const packageSchema = z.object({
@@ -7,9 +9,32 @@ const packageSchema = z.object({
   version: z.string(),
   license: z.string().optional(),
 })
-const lockSchema = z.object({
-  packages: z.record(z.string(), z.object({ dev: z.boolean().optional() }).passthrough()),
+const lockPackageSchema = z.object({
+  dev: z.boolean().optional(),
+  name: z.string().optional(),
+  version: z.string().optional(),
+  license: z.string().optional(),
+  optional: z.boolean().optional(),
+  os: z.array(z.string()).optional(),
+  cpu: z.array(z.string()).optional(),
+  libc: z.array(z.string()).optional(),
 })
+const lockSchema = z.object({
+  packages: z.record(z.string(), lockPackageSchema),
+})
+type LockPackage = z.infer<typeof lockPackageSchema>
+
+const sectionRule = '='.repeat(72)
+const header = [
+  'Cohort - third-party runtime notices',
+  'Generated from package-lock.json and installed cross-platform production packages.',
+  'Platform-specific packages and missing optional packages are listed from lockfile metadata.',
+  'Keep the licenses distributed inside runtime packages and Electron alongside this file. This inventory is not a substitute for a platform-specific redistribution review.',
+  '\nBuilt-in marks identify third-party tools and services and do not imply endorsement.',
+  'Codex icon: OpenAI. Source: https://marketplace.visualstudio.com/items?itemName=openai.chatgpt',
+  'Claude Code icon: Anthropic. Source: https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code',
+  'Gemini is a trademark of Google LLC. Icon source: https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png',
+]
 const mitBody = `Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -61,58 +86,60 @@ function missing(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
-async function licenses(directory: string, recursive = false): Promise<string[]> {
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0
+}
+
+function platformTarget(metadata: LockPackage): string | undefined {
+  const constraints = (['os', 'cpu', 'libc'] as const).flatMap((field) => {
+    const values = metadata[field]
+    return values?.length ? [`${field}=${[...values].sort(compareCodeUnits).join(', ')}`] : []
+  })
+  return constraints.length ? constraints.join('; ') : undefined
+}
+
+function packageNameFromLockPath(lockPath: string): string {
+  const segments = lockPath.split('/')
+  return segments.slice(segments.lastIndexOf('node_modules') + 1).join('/')
+}
+
+function packageHeading({ name, version, license }: z.infer<typeof packageSchema>): string {
+  return `\n${sectionRule}\n${name}@${version}\nDeclared license: ${license ?? '(not declared)'}`
+}
+
+function lockfilePackageHeading(lockPath: string, metadata: LockPackage): string {
+  if (!metadata.version)
+    throw new Error(`Missing version for production package "${lockPath}" in package-lock.json.`)
+  return packageHeading({
+    name: metadata.name ?? packageNameFromLockPath(lockPath),
+    version: metadata.version,
+    license: metadata.license,
+  })
+}
+
+async function licensePaths(directory: string, recursive: boolean, prefix = ''): Promise<string[]> {
   const result: string[] = []
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name)
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name
     if (entry.isFile() && /^(licen[sc]e|notice|copyright)([._-]|$)/i.test(entry.name)) {
       result.push(path)
     } else if (recursive && entry.isDirectory()) {
-      result.push(...(await licenses(path, true)))
+      result.push(...(await licensePaths(join(directory, entry.name), true, path)))
     }
   }
-  return result.sort()
+  return result
 }
 
-const root = resolve('.')
-const lock = lockSchema.parse(JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8')))
-const sections: string[] = [
-  'Cohort - third-party runtime notices',
-  'Generated from installed production packages. Platform packages not installed on this host are not listed.',
-  'Keep the licenses distributed inside runtime packages and Electron alongside this file. This inventory is not a substitute for a platform-specific redistribution review.',
-  '\nBuilt-in marks identify third-party tools and services and do not imply endorsement.',
-  'Codex icon: OpenAI. Source: https://marketplace.visualstudio.com/items?itemName=openai.chatgpt',
-  'Claude Code icon: Anthropic. Source: https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code',
-  'Gemini is a trademark of Google LLC. Icon source: https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png',
-]
-for (const notice of upstreamNotices) {
-  sections.push(
-    `\n${notice.name}@${notice.version}\nSource: ${notice.source}\n\nMIT License\n\n${notice.copyright}\n\n${mitBody}`,
-  )
-}
-let count = 0
-for (const [path, metadata] of Object.entries(lock.packages).sort(([left], [right]) =>
-  left.localeCompare(right),
-)) {
-  if (!path || metadata.dev) continue
-  const directory = join(root, path)
-  let content: string
-  try {
-    content = await readFile(join(directory, 'package.json'), 'utf8')
-  } catch (error) {
-    if (missing(error)) continue
-    throw error
-  }
+async function installedNotices(directory: string, content: string): Promise<string[]> {
   const pkg = packageSchema.parse(JSON.parse(content))
   const recursive = /^@github\/copilot-sdk-/.test(pkg.name)
-  const files = await licenses(directory, recursive)
-  sections.push(
-    `\n${'='.repeat(72)}\n${pkg.name}@${pkg.version}\nDeclared license: ${pkg.license ?? '(not declared)'}`,
-  )
-  for (const file of files) {
+  const files = (await licensePaths(directory, recursive)).sort(compareCodeUnits)
+  const sections = [packageHeading(pkg)]
+  for (const path of files) {
+    const file = join(directory, path)
     if ((await stat(file)).size > 4_000_000)
       throw new Error(`License exceeds the notice size limit: ${file}`)
-    sections.push(`\n${basename(file)}\n${await readFile(file, 'utf8')}`)
+    sections.push(`\n${posix.basename(path)}\n${await readFile(file, 'utf8')}`)
   }
   if (
     !files.length &&
@@ -124,13 +151,87 @@ for (const [path, metadata] of Object.entries(lock.packages).sort(([left], [righ
       'No standalone notice was included in this installed package; retain its original package and upstream license metadata.',
     )
   }
-  count++
+  return sections
 }
-const electron = join(root, 'node_modules', 'electron', 'LICENSE')
-sections.push(`\n${'='.repeat(72)}\nElectron\n\n${await readFile(electron, 'utf8')}`)
-await writeFile(
-  join(root, 'THIRD_PARTY_NOTICES.txt'),
-  sections.join('\n').replace(/\r\n/g, '\n').trimEnd() + '\n',
-  'utf8',
-)
-console.log(`Generated runtime notices for ${count} installed production packages and Electron.`)
+
+export async function generateNotices(root: string) {
+  const lock = lockSchema.parse(JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8')))
+  const packages = Object.entries(lock.packages)
+    .filter(([lockPath, metadata]) => lockPath && !metadata.dev)
+    .sort(([left], [right]) => compareCodeUnits(left, right))
+  const sections = [...header]
+  for (const notice of upstreamNotices) {
+    sections.push(
+      `\n${notice.name}@${notice.version}\nSource: ${notice.source}\n\nMIT License\n\n${notice.copyright}\n\n${mitBody}`,
+    )
+  }
+  let installedPackageCount = 0
+  for (const [lockPath, metadata] of packages) {
+    const target = platformTarget(metadata)
+    if (target) {
+      sections.push(
+        lockfilePackageHeading(lockPath, metadata),
+        `Target platform: ${target}`,
+        'Platform-specific runtime package files and bundled notices are retained inside the distributed platform build.',
+      )
+      continue
+    }
+
+    const directory = join(root, lockPath)
+    let content: string
+    try {
+      content = await readFile(join(directory, 'package.json'), 'utf8')
+    } catch (error) {
+      if (!missing(error)) throw error
+      if (!metadata.optional)
+        throw new Error(
+          `Missing required production package "${lockPath}" (package.json). Run npm ci before generating notices.`,
+          { cause: error },
+        )
+      sections.push(
+        lockfilePackageHeading(lockPath, metadata),
+        'Optional package is not installed; retain its bundled notices if distributed.',
+      )
+      continue
+    }
+    sections.push(...(await installedNotices(directory, content)))
+    installedPackageCount++
+  }
+  const electron = join(root, 'node_modules', 'electron', 'LICENSE')
+  sections.push(`\n${sectionRule}\nElectron\n\n${await readFile(electron, 'utf8')}`)
+  return {
+    text: sections.join('\n').replace(/\r\n/g, '\n').trimEnd() + '\n',
+    installedPackageCount,
+    lockfilePackageCount: packages.length - installedPackageCount,
+  }
+}
+
+function realPathOrResolve(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+export function isDirectExecution(
+  argvPath = process.argv[1],
+  moduleUrl = import.meta.url,
+  platform = process.platform,
+): boolean {
+  if (!argvPath) return false
+  const entryPath = realPathOrResolve(argvPath)
+  const modulePath = realPathOrResolve(fileURLToPath(moduleUrl))
+  return platform === 'win32'
+    ? entryPath.toLowerCase() === modulePath.toLowerCase()
+    : entryPath === modulePath
+}
+
+if (isDirectExecution()) {
+  const root = resolve('.')
+  const { text, installedPackageCount, lockfilePackageCount } = await generateNotices(root)
+  await writeFile(join(root, 'THIRD_PARTY_NOTICES.txt'), text, 'utf8')
+  console.log(
+    `Generated runtime notices for ${installedPackageCount} installed production packages, ${lockfilePackageCount} production packages from package-lock.json, and Electron.`,
+  )
+}
