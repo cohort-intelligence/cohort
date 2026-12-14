@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+<!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+
+## [0.0.2] - 2026-12-14
+
 ### Added
 
 - **Settings → Global → About** page displaying app version, build/runtime
@@ -47,5 +51,6 @@ and this project adheres to
   `team`, and `cross-review` schemes.
 - Licensed under the Apache License, Version 2.0.
 
-[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/cohort-intelligence/cohort/releases/tag/v0.0.1
