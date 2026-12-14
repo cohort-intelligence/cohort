@@ -8,15 +8,31 @@ and this project adheres to
 
 ## [Unreleased]
 
+<!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+
+## [0.0.2] - 2026-12-14
+
 ### Added
 
-- **Settings → Global → About** page displaying app version, build/runtime
-  environment info with one-click diagnostics copy, repository links, and
-  GitHub Releases update checking with Markdown release notes and
-  platform-matched installer/checksum downloads.
-- Optional silent startup update check (`Check for updates on startup`,
-  disableable via Settings or `COHORT_DISABLE_UPDATE_CHECK=1`) with a subtle
-  update indicator dot on the sidebar Settings button and About tab.
+- **Settings → Global → About** shows the app version, offers one-click copying
+  of build and runtime diagnostics, and links to the repository. Check for
+  updates from GitHub Releases to see release notes and links to compatible
+  installers and SHA-256 checksums when available.
+- Update checks run silently at startup by default. When an update is
+  available, a dot appears on the sidebar Settings button and the About tab.
+  Turn off **Check for updates on startup** in About or set
+  `COHORT_DISABLE_UPDATE_CHECK=1`.
+- Conversation code blocks now support syntax highlighting and one-click
+  copying.
+
+### Changed
+
+- The conversation composer now floats over the timeline with a translucent
+  background.
+
+### Fixed
+
+- Faster, more reliable cleanup of leftover child processes on Windows.
 
 ## [0.0.1] - 2026-12-10
 
@@ -47,5 +63,6 @@ and this project adheres to
   `team`, and `cross-review` schemes.
 - Licensed under the Apache License, Version 2.0.
 
-[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/cohort-intelligence/cohort/releases/tag/v0.0.1
