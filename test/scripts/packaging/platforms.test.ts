@@ -16,7 +16,7 @@ vi.mock('../../../scripts/packaging/commands', async (original) => ({
 let directory: string
 const identity = {
   appId: 'dev.cohort.workspace',
-  productName: 'Cohort',
+  productName: 'cohort',
   packageName: 'cohort-desktop',
   windowsGuid: 'aaaaaaaa-bbbb-5ccc-8ddd-eeeeeeeeeeee',
 }
@@ -30,7 +30,7 @@ async function application(
   const resources = mac
     ? join(path, 'Contents', 'Resources', 'app')
     : join(path, 'resources', 'app')
-  const executable = mac ? join(path, 'Contents', 'MacOS', 'Cohort') : join(path, 'Cohort.exe')
+  const executable = mac ? join(path, 'Contents', 'MacOS', 'cohort') : join(path, 'cohort.exe')
   await mkdir(join(resources, 'out', 'main'), { recursive: true })
   await mkdir(join(resources, 'out', 'renderer'), { recursive: true })
   await mkdir(dirname(executable), { recursive: true })
@@ -59,7 +59,7 @@ describe('application path protection', () => {
   it.skipIf(process.platform !== 'win32')(
     'accepts an owned app on a different drive from the home and checkout directories',
     async () => {
-      const app = join(directory, 'Cohort')
+      const app = join(directory, 'cohort')
       const protectedDirectory = join(
         parse(directory).root.toLowerCase() === 'c:\\' ? 'D:\\' : 'C:\\',
         'cohort-packaging-protected',
@@ -79,7 +79,7 @@ describe('application path protection', () => {
   ] as const)(
     'refuses the $location directory or its ancestor as an app (nested: $nested)',
     async ({ location, nested }) => {
-      const app = join(directory, 'Cohort')
+      const app = join(directory, 'cohort')
       const protectedDirectory = nested ? join(app, 'nested') : app
       vi.spyOn(process, 'cwd').mockReturnValue(
         location === 'checkout' ? protectedDirectory : join(directory, 'checkout'),
@@ -104,9 +104,9 @@ describe('macOS replacement installation', () => {
 
   it('replaces the stable app and removes recognized duplicate bundles only after verification', async () => {
     const target = platform()
-    const source = join(directory, 'new', 'Cohort.app')
-    const destination = join(directory, 'home', 'Applications', 'Cohort.app')
-    const duplicate = join(directory, 'Applications', 'Cohort old.app')
+    const source = join(directory, 'new', 'cohort.app')
+    const destination = join(directory, 'home', 'Applications', 'cohort.app')
+    const duplicate = join(directory, 'Applications', 'cohort old.app')
     const foreign = join(directory, 'home', 'Applications', 'Other.app')
     await application(source, 'new')
     await application(destination, 'old')
@@ -126,8 +126,8 @@ describe('macOS replacement installation', () => {
 
   it('keeps the old app unchanged if preparing the new copy fails', async () => {
     const target = platform()
-    const source = join(directory, 'new', 'Cohort.app')
-    const destination = join(directory, 'home', 'Applications', 'Cohort.app')
+    const source = join(directory, 'new', 'cohort.app')
+    const destination = join(directory, 'home', 'Applications', 'cohort.app')
     await application(source, 'new')
     await application(destination, 'old')
     const installations = await target.installations()
@@ -145,8 +145,8 @@ describe('macOS replacement installation', () => {
 
   it('restores the previous bundle when installed verification fails', async () => {
     const target = platform()
-    const source = join(directory, 'new', 'Cohort.app')
-    const destination = join(directory, 'home', 'Applications', 'Cohort.app')
+    const source = join(directory, 'new', 'cohort.app')
+    const destination = join(directory, 'home', 'Applications', 'cohort.app')
     await application(source, 'new')
     await application(destination, 'old')
     const installations = await target.installations()
@@ -159,7 +159,7 @@ describe('macOS replacement installation', () => {
 
   it('does not replace an unrelated app occupying the stable installation path', async () => {
     await application(
-      join(directory, 'home', 'Applications', 'Cohort.app'),
+      join(directory, 'home', 'Applications', 'cohort.app'),
       'foreign',
       true,
       'another-app',
@@ -170,17 +170,17 @@ describe('macOS replacement installation', () => {
   it('refuses application paths through a symlinked parent', async () => {
     const parent = join(directory, 'real-applications')
     const linked = join(directory, 'linked-applications')
-    await application(join(parent, 'Cohort.app'), 'old')
+    await application(join(parent, 'cohort.app'), 'old')
     await symlink(parent, linked, 'junction')
-    await expect(platform().verify(join(linked, 'Cohort.app'))).rejects.toThrow(
+    await expect(platform().verify(join(linked, 'cohort.app'))).rejects.toThrow(
       'symlinked application path',
     )
-    expect(await exists(join(parent, 'Cohort.app'))).toBe(true)
+    expect(await exists(join(parent, 'cohort.app'))).toBe(true)
   })
 
   it('checks payload identity even when the old and new app versions are identical', async () => {
-    const source = join(directory, 'new', 'Cohort.app')
-    const destination = join(directory, 'old', 'Cohort.app')
+    const source = join(directory, 'new', 'cohort.app')
+    const destination = join(directory, 'old', 'cohort.app')
     await application(source, 'new')
     await application(destination, 'old')
     await expect(platform().verifyPayload(source, destination)).rejects.toThrow(
@@ -190,13 +190,13 @@ describe('macOS replacement installation', () => {
 })
 
 describe('Windows replacement installation', () => {
-  it('uses the Cohort installation path for a fresh per-user install', async () => {
+  it('uses the cohort installation path for a fresh per-user install', async () => {
     const home = join(directory, 'home')
     const localAppData = join(home, 'AppData', 'Local')
     const target = createPlatform('win-x64', identity, { home, localAppData })
 
     await expect(target.installations()).resolves.toEqual({
-      destination: join(localAppData, 'Programs', 'Cohort'),
+      destination: join(localAppData, 'Programs', 'cohort'),
       existing: [],
     })
     expect(powershell).toHaveBeenCalledWith(expect.any(String), {
@@ -209,7 +209,7 @@ describe('Windows replacement installation', () => {
     async (registered) => {
       const home = join(directory, 'home')
       const localAppData = join(home, 'AppData', 'Local')
-      const destination = join(localAppData, 'Programs', 'Cohort')
+      const destination = join(localAppData, 'Programs', 'cohort')
       await application(destination, 'keep', false, 'another-desktop-app')
       if (registered)
         vi.mocked(powershell).mockReturnValue(
@@ -228,7 +228,7 @@ describe('Windows replacement installation', () => {
   it('upgrades the registered per-user location using the verified installer without quoting /D or launching the app', async () => {
     const home = join(directory, 'home')
     const local = join(home, 'AppData', 'Local')
-    const destination = join(home, 'Custom Programs', 'Cohort')
+    const destination = join(home, 'Custom Programs', 'cohort')
     const source = join(directory, 'win-unpacked')
     const target = createPlatform('win-x64', identity, { home, localAppData: local })
     await application(source, 'new', false)
@@ -239,9 +239,9 @@ describe('Windows replacement installation', () => {
     vi.mocked(run).mockImplementation((_command, args) => {
       if (args[0] === '/S') cpSync(source, destination, { recursive: true })
     })
-    await target.install(source, join(directory, 'Cohort-Setup.exe'), installations)
+    await target.install(source, join(directory, 'cohort-Setup.exe'), installations)
     expect(run).toHaveBeenCalledWith(
-      join(directory, 'Cohort-Setup.exe'),
+      join(directory, 'cohort-Setup.exe'),
       ['/S', '/currentuser', `/D=${destination}`],
       expect.objectContaining({ windowsVerbatimArguments: true, timeout: 120_000 }),
     )
@@ -252,21 +252,21 @@ describe('Windows replacement installation', () => {
 
   it('refuses a system-wide installation instead of silently creating another per-user copy', async () => {
     const home = join(directory, 'home')
-    const destination = join(directory, 'Program Files', 'Cohort')
+    const destination = join(directory, 'Program Files', 'cohort')
     const target = createPlatform('win-x64', identity, {
       home,
       localAppData: join(home, 'AppData', 'Local'),
     })
     await application(destination, 'old', false)
     vi.mocked(powershell).mockReturnValue(JSON.stringify([{ path: destination, scope: 'machine' }]))
-    await expect(target.installations()).rejects.toThrow('system-wide Cohort installation')
+    await expect(target.installations()).rejects.toThrow('system-wide cohort installation')
     expect(run).not.toHaveBeenCalled()
     expect(await exists(destination)).toBe(true)
   })
 
   it('restores the previous Windows payload after a silent installer failure and retains app data', async () => {
     const home = join(directory, 'home')
-    const destination = join(home, 'AppData', 'Local', 'Programs', 'Cohort')
+    const destination = join(home, 'AppData', 'Local', 'Programs', 'cohort')
     const source = join(directory, 'win-unpacked')
     const data = join(home, 'AppData', 'Roaming', 'Cohort')
     await mkdir(data, { recursive: true })
@@ -282,7 +282,7 @@ describe('Windows replacement installation', () => {
       cpSync(source, destination, { recursive: true })
       throw new Error('installer failed')
     })
-    await expect(target.install(source, 'Cohort-Setup.exe', installations)).rejects.toThrow(
+    await expect(target.install(source, 'cohort-Setup.exe', installations)).rejects.toThrow(
       'installer failed',
     )
     await target.rollbackInstallation(installations)

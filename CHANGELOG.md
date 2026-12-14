@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Cohort will be documented in this file.
+All notable changes to cohort will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
@@ -9,6 +9,11 @@ and this project adheres to
 ## [Unreleased]
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+
+### Fixed
+
+- The desktop app, release titles, and downloadable installers now use the
+  lowercase product name **cohort**.
 
 ## [0.0.2] - 2026-12-14
 
@@ -55,7 +60,7 @@ and this project adheres to
   `ask_once`, `deny`) and scoped approvals.
 - Integrated **Files**, **Terminal** (`node-pty` / `xterm.js`), and **Git
   Diffs** workbench with persistent branch and worktree navigation.
-- Cohort-owned slash commands (`/compact`, `/review`, `/new`, `/model`,
+- Built-in slash commands (`/compact`, `/review`, `/new`, `/model`,
   `/permissions`, `/diff`, and `/<skill-name>`).
 - OS-backed secret encryption (`safeStorage` via Windows DPAPI and macOS
   Keychain) with bound v1 envelopes and isolated harness child environments.

@@ -58,12 +58,12 @@ function assets(...names: string[]) {
 
 describe('installer recommendation', () => {
   it.each([
-    ['win32', 'x64', 'cohort-windows-amd64.exe', 'Cohort-0.2.0-win-x64-Setup.exe'],
-    ['darwin', 'arm64', 'cohort_macos_aarch64.dmg', 'Cohort-0.2.0-mac-arm64.zip'],
+    ['win32', 'x64', 'cohort-windows-amd64.exe', '0.2.0-win-x64-Setup.exe'],
+    ['darwin', 'arm64', 'cohort_macos_aarch64.dmg', '0.2.0-mac-arm64.zip'],
   ])(
-    'prefers the exact Cohort asset on %s/%s over a compatible fallback',
-    (platform, arch, fallback, exact) => {
-      const candidates = assets(fallback, exact)
+    'prefers the exact lowercase release asset on %s/%s over a compatible fallback',
+    (platform, arch, fallback, artifact) => {
+      const candidates = assets(fallback, `cohort-${artifact}`)
       expect(selectPlatformAsset(candidates, platform, arch)).toEqual(candidates[1])
       expect(selectPlatformAsset(candidates.slice(0, 1), platform, arch)).toEqual(candidates[0])
     },
@@ -74,8 +74,8 @@ describe('installer recommendation', () => {
       'SHA256SUMS.txt',
       'snapshot-win-x64.json',
       'snapshot-mac-x64.json',
-      'Cohort-0.2.0-win-arm64-Setup.exe',
-      'Cohort-0.2.0-mac-arm64.zip',
+      'cohort-0.2.0-win-arm64-Setup.exe',
+      'cohort-0.2.0-mac-arm64.zip',
       'cohort-windows-arm64-x64.exe',
       'cohort-linux-x64.zip',
     )
@@ -87,7 +87,7 @@ describe('installer recommendation', () => {
 
 it.each([true, false])('formats concise diagnostics (packaged: %s)', (packaged) => {
   expect(formatDiagnosticsSummary({ ...updateAppInfo, packaged })).toBe(
-    `Cohort 0.1.0 (${packaged ? 'packaged' : 'dev'})\n` +
+    `cohort 0.1.0 (${packaged ? 'packaged' : 'dev'})\n` +
       'Platform: win32 / x64 (OS 10.0.26100)\nElectron: 42.0.0\nChromium: 148.0.0.0\nNode.js: 24.0.0',
   )
 })
@@ -113,7 +113,7 @@ describe('update URL contracts', () => {
     const latest = {
       version: '0.2.0',
       tagName: 'v0.2.0',
-      name: 'Cohort 0.2.0',
+      name: 'cohort 0.2.0',
       notes: 'x'.repeat(64_000),
       publishedAt: null,
       releaseUrl: `${updateAppInfo.releasesUrl}/tag/v0.2.0`,

@@ -26,7 +26,7 @@ type LockPackage = z.infer<typeof lockPackageSchema>
 
 const sectionRule = '='.repeat(72)
 const header = [
-  'Cohort - third-party runtime notices',
+  'cohort - third-party runtime notices',
   'Generated from package-lock.json and installed cross-platform production packages.',
   'Platform-specific packages and missing optional packages are listed from lockfile metadata.',
   'Keep the licenses distributed inside runtime packages and Electron alongside this file. This inventory is not a substitute for a platform-specific redistribution review.',

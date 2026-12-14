@@ -140,7 +140,7 @@ export class GeminiAdapter implements AgentRuntime {
             const input = [
               `Agent instructions:\n${request.systemPrompt}`,
               bridge?.instructions,
-              formatReplayPrompt(request.history, `Message from Cohort:\n${request.prompt}`),
+              formatReplayPrompt(request.history, `Message from cohort:\n${request.prompt}`),
             ]
               .filter(Boolean)
               .join('\n\n')
@@ -187,7 +187,7 @@ export class GeminiAdapter implements AgentRuntime {
               )
             if (bridge && !bridge.connected())
               throw new Error(
-                'Antigravity CLI did not connect to Cohort tools. Update the CLI and retry.',
+                'Antigravity CLI did not connect to cohort tools. Update the CLI and retry.',
               )
             if (!text.trim()) throw new Error('Gemini ended without a text response.')
             if (reasoning) emit({ type: 'reasoning', id, content: reasoning })

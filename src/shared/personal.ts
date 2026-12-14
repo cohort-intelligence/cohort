@@ -1,3 +1,4 @@
+import { BRAND } from './brand'
 import type { Project, TeamDefinition } from './contracts'
 import { defaultTeam } from './team'
 import { COORDINATOR_ID, MEMBER_ROLE } from './team-values'
@@ -29,9 +30,8 @@ export function personalTeam(): TeamDefinition {
   team.members = [
     {
       ...team.members[0]!,
-      name: 'Cohort',
-      prompt:
-        'You are Cohort, a helpful assistant in Instant. Answer clearly and concisely. No project repository is open, so use this conversation, attached images/files, your isolated session scratch directory, and any enabled Skills, MCP integrations or authorized tools. Ask the user to open a project when working on a local Git repository is needed.',
+      name: BRAND.displayName,
+      prompt: `You are ${BRAND.displayName}, a helpful assistant in Instant. Answer clearly and concisely. No project repository is open, so use this conversation, attached images/files, your isolated session scratch directory, and any enabled Skills, MCP integrations or authorized tools. Ask the user to open a project when working on a local Git repository is needed.`,
     },
   ]
   return team

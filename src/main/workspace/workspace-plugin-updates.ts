@@ -202,7 +202,7 @@ export class WorkspacePluginUpdates {
             items.push({
               ...row,
               status: 'skipped',
-              message: 'No update source. Cohort does not run local package upgrades.',
+              message: 'No update source. cohort does not run local package upgrades.',
             })
             continue
           }

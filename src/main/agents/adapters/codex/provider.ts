@@ -70,7 +70,7 @@ export function codexAccountConfiguration(provider = `${CODEX_NATIVE_PROVIDER}-$
     chatgpt_base_url: 'https://chatgpt.com/backend-api/',
     model_providers: {
       [provider]: {
-        name: 'Cohort native ChatGPT',
+        name: 'cohort native ChatGPT',
         base_url: 'https://chatgpt.com/backend-api/codex',
         wire_api: 'responses',
         requires_openai_auth: true,
@@ -134,7 +134,7 @@ export function codexConfiguration(
           ...guardedConfiguration(false),
           model_providers: {
             [CODEX_PROVIDER]: {
-              name: 'Cohort Responses Provider',
+              name: 'cohort Responses Provider',
               base_url: provider.baseUrl.replace(/\/$/, ''),
               wire_api: 'responses',
               requires_openai_auth: false,

@@ -19,6 +19,7 @@ jobs:
       mode: ${{ steps.resolve.outputs.mode }}
       version: ${{ steps.resolve.outputs.version }}
       tag: ${{ steps.resolve.outputs.tag }}
+      release_title: ${{ steps.resolve.outputs.release_title }}
       prerelease: ${{ steps.resolve.outputs.prerelease }}
       should_create_release: ${{ steps.resolve.outputs.should_create_release }}
       win_asset_name: ${{ steps.resolve.outputs.win_asset_name }}
@@ -202,6 +203,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_TITLE: ${{ needs.prepare.outputs.release_title }}
           IS_PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
           COMMIT_SHA: ${{ github.sha }}
           WIN_ASSET_NAME: ${{ needs.prepare.outputs.win_asset_name }}
@@ -214,7 +216,7 @@ jobs:
           args=(
             release create "$TARGET_TAG"
             --target "$COMMIT_SHA"
-            --title "Cohort ${RELEASE_VERSION}"
+            --title "$RELEASE_TITLE"
             --notes-file release-assets/release-notes.md
           )
           if [ "$IS_PRERELEASE" = "true" ]; then

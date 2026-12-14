@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BRAND } from '../../src/shared/brand'
 import {
   managedReleases,
+  packagedArtifactName,
   releaseMetadataSchema,
-  releaseName,
   type PackageArch,
   type PackagePlatform,
   type ReleaseMetadata,
@@ -76,12 +75,7 @@ export async function stagePackagedArtifact(options: {
     arch: options.arch,
   })
 
-  const sourceAsset = join(
-    release.directory,
-    options.platform === 'darwin'
-      ? `${releaseName(release.metadata)}.zip`
-      : `${BRAND.displayName}-${release.metadata.version}-win-x64-Setup.exe`,
-  )
+  const sourceAsset = join(release.directory, packagedArtifactName(release.metadata))
   const assetStats = await stat(sourceAsset)
   if (!assetStats.isFile() || assetStats.size === 0) {
     throw new Error(`Packaged asset is missing or empty: ${sourceAsset}`)

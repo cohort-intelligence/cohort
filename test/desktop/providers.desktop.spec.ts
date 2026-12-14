@@ -406,7 +406,7 @@ for (const theme of ['light', 'dark'] as const) {
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
 
       await settings.getByRole('button', { name: 'Back to chat', exact: true }).click()
-      const modelSettings = await openAgentSettings(page, 'Cohort')
+      const modelSettings = await openAgentSettings(page, 'cohort')
       await modelSettings
         .getByRole('combobox', { name: 'Provider', exact: true })
         .selectOption({ label: profile.name })
@@ -421,7 +421,7 @@ for (const theme of ['light', 'dark'] as const) {
       // Instant enables every built-in service. GitHub, Git and Fetch would reach
       // the public network and a signed-in GitHub account, so the turn keeps only
       // the local ones and must touch nothing but the fixture.
-      const tools = await openAgentSettings(page, 'Cohort', 'Tools')
+      const tools = await openAgentSettings(page, 'cohort', 'Tools')
       for (const service of ['fetch', 'git', 'github'])
         await tools.getByRole('checkbox', { name: `Use ${service} tools`, exact: true }).uncheck()
       await expect
@@ -491,7 +491,7 @@ test('bundled Copilot authenticates to the selected Chat Completions endpoint us
     await settings.getByRole('button', { name: 'Back to chat', exact: true }).click()
     const browserWindow = await application.browserWindow(page)
     await browserWindow.evaluate((window) => window.setSize(900, 620))
-    const modelSettings = await openAgentSettings(page, 'Cohort')
+    const modelSettings = await openAgentSettings(page, 'cohort')
     await expect(modelSettings.getByRole('button', { name: 'New custom connection' })).toHaveCount(
       0,
     )

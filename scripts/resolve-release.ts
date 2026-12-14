@@ -2,6 +2,8 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { BRAND } from '../src/shared/brand'
+import { windowsInstallerName } from './packaging/releases'
 import { extractReleaseNotes } from './release/changelog'
 import {
   buildPreviewVersion,
@@ -13,11 +15,20 @@ export interface ResolvedRelease {
   mode: 'release' | 'preview'
   version: string
   tag: string
+  title: string
   prerelease: boolean
   shouldCreateRelease: boolean
   winAssetName: string
   macAssetName: string
   notes: string
+}
+
+function releaseNames(version: string) {
+  return {
+    title: `${BRAND.displayName} ${version}`,
+    winAssetName: windowsInstallerName(version),
+    macAssetName: `${BRAND.displayName}-${version}-mac-arm64.zip`,
+  }
 }
 
 export function resolveReleasePlan(options: {
@@ -48,8 +59,7 @@ export function resolveReleasePlan(options: {
       tag: `v${version}`,
       prerelease,
       shouldCreateRelease: true,
-      winAssetName: `Cohort-${version}-win-x64-Setup.exe`,
-      macAssetName: `Cohort-${version}-mac-arm64.zip`,
+      ...releaseNames(version),
       notes,
     }
   }
@@ -73,8 +83,7 @@ export function resolveReleasePlan(options: {
     tag: `v${version}`,
     prerelease: true,
     shouldCreateRelease: false,
-    winAssetName: `Cohort-${version}-win-x64-Setup.exe`,
-    macAssetName: `Cohort-${version}-mac-arm64.zip`,
+    ...releaseNames(version),
     notes,
   }
 }
@@ -113,6 +122,7 @@ async function main(): Promise<void> {
     mode: plan.mode,
     version: plan.version,
     tag: plan.tag,
+    release_title: plan.title,
     prerelease: String(plan.prerelease),
     should_create_release: String(plan.shouldCreateRelease),
     win_asset_name: plan.winAssetName,

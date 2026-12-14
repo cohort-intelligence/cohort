@@ -215,7 +215,7 @@ export function AboutSection({
             )}
             {!checking && status === UPDATE_STATUS.upToDate && (
               <p className="muted">
-                Cohort is up to date.{latest === null ? ' No published releases yet.' : ''}
+                {name} is up to date.{latest === null ? ' No published releases yet.' : ''}
                 {checkedAt ? ` Last checked ${checkedAt}.` : ''}
               </p>
             )}

@@ -26,7 +26,7 @@ export function requireTrustedSender(
     event.sender !== window.webContents ||
     event.senderFrame !== window.webContents.mainFrame
   ) {
-    throw new Error('IPC is available only to the Cohort desktop window.')
+    throw new Error('IPC is available only to the cohort desktop window.')
   }
   if (!isRendererDocument(event.senderFrame.url, expectedDocument)) {
     throw new Error('Untrusted desktop document.')

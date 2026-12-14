@@ -68,7 +68,7 @@ export class CodexToolSource extends ToolSourceAdapter {
     }
     for (const field of ['startup_timeout_sec', 'startup_timeout_ms', 'tool_timeout_sec']) {
       if (field in configuration) {
-        warnings.push('Source-specific connection and tool timeouts use Cohort defaults.')
+        warnings.push('Source-specific connection and tool timeouts use cohort defaults.')
         delete configuration[field]
       }
     }

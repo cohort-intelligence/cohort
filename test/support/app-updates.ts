@@ -7,7 +7,7 @@ export const updateAppInfo: AppInfo = {
   issuesUrl: PRODUCT_LINKS.issuesUrl,
   licenseUrl: PRODUCT_LINKS.licenseUrl,
   license: PRODUCT_LINKS.license,
-  name: 'Cohort',
+  name: 'cohort',
   version: '0.1.0',
   packaged: false,
   platform: 'win32',

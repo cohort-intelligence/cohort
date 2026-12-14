@@ -1,6 +1,6 @@
 # Plugins, Tools, and Permissions
 
-Cohort separates **library management**, **per-Agent assignment**, and
+cohort separates **library management**, **per-Agent assignment**, and
 **execution permission**:
 
 - **Global > Plugins** manages the reusable library of Skills and MCP services,
@@ -44,10 +44,10 @@ Cohort separates **library management**, **per-Agent assignment**, and
 - Open **Settings > Global > Plugins** and choose **Update** or **Update all**
   to review version changes, file diffs, or connection updates before applying
   (Agent **Skills** tabs can also update library Skills).
-- Updating a Skill replaces only Cohort's managed copy, never the original
+- Updating a Skill replaces only cohort's managed copy, never the original
   source folder. Updating a changed MCP connection clears saved credentials and
   prior approvals for that connection so you re-verify explicitly.
-- If an assigned MCP service fails at runtime, Cohort displays a collapsed
+- If an assigned MCP service fails at runtime, cohort displays a collapsed
   recovery card in the discussion distinguishing **Auth** (`401`/`403`) and
   **Check** failures, with inline credential update, re-check, tool disable, or
   service detach actions (scoped to the affected Agent only).
@@ -84,7 +84,7 @@ original configs or executing any commands:
 | **Fetch**         | Official `mcp-server-fetch` run via `uvx` (pinned version).                                                      |
 | **Git**           | Official `mcp-server-git` run via `uvx` (pinned version).                                                        |
 | **GitHub**        | GitHub's official hosted MCP (`https://api.githubcopilot.com/mcp/`), read-only (repository, Issue, PR, Actions). |
-| **Shell**         | Cohort-owned cancellable shell tool with starting directory, timeout, process-tree cleanup, and paged output.    |
+| **Shell**         | cohort-owned cancellable shell tool with starting directory, timeout, process-tree cleanup, and paged output.    |
 
 ### Prerequisites for optional built-ins
 
@@ -136,7 +136,7 @@ pages; Agents fetch subsequent pages via `read_tool_result(resultId, page)`
 without rerunning the tool. Stored output is capped at **16 MiB per result** and
 **256 MiB per conversation**.
 
-All Cohort state lives under a single user-data root (never inside your project
+All cohort state lives under a single user-data root (never inside your project
 repository), selectable via [Electron bootstrap](../src/main/index.ts) and
 [StoragePaths](../src/main/storage/paths.ts):
 
@@ -168,6 +168,6 @@ repository), selectable via [Electron bootstrap](../src/main/index.ts) and
   copilot/                              Native SDK state (not authoritative chat history)
 ```
 
-To relocate a profile, quit Cohort completely from the tray/menu bar, copy the
+To relocate a profile, quit cohort completely from the tray/menu bar, copy the
 entire data root, point `COHORT_DATA_DIR` to the new location (keeping it
 outside source workspaces), and restart.

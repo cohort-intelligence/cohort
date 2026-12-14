@@ -67,7 +67,7 @@ beforeEach(() => {
 
 describe('desktop tray', () => {
   it('updates the visible brand without changing the existing data directory', () => {
-    expect(BRAND.displayName).toBe('Cohort')
+    expect(BRAND.displayName).toBe('cohort')
     expect(BRAND.appId).toBe('dev.cohort.workspace')
     expect(BRAND.dataDirectoryName).toBe('Cohort')
   })
@@ -84,11 +84,11 @@ describe('desktop tray', () => {
       expect(mocks.image.addRepresentation.mock.calls.map(([image]) => image.scaleFactor)).toEqual([
         1, 2,
       ])
-      expect(mocks.tray.setToolTip).toHaveBeenCalledWith('Cohort')
+      expect(mocks.tray.setToolTip).toHaveBeenCalledWith('cohort')
       const trayMenu = mocks.menu.mock.calls[0]![0]
       expect(trayMenu.map((item) => item.label).filter(Boolean)).toEqual([
-        'Show Cohort',
-        'Quit Cohort',
+        'Show cohort',
+        'Quit cohort',
       ])
       trayMenu[0]!.click!()
       trayMenu[2]!.click!()
@@ -107,6 +107,10 @@ describe('desktop tray', () => {
       createDesktopTray(actions, platform)
       const menu = mocks.menu.mock.calls[1]![0]
       const entries = menu.flatMap((item) => item.submenu ?? [item])
+      if (platform === 'darwin') {
+        expect(entries.find((item) => item.role === 'about')?.label).toBe('About cohort')
+        expect(entries.find((item) => item.role === 'hide')?.label).toBe('Hide cohort')
+      }
       const minimize = entries.find((item) => item.id === 'cohort-minimize')!
       expect(minimize.accelerator).toBe('CommandOrControl+Q')
       minimize.click!()
@@ -122,7 +126,7 @@ describe('desktop tray', () => {
   it('reports an invalid icon instead of hiding the only window without a working tray', () => {
     mocks.image.isEmpty.mockReturnValue(true)
     expect(() => createDesktopTray({ show: vi.fn(), hide: vi.fn(), quit: vi.fn() })).toThrow(
-      'Cohort could not load its tray icon.',
+      'cohort could not load its tray icon.',
     )
     expect(mocks.tray.setContextMenu).not.toHaveBeenCalled()
   })

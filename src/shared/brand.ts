@@ -1,5 +1,5 @@
 export const BRAND = {
-  displayName: 'Cohort',
+  displayName: 'cohort',
   appId: 'dev.cohort.workspace',
   dataDirectoryName: 'Cohort',
 } as const

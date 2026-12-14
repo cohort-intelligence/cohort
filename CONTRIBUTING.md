@@ -1,6 +1,6 @@
-# Contributing to Cohort
+# Contributing to cohort
 
-Thank you for your interest in contributing to Cohort! Whether you are fixing a
+Thank you for your interest in contributing to cohort! Whether you are fixing a
 bug, improving documentation, adding a tool-import adapter, or refining the
 desktop UI, this guide will help you get started smoothly.
 
@@ -9,15 +9,15 @@ desktop UI, this guide will help you get started smoothly.
 - Check existing issues and discussions to avoid duplicate work.
 - For significant changes (new Providers/Harnesses, architectural changes, or
   UI workflow changes), open an issue or discussion first to align on design.
-- Review Cohort's architecture and durable conventions in
+- Review cohort's architecture and durable conventions in
   [docs/architecture.md](./docs/architecture.md) and [AGENTS.md](./AGENTS.md).
 
 ### Project non-goals
 
-Keeping Cohort focused and calm is an explicit design choice. Contributions that
+Keeping cohort focused and calm is an explicit design choice. Contributions that
 conflict with these boundaries will generally not be accepted:
 
-- **Not a full IDE:** Cohort's Files pane is intentionally read-only; no
+- **Not a full IDE:** cohort's Files pane is intentionally read-only; no
   embedded code editor (e.g., Monaco) or language server host.
 - **Not a project-side config system:** Team definitions and settings belong in
   application user-data, never written into target repositories.
@@ -25,7 +25,7 @@ conflict with these boundaries will generally not be accepted:
   Provider connection's real catalogue—never invent model lists or accept
   arbitrary model strings as a fallback.
 - **Not a bypass around managed tool permissions:** Harness adapters must route
-  project tools and MCP calls through Cohort's shared `ToolAgentRuntime`, not
+  project tools and MCP calls through cohort's shared `ToolAgentRuntime`, not
   enable unmanaged native file/shell/MCP paths.
 
 ## Development setup
@@ -95,7 +95,7 @@ For cutting a versioned release or running branch preview builds, see
 
 ## Licensing of contributions
 
-By submitting a pull request or other contribution to Cohort, you agree that
+By submitting a pull request or other contribution to cohort, you agree that
 your contribution will be licensed under the
 [Apache License, Version 2.0](./LICENSE), as stated in Section 5 of the
 license.

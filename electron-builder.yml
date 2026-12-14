@@ -1,5 +1,5 @@
 appId: dev.cohort.workspace
-productName: Cohort
+productName: cohort
 directories:
   buildResources: resources/branding
   output: dist
@@ -25,7 +25,7 @@ mac:
 win:
   icon: resources/branding/icon.ico
   target: nsis
-  artifactName: Cohort-${version}-win-${arch}-Setup.${ext}
+  artifactName: cohort-${version}-win-${arch}-Setup.${ext}
 nsis:
   guid: bc1437cd-9939-5b99-9858-78c197601004
   include: scripts/packaging/windows-install-guard.nsh

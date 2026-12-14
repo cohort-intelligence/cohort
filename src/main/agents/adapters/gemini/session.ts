@@ -26,7 +26,7 @@ export async function initializeGemini(client: GeminiClient, useApiKey = false) 
     await client.request('initialize', {
       protocolVersion: 1,
       clientCapabilities: {},
-      clientInfo: { name: 'cohort', title: 'Cohort', version: clientVersion },
+      clientInfo: { name: 'cohort', title: 'cohort', version: clientVersion },
     }),
   )
   const version =

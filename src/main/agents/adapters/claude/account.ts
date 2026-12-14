@@ -46,7 +46,7 @@ export function bundledClaudeExecutable(): string {
     process.platform === 'win32' ? 'claude.exe' : 'claude',
   )
   if (!existsSync(path))
-    throw new Error('The bundled Claude Code runtime is missing. Reinstall Cohort.')
+    throw new Error('The bundled Claude Code runtime is missing. Reinstall cohort.')
   return path
 }
 

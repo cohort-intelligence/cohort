@@ -97,7 +97,7 @@ test('standalone snapshot runs outside its checkout with native runtimes and ret
           ? join(copiedApp, 'resources', 'app')
           : join(copiedApp, 'Contents', 'Resources', 'app'),
         data,
-        name: BRAND.displayName,
+        name: windows ? BRAND.displayName : 'Cohort',
       })
       const state = await page.evaluate(() => window.cohort.bootstrap())
       expect(state.projects.find((project) => project.id === state.activeProjectId)).toMatchObject({

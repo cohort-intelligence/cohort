@@ -69,7 +69,7 @@ export async function nativeCodexThreadConfiguration(
     writeFile(modelInstructions, instructions, { mode: 0o600 }),
     writeFile(
       compactInstructions,
-      'Summarize only this Cohort-managed conversation. Do not read native files or memories.',
+      'Summarize only this cohort-managed conversation. Do not read native files or memories.',
       { mode: 0o600 },
     ),
   ])

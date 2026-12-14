@@ -161,7 +161,7 @@ export function claudeTools(run: ClaudeToolRun) {
       (context.mcpServer &&
         (context.mcpServer.source !== 'sdk' || context.mcpServer.name !== COHORT_MCP_SERVER))
     )
-      return denied(context.toolUseID, name, 'This operation must run through Cohort ToolRuntime.')
+      return denied(context.toolUseID, name, 'This operation must run through cohort ToolRuntime.')
     if (context.matchedAskRule) {
       const decision = await run.options.authorize?.({
         kind: 'custom-tool',
@@ -199,7 +199,7 @@ export function claudeTools(run: ClaudeToolRun) {
               const result = denied(
                 input.tool_use_id,
                 input.tool_name,
-                'This operation must run through Cohort ToolRuntime.',
+                'This operation must run through cohort ToolRuntime.',
               )
               return {
                 hookSpecificOutput: {

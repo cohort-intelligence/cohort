@@ -49,8 +49,9 @@ const rendererFile = join(here, '../renderer/index.html')
 const rendererDocument = rendererURL ?? pathToFileURL(rendererFile).href
 const dataDirectory = app.getPath('userData')
 app.setPath('userData', dataDirectory)
+// Electron uses the macOS app name to find the existing safeStorage Keychain item.
 app.setName(
-  process.platform === 'darwin' && !app.isPackaged ? `${BRAND.displayName} Dev` : BRAND.displayName,
+  process.platform === 'darwin' ? (app.isPackaged ? 'Cohort' : 'Cohort Dev') : BRAND.displayName,
 )
 if (process.platform === 'win32') app.setAppUserModelId(BRAND.appId)
 protectOutput(process.stdout, dataDirectory)
@@ -135,7 +136,10 @@ if (!app.requestSingleInstanceLock()) {
   void app
     .whenReady()
     .then(async () => {
-      if (process.platform === 'darwin') app.dock?.setIcon(iconPath)
+      if (process.platform === 'darwin') {
+        app.dock?.setIcon(iconPath)
+        app.setAboutPanelOptions({ applicationName: BRAND.displayName })
+      }
       const { repositoryUrl, releasesUrl, issuesUrl, licenseUrl, license } = PRODUCT_LINKS
       const info: AppInfo = {
         name: BRAND.displayName,

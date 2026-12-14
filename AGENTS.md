@@ -1,8 +1,10 @@
 # Agent development guide
 
-This guide applies to the whole repository. Cohort is an Electron/React desktop
-workspace for agent teams. Use Cohort for product copy and application-owned
-identifiers, including `COHORT_*` launch overrides.
+This guide applies to the whole repository. The cohort desktop workspace uses
+Electron and React. Always write the product name as lowercase `cohort`,
+including in the app, release notes, Release titles, and artifact names.
+Keep established application identifiers, data and Keychain names, and
+`COHORT_*` launch overrides unchanged.
 
 Use this file for durable conventions, [README](README.md) for product behavior and
 commands, and [architecture](docs/architecture.md) for detailed ownership and lifecycles.
@@ -114,7 +116,7 @@ commands, and [architecture](docs/architecture.md) for detailed ownership and li
   Instant keeps a single assistant (no Multi-Agent Team CRUD/delegation tools or
   project-workspace host tools) and starts with no Skills or MCP services selected
   by default (matching Project Agents, with direct library listing, Select all, and
-  persistence in `personal/space.json`), while enabling all Cohort built-in tools
+  persistence in `personal/space.json`), while enabling all cohort built-in tools
   (Files, Fetch, Git, GitHub, Shell) by default under normal permissions and keeping
   its isolated per-session scratch directory. `normalizePersonalTeam` keeps
   `team.tools.builtins` aligned to `BUILTIN_PROVIDERS` so Instant built-in controls
@@ -148,12 +150,12 @@ commands, and [architecture](docs/architecture.md) for detailed ownership and li
 ## LLM Provider support standard
 
 To qualify as a **supported LLM Provider**, the connection and its runtime must
-fully support all three capabilities in Cohort's Project mode:
+fully support all three capabilities in cohort's Project mode:
 
 - **Skills:** Load and use `SKILL.md` instructions and supporting resources for
   Skills assigned to the Agent. Importing or listing a Skill is not enough.
 - **MCP:** Discover and invoke tools from MCP services assigned to the Agent.
-- **Project tools:** Use the full set of enabled Cohort project tools, including
+- **Project tools:** Use the full set of enabled cohort project tools, including
   file reads and writes, Shell and project checks.
 
 Route MCP and project tool calls through the shared
@@ -224,7 +226,7 @@ even if login, model discovery and chat work.
   Compact/expanded presentation must not overwrite saved size preferences or remount
   conversations, forms and running terminal hosts.
 - **Three-part dialogs:** use [Import from tools](src/renderer/plugins/ImportFromToolsDialog.tsx)
-  as the layout reference for all Cohort-owned dialogs, including confirmation and
+  as the layout reference for all cohort-owned dialogs, including confirmation and
   result dialogs. Keep the same frame across steps and states, with subtle dividers
   between the three regions using existing theme tokens.
   - **Header:** left-align the title. Never add a top-right close (`×`) button when

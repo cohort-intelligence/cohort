@@ -89,7 +89,9 @@ test('startup connects automatically and tray residency retains drafts and a liv
       page.locator('.sidebar').getByRole('button', { name: 'New discussion', exact: true }),
     ).toBeVisible()
     await expect(page).toHaveTitle(BRAND.displayName)
-    expect(await application.evaluate(({ app }) => app.getName())).toBe(BRAND.displayName)
+    expect(await application.evaluate(({ app }) => app.getName())).toBe(
+      process.platform === 'darwin' ? 'Cohort Dev' : BRAND.displayName,
+    )
     expect(await application.evaluate(({ app }) => app.getPath('userData'))).toBe(data)
     const brand = page.locator('.brand').getByRole('img', { name: BRAND.displayName })
     const nativeWindow = await application.browserWindow(page)

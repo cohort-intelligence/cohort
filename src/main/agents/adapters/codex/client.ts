@@ -69,7 +69,7 @@ export function bundledCodexExecutable(
     manifest = resolvePackage(`@openai/codex-${platform}-${architecture}/package.json`)
   } catch (error) {
     throw new Error(
-      `The bundled Codex runtime is missing. Reinstall Cohort. ${errorMessage(error)}`,
+      `The bundled Codex runtime is missing. Reinstall cohort. ${errorMessage(error)}`,
     )
   }
   const executable = join(
@@ -80,7 +80,7 @@ export function bundledCodexExecutable(
     platform === 'win32' ? 'codex.exe' : 'codex',
   )
   if (!existsSync(executable))
-    throw new Error('The bundled Codex executable is missing. Reinstall Cohort.')
+    throw new Error('The bundled Codex executable is missing. Reinstall cohort.')
   return executable
 }
 

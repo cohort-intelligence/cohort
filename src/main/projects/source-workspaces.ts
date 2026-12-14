@@ -282,7 +282,7 @@ export async function worktreeDestination(path: string, forbidden: string[]): Pr
       const destination = resolve(canonical, ...suffix.reverse())
       if (forbidden.some((root) => isWithin(root, destination) || isWithin(destination, root))) {
         throw new Error(
-          'Create the worktree outside existing worktrees and Cohort application data.',
+          'Create the worktree outside existing worktrees and cohort application data.',
         )
       }
       return destination

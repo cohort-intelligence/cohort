@@ -1,6 +1,6 @@
 # User Guide
 
-This guide covers Cohort's desktop workflow, including Instant chats, Project
+This guide covers cohort's desktop workflow, including Instant chats, Project
 discussions, Agent Teams, the integrated Workbench, Git branches and worktrees,
 approvals, and application settings.
 
@@ -26,7 +26,7 @@ Instant chat.
 Every explicit click on **Instant** opens a blank conversation (unsent scratch
 text, images, and Context files are not carried into the new chat). Empty chats
 do not accumulate in the sidebar; select an existing history row to resume it,
-or reload Cohort to restore the active conversation, draft, and model.
+or reload cohort to restore the active conversation, draft, and model.
 
 - **Single assistant:** Instant does not use a Multi-Agent Team, project
   knowledge, or Git tools.
@@ -60,7 +60,7 @@ Ctrl+O** to open another folder directly).
 
 ### Project startup
 
-When you open a project that has no discussions yet, Cohort displays a
+When you open a project that has no discussions yet, cohort displays a
 **Project startup** page before entering chat:
 
 - **Git repository:** Shows the current branch/worktree and working-tree status,
@@ -127,7 +127,7 @@ Describe your goal in a discussion to the **Coordinator**:
 - Click the model indicator in the composer to open the anchored Agent popover
   (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
   selections in this popover save immediately for the active Agent.
-- Type `/` at the start of a message to open Cohort's slash command menu
+- Type `/` at the start of a message to open cohort's slash command menu
   (paths such as `/src/main.ts` and mid-message `/` characters are sent as plain
   text; unknown single-token `/commands` prompt before sending):
 
@@ -166,7 +166,7 @@ discussion or connecting a Provider):
 ### Terminal
 
 - A real interactive shell completely separate from Agent Shell tools,
-  approvals, and chat history. Cohort never injects decrypted Provider or MCP
+  approvals, and chat history. cohort never injects decrypted Provider or MCP
   credentials into user terminals.
 - Windows prefers PowerShell 7 from an absolute `PATH` entry and falls back to
   Windows PowerShell. macOS uses the login shell.
@@ -202,14 +202,14 @@ Workbench views. Instant discussions never show this selector.
 
 - **Local folder:** Checks out an existing local branch in the project's
   original directory, preserving uncommitted edits when safe and protecting
-  ignored files. If tracked changes conflict, Cohort leaves the working tree
+  ignored files. If tracked changes conflict, cohort leaves the working tree
   untouched and lets you cancel or explicitly **Force checkout**.
 - **Existing worktrees:** Enters the linked worktree's directory directly
   without changing its branch.
 - **New branch / New worktree:** Starts from a selected branch or worktree's
   committed HEAD (uncommitted and ignored files are not copied into new
   worktrees). New worktree destinations must not already exist and must sit
-  outside source worktrees and Cohort data.
+  outside source worktrees and cohort data.
 - Project identity, Team configuration, and discussions stay shared across the
   main checkout and all linked worktrees of the same repository.
 - Branch checkout waits for active work using that directory to finish or stop.
@@ -231,11 +231,11 @@ Workbench views. Instant discussions never show this selector.
 
 ### Menu bar / system tray and quitting
 
-- Closing or minimizing the window hides Cohort to the macOS menu bar or Windows
+- Closing or minimizing the window hides cohort to the macOS menu bar or Windows
   system tray while keeping running Agents, connections, drafts, and Terminals
   alive. `Cmd+Q` / `Ctrl+Q` also minimizes to tray/menu bar.
-- To exit completely, right-click the Cohort tray/menu bar icon and choose
-  **Quit Cohort**. If Agents are actively running, Cohort restores the window
+- To exit completely, right-click the cohort tray/menu bar icon and choose
+  **Quit cohort**. If Agents are actively running, cohort restores the window
   and asks for confirmation before stopping work, cleaning up terminal process
   trees, and saving state.
 
@@ -251,13 +251,13 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   connections.
 - **Global > Plugins:** Manage the shared Skills and MCP library, configure
   credentials, check/update items, and run **Import from tools**.
-- **Global > About:** View Cohort version and runtime environment details, copy
+- **Global > About:** View cohort version and runtime environment details, copy
   diagnostics, toggle silent update checks on startup, manually check GitHub
   Releases for newer versions with release notes and platform-matched download
   links, and open repository links.
 - **Repository > Agent Team:** Edit Team members, roles, instructions,
   runtimes, capabilities, and tool permissions (visual editor or **Edit JSON**).
   Apply changes with **Save Team** or revert with **Discard Team changes**.
-- All settings live under Cohort's application user-data directory
+- All settings live under cohort's application user-data directory
   (`settings.yaml` and `repositories/<repoKey>/team.yaml`), never inside your
   project repository.

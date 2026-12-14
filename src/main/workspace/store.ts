@@ -307,7 +307,7 @@ export class WorkspaceStore {
       if (execution.status === EXECUTION_STATUS.running) {
         execution.status = EXECUTION_STATUS.interrupted
         execution.error =
-          'Cohort closed before this invocation finished. Inspect existing changes before continuing.'
+          'cohort closed before this invocation finished. Inspect existing changes before continuing.'
         execution.completedAt = Date.now()
       }
     }

@@ -1,6 +1,6 @@
 # Packaging and Distribution
 
-Cohort packages standalone Electron desktop builds for Windows (`win-x64`) and
+cohort packages standalone Electron desktop builds for Windows (`win-x64`) and
 macOS (`darwin` native architecture) using
 [electron-builder.yml](../electron-builder.yml) and the shared pipeline under
 [scripts/packaging/](../scripts/packaging/).
@@ -38,9 +38,9 @@ Each run executes the same serialized pipeline:
    across restart, and clean shutdown—no model prompts or account required).
 5. Produces the verified artifact (NSIS `.exe` on Windows, `.zip` + `.app` on
    macOS) and `snapshot.json` under `dist/releases/`.
-6. Unless `--no-install` is passed, cleanly quits recognized running Cohort
-   instances, updates the per-user installation (`%LOCALAPPDATA%\Programs\Cohort`
-   on Windows or `~/Applications/Cohort.app` on macOS) with rollback backup,
+6. Unless `--no-install` is passed, cleanly quits recognized running cohort
+   instances, updates the per-user installation (`%LOCALAPPDATA%\Programs\cohort`
+   on Windows or `~/Applications/cohort.app` on macOS) with rollback backup,
    re-runs the smoke test on the installed copy, and removes older verified
    snapshots.
 
@@ -48,13 +48,13 @@ Each run executes the same serialized pipeline:
 
 ```text
 dist/releases/
-  Cohort-<version>-win-x64-<timestamp>-<revision>[-dirty]/
-    win-unpacked/Cohort.exe
-    Cohort-<version>-win-x64-Setup.exe
+  cohort-<version>-win-x64-<timestamp>-<revision>[-dirty]/
+    win-unpacked/cohort.exe
+    cohort-<version>-win-x64-Setup.exe
     snapshot.json
-  Cohort-<version>-<arch>-<timestamp>-<revision>[-dirty]/
-    mac-arm64/Cohort.app          # or mac/Cohort.app on Intel
-    Cohort-<version>-<arch>-<timestamp>-<revision>[-dirty].zip
+  cohort-<version>-<arch>-<timestamp>-<revision>[-dirty]/
+    mac-arm64/cohort.app          # or mac/cohort.app on Intel
+    cohort-<version>-<arch>-<timestamp>-<revision>[-dirty].zip
     snapshot.json
 ```
 

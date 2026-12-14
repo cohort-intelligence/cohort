@@ -223,7 +223,7 @@ describe('Gemini subscription account over Antigravity ACP', () => {
     await first
   })
 
-  it('uses a private MCP connection only for active, Cohort-managed tool calls', async () => {
+  it('uses a private MCP connection only for active, cohort-managed tool calls', async () => {
     const { account, adapter, request, scenario, signal } = await fixture()
     await account.login(signal)
     const handler = vi.fn(async () => 'Managed result')
@@ -233,7 +233,7 @@ describe('Gemini subscription account over Antigravity ACP', () => {
       { name: 'hidden', handler: blocked },
     ]
     request.access.allowedHostTools = ['managed']
-    await expect(adapter.invoke(request)).rejects.toThrow('must run through Cohort ToolRuntime')
+    await expect(adapter.invoke(request)).rejects.toThrow('must run through cohort ToolRuntime')
     request.access.managedTools = true
     const authorize = vi.fn(async () => ({ kind: 'approve-once' as const }))
     await scenario({
@@ -268,7 +268,7 @@ describe('Gemini subscription account over Antigravity ACP', () => {
     await expect(adapter.invoke(request)).rejects.toThrow('supporting HTTP MCP for ACP')
     expect((await trace()).map(({ method }) => method)).not.toContain('session/prompt')
     await scenario({ skipMcpConnect: true })
-    await expect(adapter.invoke(request)).rejects.toThrow('did not connect to Cohort tools')
+    await expect(adapter.invoke(request)).rejects.toThrow('did not connect to cohort tools')
   })
 
   it('does not register a bridge for Instant, even when a prepared tool has been supplied', async () => {

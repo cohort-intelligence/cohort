@@ -1,6 +1,6 @@
 # Architecture
 
-Cohort keeps desktop orchestration separate from SDK integrations and rendering.
+cohort keeps desktop orchestration separate from SDK integrations and rendering.
 Structural refactors preserve command validation, permissions, cancellation,
 history formats, component identity and the CSS cascade.
 
@@ -33,9 +33,9 @@ the original credential home with CLI safety/routing overrides and checks the
 ChatGPT account before any model turn; it does not rewrite user config or copy
 tokens. A per-process Provider ID pins the official ChatGPT endpoint without
 overriding reserved built-in Providers. Thread configuration explicitly disables
-configured native MCP/Plugins and notification hooks and supplies Cohort-owned
+configured native MCP/Plugins and notification hooks and supplies cohort-owned
 instruction files. The native process uses an empty, per-invocation workspace, while real repository operations stay in
-`ToolAgentRuntime`. Cohort replays its own history and image attachments rather
+`ToolAgentRuntime`. cohort replays its own history and image attachments rather
 than resuming native threads. Cancellation closes the process, releases pending
 approvals, drains host handlers and removes the isolated home before the adapter
 releases its active run.
@@ -43,13 +43,13 @@ releases its active run.
 The [Gemini adapter](../src/main/agents/adapters/gemini/) uses Google's
 Antigravity CLI over ACP. The account adapter explicitly selects personal Google
 OAuth and verifies sign-out by opening a fresh ACP connection. The app records
-only that Cohort sign-in was completed; the CLI manages credentials. Model turns
-select the account's advertised model and replay Cohort history and imported
+only that cohort sign-in was completed; the CLI manages credentials. Model turns
+select the account's advertised model and replay cohort history and imported
 images in a fresh, empty workspace. In Project and Instant discussions, ACP `session/new` registers
 a single per-turn loopback HTTP MCP bridge when managed tools are enabled and
 uses Antigravity's worker mode.
 The bridge requires a random header credential and admits only the current
-`ToolAgentRuntime` registry during the prompt. Cohort enforces assignment, scope
+`ToolAgentRuntime` registry during the prompt. cohort enforces assignment, scope
 and approvals before execution. The CLI receives neither the repository as its
 working directory nor the user's upstream MCP configuration. Native
 customizations are disabled; native file, terminal and permission requests
@@ -226,7 +226,7 @@ the controller:
   assistant that starts with no Skills or MCP services selected by default (matching
   Project Agents; explicit selections or Select all persist in `personal/space.json`
   and unchecking releases unused references), alongside session scratch file tools
-  and all Cohort built-in tools (Files, Fetch, Git, GitHub, Shell enabled by default
+  and all cohort built-in tools (Files, Fetch, Git, GitHub, Shell enabled by default
   under normal tool permissions and approvals; `normalizePersonalTeam` keeps
   `team.tools.builtins` aligned to `BUILTIN_PROVIDERS`). Multi-Agent Team
   management/delegation tools, project source paths, knowledge and project workspace
@@ -420,7 +420,7 @@ failure retains the owned entry and a retryable error instead of pretending it c
 suppresses sends to dead renderers, drains terminals on reload/crash/destroy,
 and aggregates terminal-aware true Quit confirmation and awaited shutdown.
 Tray/window hide retains sessions. A narrow directory-use guard prevents
-Cohort-driven branch mutation while a terminal is live; selecting another
+cohort-driven branch mutation while a terminal is live; selecting another
 worktree or refreshing the same directory's HEAD does not kill its shell.
 
 ## Executable lifecycle
@@ -514,7 +514,7 @@ affected Team settings and installed Skill snapshot. Skill replacement stages
 verified files beside the owned directory and restores the previous directory if
 saving fails. A changed MCP connection requires individual review. Only Teams
 whose old connection matches the library are changed, using their guarded Team
-save path. Cohort removes previous grants and saved credentials for that
+save path. cohort removes previous grants and saved credentials for that
 connection rather than carrying them across the binding change. A batch
 consumes successful entries and retains failed plans for retry.
 
