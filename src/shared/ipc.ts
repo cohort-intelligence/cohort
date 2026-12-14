@@ -50,6 +50,7 @@ import {
 
 export const IPC = {
   bootstrap: 'cohort:bootstrap',
+  checkForUpdates: 'cohort:check-for-updates',
   command: 'cohort:command',
   openProject: 'cohort:open-project',
   connect: 'cohort:connect',
@@ -98,6 +99,7 @@ const identifier = z.string().min(1).max(160)
 const path = z.string().min(1).max(4096)
 export const ipcArguments = {
   bootstrap: z.tuple([]),
+  checkForUpdates: z.tuple([]),
   choosePluginDirectory: z.tuple([]),
   previewSkills: z.tuple([skillImportSourceSchema, identifier.optional()]),
   discoverToolImportSources: z.tuple([identifier.optional()]),
@@ -157,6 +159,11 @@ interface IpcEndpointDefinition {
 
 export const ipcEndpoints = {
   bootstrap: { channel: IPC.bootstrap, args: ipcArguments.bootstrap, result: snapshotSchema },
+  checkForUpdates: {
+    channel: IPC.checkForUpdates,
+    args: ipcArguments.checkForUpdates,
+    result: snapshotSchema,
+  },
   choosePluginDirectory: {
     channel: IPC.choosePluginDirectory,
     args: ipcArguments.choosePluginDirectory,

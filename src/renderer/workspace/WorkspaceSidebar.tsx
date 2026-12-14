@@ -36,6 +36,8 @@ interface Props {
   navigationDisabled: boolean
   settingsButton: RefObject<HTMLButtonElement | null>
   openSettings(): void
+  updateAvailable?: boolean
+  updateVersion?: string
 }
 
 export function WorkspaceSidebar({
@@ -61,9 +63,16 @@ export function WorkspaceSidebar({
   navigationDisabled,
   settingsButton,
   openSettings,
+  updateAvailable = false,
+  updateVersion,
 }: Props) {
   const personal = isPersonal(project)
   const hasTeam = Boolean(project && !personal && !projectHomeOpen)
+  const settingsTitle = updateAvailable
+    ? updateVersion
+      ? `Settings — Update available (v${updateVersion.replace(/^v/i, '')})`
+      : 'Settings — Update available'
+    : 'Settings'
   const activeAgent = project?.team.members.find((member) => member.id === agentTeam.memberId)
   const teamSection = useRef<HTMLDivElement>(null)
   const focusTeamOnExpand = useRef(false)
@@ -224,12 +233,14 @@ export function WorkspaceSidebar({
               ref={settingsButton}
               className="icon-button"
               aria-label="Settings"
-              title="Settings"
+              title={settingsTitle}
               aria-pressed={settingsOpen}
+              data-update-available={updateAvailable ? 'true' : undefined}
               disabled={settingsDisabled}
               onClick={openSettings}
             >
-              <Settings size={19} />
+              <Settings size={19} aria-hidden="true" />
+              {updateAvailable && <span className="update-indicator" aria-hidden="true" />}
             </button>
           </footer>
         </aside>
@@ -261,12 +272,14 @@ export function WorkspaceSidebar({
             ref={settingsButton}
             className={`icon-button settings-entry ${settingsOpen ? 'active' : ''}`}
             aria-label="Settings"
-            title="Settings"
+            title={settingsTitle}
             aria-pressed={settingsOpen}
+            data-update-available={updateAvailable ? 'true' : undefined}
             disabled={settingsDisabled}
             onClick={openSettings}
           >
             <Settings size={16} aria-hidden="true" />
+            {updateAvailable && <span className="update-indicator" aria-hidden="true" />}
           </button>
         </footer>
       </aside>

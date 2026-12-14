@@ -11,6 +11,7 @@ import { renderWorkspaceSettings } from './settings/WorkspaceSettings'
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { BrandMark } from './components/BrandMark'
 import type { WorkspaceSnapshot } from '../shared/contracts'
+import { UPDATE_STATUS } from '../shared/app-updates'
 import { COMMAND } from '../shared/command-types'
 
 import { RecentWorkspaces } from './workspace/RecentWorkspaces'
@@ -494,6 +495,8 @@ export function App({
           navigationDisabled={settingsBusy || reloadPending}
           settingsButton={settings.trigger}
           openSettings={() => settings.show(personal || projectHomeOpen ? 'global' : undefined)}
+          updateAvailable={snapshot.update?.status === UPDATE_STATUS.available}
+          updateVersion={snapshot.update?.latest?.version}
         />
         {!layout.sidebarCollapsed && (
           <PaneResizeHandle

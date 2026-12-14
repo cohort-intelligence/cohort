@@ -29,6 +29,7 @@ export const globalSettingsSchema = z
     version: z.literal(1),
     appearance: appearanceSchema.default(APPEARANCE.system),
     reduceTransparency: z.boolean().default(false),
+    checkForUpdatesOnStartup: z.boolean().default(true),
     terminalFontFamily: terminalFontFamilySchema.nullable().default(null),
     providers: z.array(providerSettingsSchema).max(1000).default([]),
     plugins: z.array(pluginLibraryEntrySchema).max(PLUGIN_LIBRARY_LIMIT).default([]),

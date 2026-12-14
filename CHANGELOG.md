@@ -8,7 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
-<!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
+### Added
+
+- **Settings → Global → About** page displaying app version, build/runtime
+  environment info with one-click diagnostics copy, repository links, and
+  GitHub Releases update checking with Markdown release notes and
+  platform-matched installer/checksum downloads.
+- Optional silent startup update check (`Check for updates on startup`,
+  disableable via Settings or `COHORT_DISABLE_UPDATE_CHECK=1`) with a subtle
+  update indicator dot on the sidebar Settings button and About tab.
 
 ## [0.0.1] - 2026-12-10
 

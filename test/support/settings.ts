@@ -12,10 +12,17 @@ export async function openAgentSettings(
   return settings
 }
 
+const GLOBAL_CATEGORY_LABELS = {
+  appearance: 'Appearance',
+  providers: 'Providers',
+  plugins: 'Plugins',
+  about: 'About',
+} as const
+
 export async function openSettings(
   page: Page,
   scope: 'global' | 'repository' = 'global',
-  category: 'appearance' | 'providers' = 'appearance',
+  category: keyof typeof GLOBAL_CATEGORY_LABELS = 'appearance',
 ) {
   const settings = page.locator('.settings-page')
   if (!(await settings.isVisible()))
@@ -24,7 +31,7 @@ export async function openSettings(
   if (scope === 'global')
     await settings
       .getByRole('tab', {
-        name: category === 'appearance' ? 'Appearance' : 'Providers',
+        name: GLOBAL_CATEGORY_LABELS[category],
         exact: true,
       })
       .click()

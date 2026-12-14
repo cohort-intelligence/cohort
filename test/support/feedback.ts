@@ -76,10 +76,14 @@ export async function feedbackWindow(
     let accountCheckError = null;
     let accountLogoutBlocked = false;
     let accountLogoutError = null;
+    let updateCheckBlocked = false;
+    let updateCheckError = null;
+    let updateCheckResult = null;
     const waiters = [];
     const saveWaiters = [];
     const accountWaiters = [];
     const logoutWaiters = [];
+    const updateWaiters = [];
     const modelRequests = [];
     const modelCatalogues = new Map();
     const modelWaiters = [];
@@ -96,6 +100,37 @@ export async function feedbackWindow(
     contextBridge.exposeInMainWorld('cohort', {
       ${workbenchFixtureMethods}
       bootstrap: async () => snapshot,
+      checkForUpdates: async () => {
+        commands.push({ type: 'check-for-updates' });
+        const base = snapshot.update ?? {
+          status: 'idle',
+          currentVersion: snapshot.appInfo?.version ?? '0.0.1',
+          checkedAt: null,
+          latest: null,
+          error: null,
+        };
+        if (updateCheckBlocked) {
+          snapshot.update = { ...base, status: 'checking', error: null };
+          publish();
+          await new Promise((resolve) => updateWaiters.push(resolve));
+        }
+        if (updateCheckError) {
+          snapshot.update = { ...base, status: 'error', error: updateCheckError };
+          return publish();
+        }
+        if (updateCheckResult) {
+          snapshot.update = { ...base, ...updateCheckResult };
+          return publish();
+        }
+        snapshot.update = { ...base, status: 'up-to-date', checkedAt: Date.now(), error: null };
+        return publish();
+      },
+      setUpdateCheckResult: (result) => { updateCheckResult = result; },
+      setUpdateCheckError: (error) => { updateCheckError = error; },
+      setUpdateCheckBlocked: (blocked) => {
+        updateCheckBlocked = blocked;
+        if (!blocked) for (const resolve of updateWaiters.splice(0)) resolve();
+      },
       checkModelConnections: async () => {
         if (accountCheckBlocked) await new Promise((resolve) => accountWaiters.push(resolve));
         if (accountCheckError) throw new Error(accountCheckError);
@@ -272,11 +307,17 @@ export async function feedbackWindow(
           project.team = command.team;
         } else if (command.type === 'select-project') {
           snapshot.activeProjectId = command.projectId;
-        } else if (command.type === 'save-appearance' || command.type === 'save-transparency') {
+        } else if (
+          command.type === 'save-appearance' ||
+          command.type === 'save-transparency' ||
+          command.type === 'save-update-check'
+        ) {
           if (saveBlocked) await new Promise((resolve) => saveWaiters.push(resolve));
           if (saveError) throw new Error(saveError);
           if (command.type === 'save-appearance') snapshot.settings.global.appearance = command.appearance;
-          else snapshot.settings.global.reduceTransparency = command.reduceTransparency;
+          else if (command.type === 'save-transparency')
+            snapshot.settings.global.reduceTransparency = command.reduceTransparency;
+          else snapshot.settings.global.checkForUpdatesOnStartup = command.checkForUpdatesOnStartup;
         } else if (command.type === 'refresh') {
         } else {
           throw new Error('Unsupported feedback fixture command: ' + command.type);

@@ -34,6 +34,7 @@ import type { GitBridge } from '../git-diffs'
 
 export interface DesktopBridge {
   bootstrap(): Promise<WorkspaceSnapshot>
+  checkForUpdates(): Promise<WorkspaceSnapshot>
   command(command: WorkspaceCommand): Promise<WorkspaceSnapshot>
   openProject(): Promise<WorkspaceSnapshot>
   connect(): Promise<WorkspaceSnapshot>

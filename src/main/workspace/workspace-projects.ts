@@ -36,6 +36,7 @@ export type ProjectWorkspaceCommand = Extract<
     type:
       | typeof COMMAND.saveAppearance
       | typeof COMMAND.saveTransparency
+      | typeof COMMAND.saveUpdateCheck
       | typeof COMMAND.saveTerminalFont
       | typeof COMMAND.reloadSettings
       | typeof COMMAND.removeProvider
@@ -55,6 +56,7 @@ export type ProjectWorkspaceCommand = Extract<
 const projectWorkspaceCommands = new Set<WorkspaceCommand['type']>([
   COMMAND.saveAppearance,
   COMMAND.saveTransparency,
+  COMMAND.saveUpdateCheck,
   COMMAND.saveTerminalFont,
   COMMAND.reloadSettings,
   COMMAND.removeProvider,
@@ -221,17 +223,22 @@ export class WorkspaceProjects {
     switch (command.type) {
       case COMMAND.saveAppearance:
       case COMMAND.saveTransparency:
+      case COMMAND.saveUpdateCheck:
       case COMMAND.saveTerminalFont: {
         const globalError = this.host.globalSettingsError()
         if (globalError) throw new Error(globalError)
-        const updated = await this.services.settingsStore.updateGlobal((settings) => ({
-          ...settings,
-          ...(command.type === COMMAND.saveAppearance
-            ? { appearance: command.appearance }
-            : command.type === COMMAND.saveTransparency
-              ? { reduceTransparency: command.reduceTransparency }
-              : { terminalFontFamily: command.terminalFontFamily }),
-        }))
+        const updated = await this.services.settingsStore.updateGlobal((settings) => {
+          switch (command.type) {
+            case COMMAND.saveAppearance:
+              return { ...settings, appearance: command.appearance }
+            case COMMAND.saveTransparency:
+              return { ...settings, reduceTransparency: command.reduceTransparency }
+            case COMMAND.saveUpdateCheck:
+              return { ...settings, checkForUpdatesOnStartup: command.checkForUpdatesOnStartup }
+            case COMMAND.saveTerminalFont:
+              return { ...settings, terminalFontFamily: command.terminalFontFamily }
+          }
+        })
         this.host.setGlobalSettings(updated)
         return
       }

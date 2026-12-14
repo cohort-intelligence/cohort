@@ -161,6 +161,9 @@ export const commandSchema = z
       type: z.literal(COMMAND.saveTransparency),
       reduceTransparency: z.boolean(),
     }),
+    z
+      .object({ type: z.literal(COMMAND.saveUpdateCheck), checkForUpdatesOnStartup: z.boolean() })
+      .strict(),
     z.object({
       type: z.literal(COMMAND.saveTerminalFont),
       terminalFontFamily: terminalFontFamilySchema.nullable(),
