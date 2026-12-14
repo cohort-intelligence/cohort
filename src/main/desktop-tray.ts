@@ -47,11 +47,11 @@ export function createDesktopTray(
             {
               label: BRAND.displayName,
               submenu: [
-                { role: 'about' },
+                { role: 'about', label: `About ${BRAND.displayName}` },
                 { type: 'separator' },
                 { role: 'services' },
                 { type: 'separator' },
-                { role: 'hide' },
+                { role: 'hide', label: `Hide ${BRAND.displayName}` },
                 { role: 'hideOthers' },
                 { role: 'unhide' },
                 { type: 'separator' },

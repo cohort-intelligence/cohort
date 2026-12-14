@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement or new capability for Cohort.
+description: Suggest an improvement or new capability for cohort.
 title: '[Feature]: '
 labels: ['enhancement']
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Before proposing a feature, please review the project non-goals in
-        `CONTRIBUTING.md` to make sure the idea aligns with Cohort's scope.
+        `CONTRIBUTING.md` to make sure the idea aligns with cohort's scope.
 
   - type: textarea
     id: problem
@@ -21,7 +21,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: Describe how you envision this working in Cohort.
+      description: Describe how you envision this working in cohort.
     validations:
       required: true
 

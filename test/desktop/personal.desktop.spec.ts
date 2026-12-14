@@ -674,7 +674,7 @@ test('offline Instant offers one Provider setup action and keeps drafts and mode
     const message = composer.getByRole('textbox', { name: 'Message', exact: true })
     const setup = composer.getByRole('button', { name: 'Connect provider', exact: true })
     const modelControl = composer.getByRole('button', {
-      name: 'Configure model for Cohort',
+      name: 'Configure model for cohort',
       exact: true,
     })
     const send = composer.getByRole('button', { name: 'Send message', exact: true })
@@ -1070,7 +1070,7 @@ test('Instant exposes Skills, all built-in Tools, Tool permissions and Instant-s
   const fixture = await fixtureWindow(state)
   try {
     const modelControl = fixture.getByRole('button', {
-      name: 'Configure model for Cohort',
+      name: 'Configure model for cohort',
       exact: true,
     })
     await setAppearance(fixture, 'light')

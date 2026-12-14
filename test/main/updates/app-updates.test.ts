@@ -10,8 +10,8 @@ const checkedAt = Date.UTC(2026, 11, 13, 12)
 const releaseUrl = `${updateAppInfo.releasesUrl}/tag/v0.2.0`
 const downloadUrl = `${updateAppInfo.releasesUrl}/download/v0.2.0`
 const installer = {
-  name: 'Cohort-0.2.0-win-x64-Setup.exe',
-  url: `${downloadUrl}/Cohort-0.2.0-win-x64-Setup.exe`,
+  name: 'cohort-0.2.0-win-x64-Setup.exe',
+  url: `${downloadUrl}/cohort-0.2.0-win-x64-Setup.exe`,
   size: 1_048_576,
 }
 const checksumsUrl = `${downloadUrl}/SHA256SUMS.txt`
@@ -22,7 +22,7 @@ function releaseResponse(overrides: Record<string, unknown> = {}) {
   const tagDownloadUrl = `${updateAppInfo.releasesUrl}/download/${encodeURIComponent(tagName)}`
   return Response.json({
     tag_name: tagName,
-    name: ' Cohort 0.2.0 ',
+    name: ' cohort 0.2.0 ',
     body: '# Changes',
     published_at: '2026-12-13T10:00:00Z',
     html_url: tagReleaseUrl,
@@ -83,7 +83,7 @@ describe('AppUpdateService', () => {
       latest: {
         version: '0.2.0',
         tagName: 'v0.2.0',
-        name: 'Cohort 0.2.0',
+        name: 'cohort 0.2.0',
         notes,
         publishedAt: '2026-12-13T10:00:00Z',
         releaseUrl,
@@ -97,7 +97,7 @@ describe('AppUpdateService', () => {
         headers: {
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
-          'User-Agent': 'Cohort/0.1.0',
+          'User-Agent': 'cohort/0.1.0',
         },
         signal: expect.any(AbortSignal),
       }),

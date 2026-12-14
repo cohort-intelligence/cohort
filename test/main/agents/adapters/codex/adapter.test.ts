@@ -142,7 +142,7 @@ describe('Codex portable invocation contract', () => {
         blocked: [],
       })
       await expect(f.adapter.invoke(codexRequest())).rejects.toThrow(
-        'Skills must be prepared by Cohort ToolAgentRuntime',
+        'Skills must be prepared by cohort ToolAgentRuntime',
       )
       resolve.mockResolvedValueOnce({
         skillDirectories: [],

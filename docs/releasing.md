@@ -1,6 +1,6 @@
-# Releasing Cohort
+# Releasing cohort
 
-Cohort releases directly from `main` using
+The project releases directly from `main` using
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`v<version>`),
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) (`YYYY-MM-DD` UTC), and
 the manual [Release workflow](../.github/workflows/release.yml).
@@ -35,6 +35,11 @@ the manual [Release workflow](../.github/workflows/release.yml).
    and macOS arm64 installers, verifies snapshots, generates `SHA256SUMS.txt`,
    uploads the assets, and publishes the GitHub Release targeting the exact
    tested commit (creating the `v<version>` tag automatically).
+
+Use lowercase **cohort** in release notes. The workflow titles each GitHub Release
+`cohort <version>` and publishes `cohort-<version>-win-x64-Setup.exe` and
+`cohort-<version>-mac-arm64.zip`; the filenames in `SHA256SUMS.txt` match the
+published assets exactly. Existing published releases are not rewritten.
 
 ## Branch preview builds
 

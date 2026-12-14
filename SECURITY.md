@@ -1,6 +1,6 @@
 # Security Policy
 
-Security and explicit user control are foundational to Cohort. We appreciate
+Security and explicit user control are foundational to cohort. We appreciate
 responsible disclosure of vulnerabilities and take every report seriously.
 
 ## Reporting a vulnerability
@@ -14,7 +14,7 @@ Instead, report vulnerabilities privately through
 
 Please include as much of the following as possible:
 
-- Affected Cohort version, OS, and architecture
+- Affected cohort version, OS, and architecture
 - Affected component (e.g., IPC bridge, credential storage, harness adapter,
   MCP/Skill import, permissions, packaging)
 - Clear reproduction steps or proof of concept
@@ -25,10 +25,10 @@ assessment and remediation plan promptly.
 
 ## Security model and explicit boundaries
 
-Understanding what Cohort protects—and what it intentionally does **not**
+Understanding what cohort protects—and what it intentionally does **not**
 claim—helps users configure permissions safely.
 
-### What Cohort protects
+### What cohort protects
 
 - **Renderer isolation:** Electron windows run with `sandbox: true`,
   `contextIsolation: true`, `nodeIntegration: false`, and `webSecurity: true`
@@ -43,7 +43,7 @@ claim—helps users configure permissions safely.
   processes from a narrow allowlist with reserved executable/config/policy
   variables blocked.
 - **Managed tool authorization:** Project tools and MCP calls route through
-  Cohort's shared permission runtime (`auto`, `ask`, `ask_once`, `deny`).
+  cohort's shared permission runtime (`auto`, `ask`, `ask_once`, `deny`).
   Importing or selecting a Skill or MCP service never executes code or grants
   permissions.
 - **Defense-in-depth redaction:** Common secret patterns and known saved secret
@@ -54,7 +54,7 @@ claim—helps users configure permissions safely.
 For full implementation invariants, see
 [docs/credential-security.md](./docs/credential-security.md).
 
-### What Cohort is NOT (important limitations)
+### What cohort is NOT (important limitations)
 
 - **Not an OS sandbox:** Tool permissions control whether a tool is invoked,
   not OS-level containment. `cwd` sets a starting directory rather than a

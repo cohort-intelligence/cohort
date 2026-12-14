@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     console.log(
       'Usage: npm run pack:mac -- [--no-install] [--version <semver>]\n' +
         '       npm run pack:win-x64 -- [--no-install] [--version <semver>]\n' +
-        'Build and smoke-test, stop old Cohort instances, replace the per-user installation,\n' +
+        'Build and smoke-test, stop old cohort instances, replace the per-user installation,\n' +
         'then remove older verified releases for this platform. App data is retained.\n' +
         '--no-install only packages and replaces old release outputs; the installed app is untouched.\n' +
         '--version overrides the packaged app version without modifying package.json.\n' +

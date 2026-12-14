@@ -27,6 +27,16 @@ export function releaseName(metadata: ReleaseMetadata): string {
   return `${RELEASE_PREFIX}${metadata.version}-${metadata.platform === 'darwin' ? metadata.arch : metadata.platform}-${stamp}-${metadata.revision}${metadata.dirty ? '-dirty' : ''}`
 }
 
+export function windowsInstallerName(version: string): string {
+  return `${RELEASE_PREFIX}${version}-win-x64-Setup.exe`
+}
+
+export function packagedArtifactName(metadata: ReleaseMetadata): string {
+  return metadata.platform === 'darwin'
+    ? `${releaseName(metadata)}.zip`
+    : windowsInstallerName(metadata.version)
+}
+
 async function assertReleaseRoot(releases: string): Promise<void> {
   if ((await realpath(releases)) !== resolve(releases))
     throw new Error(`Refusing a symlinked release directory: ${releases}`)

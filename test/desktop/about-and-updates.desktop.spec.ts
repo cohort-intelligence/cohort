@@ -7,15 +7,15 @@ import {
 import { updateAppInfo } from '../support/app-updates'
 import { feedbackState } from '../support/feedback'
 import { test } from '../support/feedback-test'
-import { openSettings } from '../support/settings'
+import { openSettings, setAppearance } from '../support/settings'
 
-const installerName = 'Cohort-0.2.0-win-x64-Setup.exe'
+const installerName = 'cohort-0.2.0-win-x64-Setup.exe'
 const downloadUrl = `${updateAppInfo.releasesUrl}/download/v0.2.0`
 const guideUrl = 'https://example.com/upgrade-guide'
 const release: UpdateRelease = {
   version: '0.2.0',
   tagName: 'v0.2.0',
-  name: 'Cohort 0.2.0',
+  name: 'cohort 0.2.0',
   notes: [
     '## Highlights',
     '- **Faster startup**',
@@ -61,32 +61,44 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await page.screenshot({ path: info.outputPath(`${name}.png`) })
 }
 
-test('shows dev identity and copies diagnostics with transient feedback', async ({
-  openFeedback,
-}, info) => {
-  const page = await openFeedback(aboutState())
-  const settings = await openSettings(page, 'global', 'about')
-  const about = settings.getByRole('tabpanel', { name: 'About' })
-  await expect(about.getByRole('heading', { name: 'About' })).toBeVisible()
-  await expect(about.getByText('v0.1.0', { exact: true })).toBeVisible()
-  await expect(about.getByText('Dev', { exact: true })).toBeVisible()
-  await expect(about.getByText('License: Apache-2.0', { exact: true })).toBeVisible()
-  await expect(about.getByRole('heading', { name: 'Environment' })).toBeVisible()
-  for (const value of ['win32 / x64', '10.0.26100', '42.0.0', '148.0.0.0', '24.0.0']) {
-    await expect(about.getByText(value, { exact: true })).toBeVisible()
-  }
-  const copy = about.getByRole('button', { name: 'Copy diagnostics', exact: true })
-  await copy.click()
-  await expect(about.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
-  expect(await commands(page, 'copy')).toEqual([
-    {
-      type: 'copy',
-      text: 'Cohort 0.1.0 (dev)\nPlatform: win32 / x64 (OS 10.0.26100)\nElectron: 42.0.0\nChromium: 148.0.0.0\nNode.js: 24.0.0',
-    },
-  ])
-  await capture(page, info, 'about-copied-diagnostics')
-  await expect(copy).toBeVisible()
-})
+for (const [theme, width, height] of [
+  ['light', 1380, 900],
+  ['dark', 900, 620],
+] as const) {
+  test(`shows lowercase dev identity and copies diagnostics (${theme}, ${width}px)`, async ({
+    openFeedback,
+  }, info) => {
+    const page = await openFeedback(aboutState())
+    await page.setViewportSize({ width, height })
+    await setAppearance(page, theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const settings = await openSettings(page, 'global', 'about')
+    const about = settings.getByRole('tabpanel', { name: 'About' })
+    await expect(about.getByRole('heading', { name: 'About' })).toBeVisible()
+    await expect(about.getByText('cohort', { exact: true })).toBeVisible()
+    await expect(about.getByText('v0.1.0', { exact: true })).toBeVisible()
+    await expect(about.getByText('Dev', { exact: true })).toBeVisible()
+    await expect(about.getByText('License: Apache-2.0', { exact: true })).toBeVisible()
+    await expect(about.getByRole('heading', { name: 'Environment' })).toBeVisible()
+    for (const value of ['win32 / x64', '10.0.26100', '42.0.0', '148.0.0.0', '24.0.0']) {
+      await expect(about.getByText(value, { exact: true })).toBeVisible()
+    }
+    await capture(page, info, 'about-lowercase-brand')
+    const copy = about.getByRole('button', { name: 'Copy diagnostics', exact: true })
+    await copy.focus()
+    await expect(copy).toBeFocused()
+    await copy.press('Enter')
+    await expect(about.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
+    expect(await commands(page, 'copy')).toEqual([
+      {
+        type: 'copy',
+        text: 'cohort 0.1.0 (dev)\nPlatform: win32 / x64 (OS 10.0.26100)\nElectron: 42.0.0\nChromium: 148.0.0.0\nNode.js: 24.0.0',
+      },
+    ])
+    await capture(page, info, 'about-copied-diagnostics')
+    await expect(copy).toBeVisible()
+  })
+}
 
 test('shows the update dot on both sidebar sizes and the About tab without changing their names', async ({
   openFeedback,
@@ -171,7 +183,7 @@ test('reports up-to-date and error results without blocking retries', async ({
   await expect(
     about
       .getByRole('status')
-      .filter({ hasText: /^Cohort is up to date\. No published releases yet\./ }),
+      .filter({ hasText: /^cohort is up to date\. No published releases yet\./ }),
   ).toBeVisible()
   await expect(check).toBeEnabled()
   await capture(page, info, '04-update-up-to-date')
@@ -222,7 +234,7 @@ test('saves the startup preference and leaves About usable with a global setting
   await expect(
     about
       .getByRole('status')
-      .filter({ hasText: /^Cohort is up to date\. No published releases yet\./ }),
+      .filter({ hasText: /^cohort is up to date\. No published releases yet\./ }),
   ).toBeVisible()
   await capture(page, info, 'startup-disabled-by-settings-error')
 })

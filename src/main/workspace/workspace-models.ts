@@ -175,7 +175,7 @@ export class WorkspaceModels {
     const native = isNativeAccountProvider(definition)
     if (!native) {
       if (!this.providerConnections.has(key) && this.providerConnections.size >= 1000)
-        throw new Error('Too many Provider catalogues are open. Restart Cohort to clear them.')
+        throw new Error('Too many Provider catalogues are open. Restart cohort to clear them.')
       this.providerConnections.set(key, { provider: definition, connection })
     }
     const promise = this.host.trackPassiveRead(

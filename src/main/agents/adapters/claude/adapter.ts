@@ -122,7 +122,7 @@ export class ClaudeAdapter implements AgentRuntime {
       const effort = claudeEffort(request.agent)
       if (request.attachments?.length || request.historyAttachments?.length)
         throw new Error(
-          'Claude Code image attachments are not supported by this Cohort harness yet.',
+          'Claude Code image attachments are not supported by this cohort harness yet.',
         )
       if (!request.agent.model?.trim())
         throw new Error('Claude Code requires an explicit non-empty model ID.')
@@ -132,11 +132,11 @@ export class ClaudeAdapter implements AgentRuntime {
       emitBlockedPlugins(plugins.blocked, collector, emit)
       if (plugins.skillDirectories.length)
         throw new Error(
-          'Claude Code Skills must be prepared by Cohort ToolAgentRuntime and loaded through the guarded read_skill tool.',
+          'Claude Code Skills must be prepared by cohort ToolAgentRuntime and loaded through the guarded read_skill tool.',
         )
       if (Object.keys(plugins.mcpServers).length)
         throw new Error(
-          'Claude Code MCP Plugins must be prepared by Cohort ToolAgentRuntime and bridged as guarded host tools.',
+          'Claude Code MCP Plugins must be prepared by cohort ToolAgentRuntime and bridged as guarded host tools.',
         )
       await untilAborted(() => options.validateContext?.(), controller.signal)
       if (controller.signal.aborted) throw new InterruptedRun()
@@ -169,7 +169,7 @@ export class ClaudeAdapter implements AgentRuntime {
           syncClaudeAiPlugins: false,
         },
       }
-      // Deliberately no SDK resume/continue. Cohort owns history; each invocation
+      // Deliberately no SDK resume/continue. cohort owns history; each invocation
       // starts isolated, so changes to credentials/model/context/tools cannot
       // reuse an incompatible SDK session or duplicate an already cached turn.
       const prompt = formatReplayPrompt(request.history, request.prompt)

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BRAND } from './brand'
 
 export const UPDATE_STATUS = {
   idle: 'idle',
@@ -148,18 +149,21 @@ export function selectPlatformAsset(
 ): ReleaseAsset | null {
   if (platform !== 'win32' && platform !== 'darwin') return null
   const windows = platform === 'win32'
-  const exact =
+  const exactSuffix =
     windows && arch === 'x64'
-      ? /^Cohort-(.+)-win-x64-Setup\.exe$/
+      ? '-win-x64-Setup.exe'
       : platform === 'darwin' && arch === 'arm64'
-        ? /^Cohort-(.+)-mac-arm64\.zip$/
+        ? '-mac-arm64.zip'
         : null
+  const prefix = `${BRAND.displayName}-`
   const preferred =
-    exact &&
-    assets.find(({ name }) => {
-      const version = exact.exec(name)?.[1]
-      return version !== undefined && parseSemver(version) !== null
-    })
+    exactSuffix &&
+    assets.find(
+      ({ name }) =>
+        name.startsWith(prefix) &&
+        name.endsWith(exactSuffix) &&
+        parseSemver(name.slice(prefix.length, -exactSuffix.length)) !== null,
+    )
   if (preferred) return preferred
 
   const platformToken = windows ? /\b(?:windows|win(?:32|64)?)\b/ : /\b(?:macos|mac|darwin|osx)\b/

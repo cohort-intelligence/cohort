@@ -1,6 +1,6 @@
 # Standalone macOS snapshot
 
-Build a stable copy of Cohort, then use that copy to develop this repository.
+Build a stable copy of cohort, then use that copy to develop this repository.
 Changing or rebuilding the checkout does not change the installed app.
 
 ## Package and install
@@ -28,11 +28,11 @@ Preparation repairs the executable permissions of `node-pty`'s macOS
 `spawn-helper` before signing and verifies a real PTY shell under Electron,
 not just native-module loading. Repackage an older snapshot to include this fix.
 
-The result replaces `~/Applications/Cohort.app`. Double-click it in Finder
+The result replaces `~/Applications/cohort.app`. Double-click it in Finder
 or run:
 
 ```sh
-open "$HOME/Applications/Cohort.app"
+open "$HOME/Applications/cohort.app"
 ```
 
 The app bundles Electron/Node, its UI, Copilot, Claude and Codex runtimes and their
@@ -48,9 +48,9 @@ npm run pack:mac
 ```
 
 Every successful build leaves the latest macOS snapshot under
-`dist/releases/Cohort-<version>-<arch>-<timestamp>-<revision>[-dirty]/`, containing:
+`dist/releases/cohort-<version>-<arch>-<timestamp>-<revision>[-dirty]/`, containing:
 
-- `mac-arm64/Cohort.app` (Apple Silicon) or `mac/Cohort.app` (Intel).
+- `mac-arm64/cohort.app` (Apple Silicon) or `mac/cohort.app` (Intel).
 - A ZIP named after the snapshot directory, containing the standalone app.
 - `snapshot.json` with version, Git revision, dirty-worktree flag, build time
   and architecture.
@@ -59,7 +59,7 @@ Packaging includes the **current working tree**, including uncommitted changes;
 it does not commit, create branches or alter the Git index. There is no auto-updater.
 
 After the new package passes verification, the pipeline requests a normal quit
-of running Cohort copies in known installation and release locations. If they
+of running cohort copies in known installation and release locations. If they
 do not exit, only their identified PIDs and owned child processes are stopped.
 Active work can be interrupted; no process is killed by name. Run packaging from
 a separate terminal, not from work owned by an app that must be stopped.
@@ -67,8 +67,8 @@ a separate terminal, not from work owned by an app that must be stopped.
 The new app is copied and verified before replacing the stable installation.
 The old bundle is retained temporarily so installation failures can restore it.
 The installed payload is checked and the standalone smoke test is repeated.
-Only after success are the temporary backup, recognized duplicate Cohort bundles
-in `~/Applications` and `/Applications`, and older verified Cohort macOS snapshots
+Only after success are the temporary backup, recognized duplicate cohort bundles
+in `~/Applications` and `/Applications`, and older verified cohort macOS snapshots
 removed. Windows snapshots are retained. Unknown directories, symlinks and unrelated
 apps are never deleted; copies in other locations are not scanned. Failure to remove
 a system-wide copy reports an error instead of requesting elevation.
@@ -87,7 +87,7 @@ directories are never removed by packaging.
 `npm run pack:win-x64` uses the same preparation, verification, process shutdown,
 installation verification and cleanup stages. Build it on Windows with x64 Node.js.
 Its platform adapter runs the verified per-user NSIS installer silently, reusing
-the registered installation directory or `%LOCALAPPDATA%\Programs\Cohort` for a
+the registered installation directory or `%LOCALAPPDATA%\Programs\cohort` for a
 first install. `--no-install` has the same meaning on both platforms. Windows
 cleanup retains the latest verified Windows snapshot and leaves macOS releases
 untouched. `%APPDATA%\Cohort` is preserved.
@@ -109,13 +109,13 @@ and their data are not migrated. `COHORT_DATA_DIR` can explicitly override the
 directory for tests or a separate profile; never point two running instances
 at the same directory.
 
-Open this repository as a project in the installed Cohort. The installed app and
+Open this repository as a project in the installed cohort. The installed app and
 its data are outside the checkout, so editing sources, rebuilding `out/`, or
 creating isolated tasks does not modify the running stable copy. Continue to
 approve task edits and source application separately; packaging does not grant
 Git commit/push or source-edit authority.
 
-For Finder launches, Cohort retains the inherited PATH and adds standard
+For Finder launches, cohort retains the inherited PATH and adds standard
 Homebrew directories and installed nvm versions from `NVM_DIR` or `~/.nvm`
 (newest first). It does not source shell startup scripts. Nonstandard Node/npm
 installations must be made available on PATH.
@@ -143,7 +143,7 @@ Electron `safeStorage` behavior:
 - **Dev vs packaged Keychain separation:** Unpackaged development launches set
   `app.setName('Cohort Dev')` on macOS so `safeStorage` uses
   `Cohort Dev Safe Storage` instead of sharing `Cohort Safe Storage` with the
-  packaged `Cohort.app` bundle.
+  packaged `cohort.app` bundle.
 
 See [Credential security](./credential-security.md) for the full storage,
 isolation and public release signing checklist.
@@ -155,6 +155,6 @@ executables.
 To repeat the installed-bundle check manually:
 
 ```sh
-COHORT_PACKAGED_APP="$HOME/Applications/Cohort.app" \
+COHORT_PACKAGED_APP="$HOME/Applications/cohort.app" \
   npm exec --no -- playwright test test/desktop/packaged.desktop.spec.ts
 ```

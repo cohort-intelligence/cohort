@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => {
       getVersion: vi.fn(() => '0.0.1'),
       setPath: vi.fn(),
       setName: vi.fn(),
+      setAboutPanelOptions: vi.fn(),
       setAppUserModelId: vi.fn(),
       on: vi.fn((event: string, listener: (event: QuitEvent) => void) => {
         appEvents.set(event, listener)
@@ -214,7 +215,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('desktop application lifecycle', () => {
-  it('creates a Cohort profile under appData for a packaged launch without an override', async () => {
+  it('creates a cohort profile under appData for a packaged launch without an override', async () => {
     const appData = await mkdtemp(join(tmpdir(), 'cohort-app-data-'))
     const profile = join(appData, 'Cohort')
     try {
@@ -234,10 +235,10 @@ describe('desktop application lifecycle', () => {
   it.each([
     { platform: 'darwin' as const, isPackaged: false, expectedName: 'Cohort Dev' },
     { platform: 'darwin' as const, isPackaged: true, expectedName: 'Cohort' },
-    { platform: 'win32' as const, isPackaged: false, expectedName: 'Cohort' },
-    { platform: 'win32' as const, isPackaged: true, expectedName: 'Cohort' },
+    { platform: 'win32' as const, isPackaged: false, expectedName: 'cohort' },
+    { platform: 'win32' as const, isPackaged: true, expectedName: 'cohort' },
   ])(
-    'isolates the macOS dev Keychain name while keeping packaged and Windows launches named Cohort ($platform, isPackaged=$isPackaged)',
+    'preserves the macOS Keychain identity and uses the product name elsewhere ($platform, isPackaged=$isPackaged)',
     async ({ platform, isPackaged, expectedName }) => {
       const platformSpy = vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
       try {
@@ -245,6 +246,8 @@ describe('desktop application lifecycle', () => {
         mocks.app.isPackaged = isPackaged
         await launch()
         expect(mocks.app.setName).toHaveBeenCalledExactlyOnceWith(expectedName)
+        if (platform === 'darwin')
+          expect(mocks.app.setAboutPanelOptions).toHaveBeenCalledWith({ applicationName: 'cohort' })
         expect(BrowserWindow).toHaveBeenCalledWith(
           expect.objectContaining({ title: BRAND.displayName }),
         )
@@ -373,7 +376,7 @@ describe('desktop application lifecycle', () => {
       senderFrame: mocks.window.webContents.mainFrame,
     }
     await expect(invoke({ ...event, senderFrame: { url: event.senderFrame.url } })).rejects.toThrow(
-      'Cohort desktop window',
+      'cohort desktop window',
     )
     await expect(invoke(event, 'invalid')).rejects.toThrow('Invalid Provider connection')
     expect(mocks.controller.saveProvider).not.toHaveBeenCalled()
@@ -432,7 +435,7 @@ describe('desktop application lifecycle', () => {
       }
       await expect(
         invoke({ ...event, senderFrame: { url: event.senderFrame.url } }, discussion.id, kind),
-      ).rejects.toThrow('Cohort desktop window')
+      ).rejects.toThrow('cohort desktop window')
       await expect(invoke(event, 'missing-chat', kind)).rejects.toThrow(
         'This discussion is no longer available.',
       )

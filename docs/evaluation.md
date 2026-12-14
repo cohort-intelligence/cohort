@@ -1,6 +1,6 @@
 # Evaluation and Live Smoke Checks
 
-Cohort separates fast, offline automated tests (`npm test`, `npm run test:desktop`)
+cohort separates fast, offline automated tests (`npm test`, `npm run test:desktop`)
 from opt-in live evaluation and smoke scripts that invoke real AI models or
 external services.
 
@@ -45,7 +45,7 @@ and synthetic fixtures—never this repository's source.
 
 ### `npm run test:copilot`
 
-Verifies streaming, non-streaming invocation, and clean shutdown through Cohort's
+Verifies streaming, non-streaming invocation, and clean shutdown through cohort's
 portable runtime API in an empty temporary workspace. Requires an authenticated
 GitHub Copilot account.
 
@@ -59,7 +59,7 @@ Verifies live baseline tool providers. Optional flags:
 
 ### `npm run test:provider`
 
-Checks a custom Anthropic-compatible service against Cohort's
+Checks a custom Anthropic-compatible service against cohort's
 [Provider support standard](./providers.md#provider-support-standard):
 
 ```sh

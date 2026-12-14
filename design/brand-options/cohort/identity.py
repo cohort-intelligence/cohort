@@ -144,7 +144,7 @@ def wordmark_mask(layout: dict[str, Any], font_root: Path) -> Image.Image:
 
 def svg_root(width: int, height: int) -> ET.Element:
     root = ET.Element(f"{{{SVG_NS}}}svg", {"viewBox": f"0 0 {width} {height}", "width": str(width), "height": str(height), "role": "img"})
-    ET.SubElement(root, f"{{{SVG_NS}}}title").text = "Cohort - shared Open C identity"
+    ET.SubElement(root, f"{{{SVG_NS}}}title").text = "cohort - shared Open C identity"
     return root
 
 

@@ -97,7 +97,7 @@ export function codexTools(run: CodexToolRun) {
         !definition.tool.handler
       )
         return Promise.resolve(
-          denied(call.callId, call.tool, 'This operation must run through Cohort ToolRuntime.'),
+          denied(call.callId, call.tool, 'This operation must run through cohort ToolRuntime.'),
         )
       const { tool, schema } = definition
       const task = Promise.resolve().then(async (): Promise<CodexToolResult> => {

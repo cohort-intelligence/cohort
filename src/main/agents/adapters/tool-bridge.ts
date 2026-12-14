@@ -12,7 +12,7 @@ export function parseBridgeToolSchema(tool: AgentTool, adapterLabel: string) {
   if (!(schema instanceof z.ZodObject))
     throw new Error(`${adapterLabel} tool "${tool.name}" requires an object JSON Schema.`)
   // Preflight conversion: some SDKs otherwise omit unconvertible schemas with a
-  // warning, which would silently lose Cohort tool availability.
+  // warning, which would silently lose cohort tool availability.
   const inputSchema = z.toJSONSchema(schema)
   return { schema, inputSchema }
 }

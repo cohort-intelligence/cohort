@@ -364,7 +364,7 @@ export function buildSkillInvocationPrompt(
     instructions.trim() ||
     `Apply the "${skill.name}" Skill to the current conversation and workspace.`
   return [
-    `[Explicit Skill request: Load and follow the assigned Skill "${skill.name}" (skillId: "${skill.id}") using the read_skill tool or assigned Skill instructions before answering. Do not assume extra tool permissions beyond Cohort's configured approvals.]`,
+    `[Explicit Skill request: Load and follow the assigned Skill "${skill.name}" (skillId: "${skill.id}") using the read_skill tool or assigned Skill instructions before answering. Do not assume extra tool permissions beyond cohort's configured approvals.]`,
     body,
   ].join('\n\n')
 }

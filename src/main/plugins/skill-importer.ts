@@ -135,7 +135,7 @@ export class SkillImporter {
       !(await lstat(directory)).isDirectory() ||
       relative(join(await realpath(this.directory), plugin.id), await realpath(directory))
     )
-      throw new Error('Only Cohort-managed Skill files can be replaced.')
+      throw new Error('Only cohort-managed Skill files can be replaced.')
     const [plan] = await this.sources.local(directory, signal, false, false)
     if (!plan || plan.relativeDirectory !== '')
       throw new Error('The installed Skill manifest is missing.')

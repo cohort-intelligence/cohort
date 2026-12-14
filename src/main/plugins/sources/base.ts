@@ -354,7 +354,7 @@ export abstract class ToolSourceAdapter {
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(id))
           throw new Error('This input variable cannot be represented as an environment variable.')
         warnings.push(
-          'Source input values must be configured in Cohort; input commands and SecretStorage are never read or executed.',
+          'Source input values must be configured in cohort; input commands and SecretStorage are never read or executed.',
         )
         const suffix = createHash('sha256').update(id).digest('hex').slice(0, 8).toUpperCase()
         return `\${COHORT_INPUT_${id.replace(/-/g, '_').toUpperCase()}_${suffix}}`

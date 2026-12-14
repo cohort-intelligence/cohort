@@ -168,7 +168,7 @@ export function registerDesktopIPC({
   handleEndpoint('exportTeam', async ([projectId]) => {
     const result = await dialog.showSaveDialog(getWindow()!, {
       title: 'Export Team Definition',
-      defaultPath: `${BRAND.displayName.toLowerCase()}-team.yaml`,
+      defaultPath: `${BRAND.displayName}-team.yaml`,
       filters: [{ name: 'YAML', extensions: ['yaml'] }],
     })
     if (!result.canceled && result.filePath) {

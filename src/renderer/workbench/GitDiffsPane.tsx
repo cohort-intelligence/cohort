@@ -262,7 +262,7 @@ export function GitDiffsPane({
             {!current
               ? 'Read changes from the selected working directory.'
               : current.state === 'missing-git'
-                ? 'Git is not installed or is not available on the application PATH. Install Git, then restart Cohort if needed.'
+                ? 'Git is not installed or is not available on the application PATH. Install Git, then restart cohort if needed.'
                 : 'Initialize Git in Terminal, or open an existing Git repository or worktree.'}
           </p>
           <div className="git-empty-actions">

@@ -35,7 +35,7 @@ async function checkAccounts(choices: ModelChoice[]): Promise<string[]> {
           problems.push(
             `${choice.provider}: not signed in. ` +
               (account?.error ? `${brief(account.error)} ` : '') +
-              'Sign in under Global Providers in Cohort, then retry.',
+              'Sign in under Global Providers in cohort, then retry.',
           )
         } else if (account.modelsError) {
           // Signed in, but the account cannot list models, so it cannot run them either.

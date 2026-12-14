@@ -74,7 +74,7 @@ export class WorkspaceProjectChecks {
     const checkTool: ManagedTool = {
       id: `app/${HOST_TOOL.runProjectCheck}`,
       name: HOST_TOOL.runProjectCheck,
-      provider: 'Cohort project checks',
+      provider: 'cohort project checks',
       defaultPermission: 'ask',
       parameters: {
         type: 'object',

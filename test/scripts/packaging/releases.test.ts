@@ -41,15 +41,15 @@ afterEach(async () => {
 })
 
 describe('managed release cleanup', () => {
-  it('names snapshots for Cohort and removes only the individually selected release', async () => {
+  it('names snapshots for cohort and removes only the individually selected release', async () => {
     const old = await release()
     const windows = await release({ platform: 'win-x64', arch: 'x64' })
     const current = await release({ builtAt: '2026-10-25T08:05:42.000Z', dirty: true })
-    expect(basename(windows.directory)).toBe('Cohort-0.1.0-win-x64-20261025T070542Z-123456abcdef')
+    expect(basename(windows.directory)).toBe('cohort-0.1.0-win-x64-20261025T070542Z-123456abcdef')
     expect(basename(current.directory)).toBe(
-      'Cohort-0.1.0-arm64-20261025T080542Z-123456abcdef-dirty',
+      'cohort-0.1.0-arm64-20261025T080542Z-123456abcdef-dirty',
     )
-    const foreign = join(releases, basename(old.directory).replace(/^Cohort-/, 'Other-'))
+    const foreign = join(releases, basename(old.directory).replace(/^cohort-/, 'Other-'))
     await mkdir(foreign)
     await writeFile(join(foreign, 'snapshot.json'), JSON.stringify(old.metadata))
     expect(await managedReleases(releases)).toHaveLength(3)
@@ -69,13 +69,13 @@ describe('managed release cleanup', () => {
     const outside = join(directory, 'unrelated-data')
     await mkdir(outside)
     await writeFile(join(outside, 'keep.txt'), 'keep')
-    await mkdir(join(releases, 'Cohort-incomplete'))
+    await mkdir(join(releases, 'cohort-incomplete'))
     const wrong = await release()
     await writeFile(
       join(wrong.directory, 'snapshot.json'),
       JSON.stringify({ ...metadata, dirty: true }),
     )
-    await symlink(outside, join(releases, 'Cohort-linked'), 'junction')
+    await symlink(outside, join(releases, 'cohort-linked'), 'junction')
     expect(await managedReleases(releases)).toEqual([])
     expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('keep')
     expect(console.warn).toHaveBeenCalled()

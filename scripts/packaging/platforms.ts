@@ -6,7 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import { capture, exists, powershell, run } from './commands'
 import {
-  releaseName,
+  packagedArtifactName,
   type PackageArch,
   type PackagePlatform,
   type ReleaseMetadata,
@@ -122,12 +122,7 @@ export function createPlatform(
         ? join(output, arch === 'arm64' ? 'mac-arm64' : 'mac', `${identity.productName}.app`)
         : join(output, 'win-unpacked'),
     artifactPath: (output: string, metadata: ReleaseMetadata): string =>
-      join(
-        output,
-        mac
-          ? `${releaseName(metadata)}.zip`
-          : `${identity.productName}-${metadata.version}-win-x64-Setup.exe`,
-      ),
+      join(output, packagedArtifactName(metadata)),
     executable,
     verify,
     verifyPayload,

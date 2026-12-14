@@ -43,7 +43,7 @@ function settingsState() {
     permissions: { 'filesystem/write_file': 'deny' },
   }
   state.toolCatalog = [
-    { id: 'app/project_diff', name: 'project_diff', provider: 'Cohort', defaultPermission: 'auto' },
+    { id: 'app/project_diff', name: 'project_diff', provider: 'cohort', defaultPermission: 'auto' },
     {
       id: 'filesystem/write_file',
       name: 'write_file',

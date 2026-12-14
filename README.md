@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./design/brand-options/cohort/identity/wordmark-inverse.svg" />
-    <img src="./resources/branding/wordmark.svg" alt="Cohort" width="220" />
+    <img src="./resources/branding/wordmark.svg" alt="cohort" width="220" />
   </picture>
 
   <p>
@@ -29,11 +29,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/hero-dark.png" />
-    <img src="./docs/assets/hero-light.png" alt="Cohort desktop workspace showing image attachments in conversation, multi-agent delegation to Implementer and Reviewer, branch selector, and side-by-side Git Diffs" width="100%" />
+    <img src="./docs/assets/hero-light.png" alt="cohort desktop workspace showing image attachments in conversation, multi-agent delegation to Implementer and Reviewer, branch selector, and side-by-side Git Diffs" width="100%" />
   </picture>
 </p>
 
-## Why Cohort
+## Why cohort
 
 - 🤖 **Built for multi-agent collaboration:** Coordinate specialized teammates
   (Coordinator, Implementer, Reviewer, Researcher) in one project—delegating
@@ -156,7 +156,7 @@ npm run dev
 ```
 
 `npm run dev` prepares the pinned Electron runtime, checks native `node-pty`
-compatibility, and launches Cohort using an isolated `cohort-desktop`
+compatibility, and launches cohort using an isolated `cohort-desktop`
 development profile.
 
 ### Package & install locally
@@ -165,10 +165,10 @@ Build, verify, and install a standalone desktop copy (with its own user-data
 profile isolated from `npm run dev`):
 
 ```sh
-# macOS (native architecture: arm64 or x64 -> ~/Applications/Cohort.app)
+# macOS (native architecture: arm64 or x64 -> ~/Applications/cohort.app)
 npm run pack:mac
 
-# Windows (x64 -> %LOCALAPPDATA%\Programs\Cohort + NSIS Setup.exe)
+# Windows (x64 -> %LOCALAPPDATA%\Programs\cohort + NSIS Setup.exe)
 npm run pack:win-x64
 ```
 
@@ -208,16 +208,16 @@ model and vulnerability reporting instructions.
 ## FAQ
 
 <details>
-<summary><strong>Does Cohort require a subscription, relay server, or account?</strong></summary>
+<summary><strong>Does cohort require a subscription, relay server, or account?</strong></summary>
 
-No. Cohort is open source and runs entirely on your machine. Bring your existing
+No. cohort is open source and runs entirely on your machine. Bring your existing
 official CLI accounts (Codex, Claude Code, Google Gemini, GitHub Copilot), local
 Ollama, or your own API credentials via custom environment-variable connections.
 
 </details>
 
 <details>
-<summary><strong>Does Cohort write configuration files into my Git repositories?</strong></summary>
+<summary><strong>Does cohort write configuration files into my Git repositories?</strong></summary>
 
 No. Team YAML, discussion histories, tool grants, and encrypted credentials are
 all stored under application user-data (`~/Library/Application Support/Cohort/`
@@ -228,7 +228,7 @@ on macOS, `%APPDATA%\Cohort\` on Windows).
 <details>
 <summary><strong>Are Agent tool calls isolated in an OS sandbox?</strong></summary>
 
-No. All managed tools and MCP calls go through Cohort's permission and approval
+No. All managed tools and MCP calls go through cohort's permission and approval
 runtime, and sensitive operations ask for scoped approval by default—but once
 approved, Shell commands, file operations, and MCP servers run with your OS
 user's privileges. See [SECURITY.md](./SECURITY.md).
@@ -245,7 +245,7 @@ packaging is not currently provided.
 
 ## For Contributors
 
-Cohort separates Electron orchestration from SDK adapters and React views. Only
+cohort separates Electron orchestration from SDK adapters and React views. Only
 the runtime factory selects concrete harness adapters; every managed tool and
 MCP call passes through a single permission-enforced runtime. Read
 [CONTRIBUTING.md](./CONTRIBUTING.md), [docs/architecture.md](./docs/architecture.md),
@@ -298,11 +298,11 @@ See [CHANGELOG.md](./CHANGELOG.md) for recent changes and
 
 ## License
 
-Cohort is licensed under the [Apache License, Version 2.0](./LICENSE). See
+cohort is licensed under the [Apache License, Version 2.0](./LICENSE). See
 [NOTICE](./NOTICE) for attribution notices.
 
 Third-party dependencies, bundled runtimes, and vendor marks remain subject to
 their respective licenses and terms; see
-[THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt). Cohort is an independent
+[THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt). cohort is an independent
 project and is not affiliated with or endorsed by Anthropic, GitHub, Google,
 Microsoft, or OpenAI.

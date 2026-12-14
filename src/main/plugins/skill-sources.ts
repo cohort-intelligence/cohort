@@ -191,7 +191,7 @@ export class SkillSources {
     const response = await this.request(`https://api.github.com/repos/${path}`, {
       signal,
       redirect: 'error',
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Cohort' },
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'cohort' },
     })
     if (!response.ok)
       throw new Error(
@@ -220,7 +220,7 @@ export class SkillSources {
     const encoded = path.split('/').map(encodeURIComponent).join('/')
     const response = await this.request(
       `https://raw.githubusercontent.com/${repository}/${revision}/${encoded}`,
-      { signal, redirect: 'error', headers: { 'User-Agent': 'Cohort' } },
+      { signal, redirect: 'error', headers: { 'User-Agent': 'cohort' } },
     )
     if (!response.ok)
       throw new Error(

@@ -69,7 +69,7 @@ function sdkWithPendingTool(outcome: 'success' | 'failure' = 'success') {
     },
     async *[Symbol.asyncIterator]() {
       const bridge = options!.mcpServers!.cohort!
-      if (bridge.type !== 'sdk') throw new Error('Expected the in-process Cohort bridge.')
+      if (bridge.type !== 'sdk') throw new Error('Expected the in-process cohort bridge.')
       const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair()
       await bridge.instance.connect(serverTransport)
       await client.connect(clientTransport)
@@ -139,7 +139,7 @@ describe('Claude Code portable invocation contract', () => {
     },
   )
 
-  it('replays full Cohort history in every new isolated query and honors changed settings', async () => {
+  it('replays full cohort history in every new isolated query and honors changed settings', async () => {
     const { adapter, query } = sdk()
     await adapter.invoke(agentRequest({ history: 'First user message' }))
     const next = agentRequest({
@@ -212,7 +212,7 @@ describe('Claude Code portable invocation contract', () => {
     try {
       const { adapter, query } = sdk()
       await expect(adapter.invoke(agentRequest())).rejects.toThrow(
-        'Skills must be prepared by Cohort ToolAgentRuntime',
+        'Skills must be prepared by cohort ToolAgentRuntime',
       )
       expect(query).not.toHaveBeenCalled()
     } finally {
@@ -220,7 +220,7 @@ describe('Claude Code portable invocation contract', () => {
     }
   })
 
-  it('loads a Cohort-assigned Skill through the Claude tool bridge without native discovery', async () => {
+  it('loads a cohort-assigned Skill through the Claude tool bridge without native discovery', async () => {
     const directory = await temporaryDirectory()
     const instructions = 'Use the purple review checklist.'
     await writeFile(
@@ -235,7 +235,7 @@ describe('Claude Code portable invocation contract', () => {
         expect(options?.systemPrompt).toContain('Review checklist')
         expect(options?.systemPrompt).not.toContain(instructions)
         const server = options!.mcpServers!.cohort!
-        if (server.type !== 'sdk') throw new Error('Expected the Cohort tool bridge.')
+        if (server.type !== 'sdk') throw new Error('Expected the cohort tool bridge.')
         const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair()
         const client = new Client({ name: 'claude-skills-fixture', version: '1.0.0' })
         await server.instance.connect(serverTransport)
@@ -300,7 +300,7 @@ describe('Claude Code portable invocation contract', () => {
     expect(Object.keys(query.mock.calls[0]![0].options!.mcpServers!)).toEqual(['cohort'])
   })
 
-  it('requires external MCP execution to pass through Cohort ToolAgentRuntime', async () => {
+  it('requires external MCP execution to pass through cohort ToolAgentRuntime', async () => {
     const { adapter, query } = sdk()
     await expect(
       adapter.invoke(
@@ -490,7 +490,7 @@ describe('Claude Code portable invocation contract', () => {
       close,
       async *[Symbol.asyncIterator]() {
         const bridge = options!.mcpServers!.cohort!
-        if (bridge.type !== 'sdk') throw new Error('Expected the in-process Cohort bridge.')
+        if (bridge.type !== 'sdk') throw new Error('Expected the in-process cohort bridge.')
         const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair()
         await bridge.instance.connect(serverTransport)
         await client.connect(clientTransport)

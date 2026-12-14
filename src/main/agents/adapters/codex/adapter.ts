@@ -127,11 +127,11 @@ export class CodexAdapter implements AgentRuntime {
       emitBlockedPlugins(plugins.blocked, collector, emit)
       if (plugins.skillDirectories.length)
         throw new Error(
-          'Codex Skills must be prepared by Cohort ToolAgentRuntime and loaded through the guarded read_skill tool.',
+          'Codex Skills must be prepared by cohort ToolAgentRuntime and loaded through the guarded read_skill tool.',
         )
       if (Object.keys(plugins.mcpServers).length)
         throw new Error(
-          'Codex MCP Plugins must be prepared by Cohort ToolAgentRuntime and bridged as guarded host tools.',
+          'Codex MCP Plugins must be prepared by cohort ToolAgentRuntime and bridged as guarded host tools.',
         )
       bridge = codexTools({ request, options, controller, emit })
       await untilAborted(() => options.validateContext?.(), controller.signal)
@@ -250,7 +250,7 @@ export class CodexAdapter implements AgentRuntime {
               type: 'activity',
               id: `codex:${id}`,
               label: message.method,
-              detail: 'Native Codex requests are disabled. Use Cohort host tools.',
+              detail: 'Native Codex requests are disabled. Use cohort host tools.',
               status: 'denied',
             })
             response =
@@ -259,7 +259,7 @@ export class CodexAdapter implements AgentRuntime {
                 ? client.respond(id, { decision: 'decline' })
                 : client.reject(
                     id,
-                    'This request is not supported by Cohort. Use guarded host tools.',
+                    'This request is not supported by cohort. Use guarded host tools.',
                   )
           }
           responses.add(response)

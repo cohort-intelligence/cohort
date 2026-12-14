@@ -1,6 +1,6 @@
 # Credential and harness environment security
 
-Cohort stores custom Provider environment variables and Plugin credentials under
+cohort stores custom Provider environment variables and Plugin credentials under
 application user-data and passes Provider values only to isolated harness child
 processes. This document records the durable security invariants implemented for
 Windows and macOS.
@@ -185,14 +185,13 @@ For any public macOS release, all three requirements apply:
    breaking whenever an ad-hoc CDHash changes.
 2. **`hardenedRuntime: true`:** Enables Hardened Runtime protections (including
    library validation and blocking `DYLD_INSERT_LIBRARIES`) so untrusted
-   libraries cannot inject into a Keychain-authorized Cohort process.
+   libraries cannot inject into a Keychain-authorized cohort process.
 3. **Apple notarization:** Required for Gatekeeper acceptance on other Macs.
 
-To prevent local development runs from clashing with an installed `Cohort.app`,
-[src/main/index.ts](../src/main/index.ts) sets `app.setName('Cohort Dev')` on
-macOS when `!app.isPackaged` (after resolving `userData`), isolating dev
-Keychain entries under `Cohort Dev Safe Storage` while keeping packaged macOS
-and Windows builds named `Cohort`.
+On macOS, [src/main/index.ts](../src/main/index.ts) sets Electron's internal name
+to `Cohort Dev` in development and `Cohort` in packaged builds after resolving
+`userData`. This keeps `Cohort Dev Safe Storage` separate from
+`Cohort Safe Storage`. The visible product name is `cohort`.
 
 ## 8. Threat model boundaries
 

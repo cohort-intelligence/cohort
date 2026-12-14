@@ -146,7 +146,7 @@ export class CodexEvents {
   }
 
   private usage(total: TokenTotals): void {
-    // Codex repeats the running total of the thread, which Cohort starts per invocation.
+    // Codex repeats the running total of the thread, which cohort starts per invocation.
     const since = (key: keyof TokenTotals) => Math.max(0, total[key] - this.reported[key])
     const usage = usageOf({
       inputTokens: since('inputTokens'),
@@ -180,7 +180,7 @@ export class CodexEvents {
         type: 'activity',
         id: input.id,
         label: input.type,
-        detail: 'Native Codex operations are disabled. Use Cohort host tools.',
+        detail: 'Native Codex operations are disabled. Use cohort host tools.',
         status: 'denied',
       })
       throw new Error(`Codex attempted an unmanaged native operation: ${input.type}.`)

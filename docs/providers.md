@@ -1,12 +1,12 @@
 # Model Providers and Harnesses
 
-In Cohort, a **Provider** is an account or compatible API connection supplying
+In cohort, a **Provider** is an account or compatible API connection supplying
 models, and a **Harness** is the execution engine behind it. Every Agent selects
 one Provider connection and one model from that connection's live catalogue—there
 is no separate runtime picker, no free-text model ID fallback, and no silent
 fallback to another connection.
 
-Cohort does not check accounts at startup or when opening Settings. Open
+cohort does not check accounts at startup or when opening Settings. Open
 **Settings > Global > Providers** (or **Manage providers** from the composer
 Model popover) and choose **Check accounts** to detect existing native logins
 without sending prompts or repository content.
@@ -33,7 +33,7 @@ saved Providers, Team bindings, or discussion history.
 
 1. Install
    [Google Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli#download-and-install)
-   version `1.5.14` or newer, then restart Cohort if `agy` was just added to
+   version `1.5.14` or newer, then restart cohort if `agy` was just added to
    `PATH`.
 2. Open **Settings > Global > Providers > Built-in accounts**, click **Sign in**
    on **Google Gemini**, and complete personal Google sign-in in your browser.
@@ -41,7 +41,7 @@ saved Providers, Team bindings, or discussion history.
    live catalogue.
 
 Gemini supports streamed chat, imported images, assigned Skills, and
-Cohort-managed MCP and built-in tools over Antigravity's ACP HTTP MCP bridge
+cohort-managed MCP and built-in tools over Antigravity's ACP HTTP MCP bridge
 (omitting project-only Git and Team tools in Instant). The built-in account
 never falls back to API keys or Vertex AI.
 
@@ -68,7 +68,7 @@ the connection by fetching its model catalogue (no chat message is sent).
 
 - Supply only one credential (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`). If
   you leave the default authentication mode unchanged and enter only
-  `ANTHROPIC_AUTH_TOKEN`, Cohort selects Bearer token authentication.
+  `ANTHROPIC_AUTH_TOKEN`, cohort selects Bearer token authentication.
 - Set a **Model catalogue endpoint** when a compatible service lists models on a
   separate path on the same site. When set, **Check** and model pickers query
   only that endpoint using the same credential as a Bearer token.
@@ -91,7 +91,7 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 > example, the Bailian Coding Plan catalogue responds without a token, so a
 > green **Check** does not validate the token itself. Use
 > `npm run test:provider` (see [Evaluation and Smoke Checks](./evaluation.md))
-> to verify a service with your own key against Cohort's Provider support
+> to verify a service with your own key against cohort's Provider support
 > standard.
 
 ## Per-connection environment variables and secrets
@@ -114,14 +114,14 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 ## Provider support standard
 
 To qualify as a **supported LLM Provider** in Project mode, a connection and
-harness must verify all three capabilities end to end through Cohort's shared
+harness must verify all three capabilities end to end through cohort's shared
 `ToolAgentRuntime` (including approval and denial):
 
 1. **Skills** — load and follow `SKILL.md` instructions and supporting resources
    assigned to the Agent.
 2. **MCP** — discover and invoke tools from assigned MCP services.
 3. **Project tools** — execute enabled built-in workspace tools (Files, Shell,
-   project checks) under Cohort's permission rules.
+   project checks) under cohort's permission rules.
 
 Integrations missing verified end-to-end coverage remain labeled **preview**.
 
@@ -132,9 +132,9 @@ Integrations missing verified end-to-end coverage remain labeled **preview**.
 - Changing an Agent's Provider after it has already run in a discussion does not
   replay its prior history into the new connection; start a new discussion or
   restore the original connection to continue.
-- Cohort does not migrate legacy CC-Switch or pre-v2 inline `harness` settings.
+- cohort does not migrate legacy CC-Switch or pre-v2 inline `harness` settings.
   If startup or Repository reload reports an unrecognized `harness` key, close
-  Cohort, back up the file named in the error (`team.yaml` or
+  cohort, back up the file named in the error (`team.yaml` or
   `personal/space.json`), remove only the obsolete `harness` property while
   leaving valid `provider`, `model`, and session references intact, then reopen
   or reload.

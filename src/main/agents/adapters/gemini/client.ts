@@ -270,7 +270,7 @@ class AcpProcess implements GeminiClient {
       } else if (method === 'session/request_permission') {
         this.send({ id, result: { outcome: { outcome: 'cancelled' } } })
       } else {
-        this.send({ id, error: { code: -32601, message: 'Cohort does not expose native tools.' } })
+        this.send({ id, error: { code: -32601, message: 'cohort does not expose native tools.' } })
       }
       return
     }
