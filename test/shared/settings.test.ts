@@ -14,6 +14,7 @@ describe('Settings models', () => {
       version: 1,
       appearance: 'system',
       reduceTransparency: false,
+      checkForUpdatesOnStartup: true,
       terminalFontFamily: null,
       providers: [],
       plugins: [],
@@ -68,6 +69,26 @@ describe('Settings models', () => {
         ).toBe(false)
     },
   )
+
+  it('validates the startup update check setting and rejects extra command fields', () => {
+    for (const checkForUpdatesOnStartup of [false, true]) {
+      const command = { type: COMMAND.saveUpdateCheck, checkForUpdatesOnStartup }
+      expect(commandSchema.parse(command)).toEqual(command)
+      expect(commandSchema.safeParse({ ...command, extra: true }).success).toBe(false)
+      expect(
+        globalSettingsSchema.parse({ version: 1, checkForUpdatesOnStartup })
+          .checkForUpdatesOnStartup,
+      ).toBe(checkForUpdatesOnStartup)
+    }
+    expect(commandSchema.safeParse({ type: COMMAND.saveUpdateCheck }).success).toBe(false)
+    expect(
+      commandSchema.safeParse({ type: COMMAND.saveUpdateCheck, checkForUpdatesOnStartup: 'true' })
+        .success,
+    ).toBe(false)
+    expect(
+      globalSettingsSchema.safeParse({ version: 1, checkForUpdatesOnStartup: 'true' }).success,
+    ).toBe(false)
+  })
 
   it('reuses Team validation and keeps repository settings separate from application settings', () => {
     const settings = { version: 1, team: defaultTeam() }

@@ -6,7 +6,7 @@ import {
 } from '../components/popover-return'
 
 export type SettingsScope = 'global' | 'repository'
-export type GlobalCategory = 'appearance' | 'providers' | 'plugins'
+export type GlobalCategory = 'appearance' | 'providers' | 'plugins' | 'about'
 
 export function useSettingsNavigation(blocked: boolean | RefObject<boolean>) {
   const [open, setOpen] = useState(false)

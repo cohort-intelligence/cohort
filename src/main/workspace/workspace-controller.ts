@@ -31,6 +31,7 @@ import { approvalActivity } from '../approvals/approval-activity'
 import { ApprovalBroker } from '../approvals/approval-broker'
 import { toolProjectId, toolSessionId } from '../storage/paths'
 import { ToolServices } from '../tools/services'
+import type { AppUpdateService } from '../updates/app-updates'
 import { WorkspaceAttachments } from './workspace-attachments'
 import { WorkspaceExecution } from './workspace-execution'
 import {
@@ -95,6 +96,7 @@ export class WorkspaceController {
   private readonly models: WorkspaceModels
   private readonly workbench: WorkspaceWorkbench
   private readonly passiveReads = new Set<Promise<unknown>>()
+  private readonly unsubscribeUpdates?: () => void
   private readonly settingsStore: SettingsStore
   private readonly pluginLibrary: PluginLibrary
   private globalSettings: GlobalSettings = defaultGlobalSettings()
@@ -122,6 +124,7 @@ export class WorkspaceController {
     plugins?: PluginLibrary,
     toolImportEnvironment?: ToolSourceEnvironment,
     modelAccountAdapters?: Record<NativeModelProviderKind, ModelAccountAdapter>,
+    private readonly appUpdates?: AppUpdateService,
   ) {
     this.directory = resolve(directory)
     this.store = new WorkspaceStore(this.directory)
@@ -327,6 +330,9 @@ export class WorkspaceController {
       },
       toolImportEnvironment,
     )
+    this.unsubscribeUpdates = this.appUpdates?.subscribe(() => {
+      if (!this.closing) this.publish()
+    })
   }
 
   importSelectedFiles(
@@ -380,6 +386,7 @@ export class WorkspaceController {
         globalPath: this.settingsStore.globalPath,
         globalError: this.globalSettingsError,
       },
+      ...(this.appUpdates && { appInfo: this.appUpdates.info, update: this.appUpdates.snapshot() }),
     })
   }
 
@@ -502,12 +509,26 @@ export class WorkspaceController {
               .map((project) => this.sources.scan(project)),
           )
           await this.persist()
+          if (
+            this.appUpdates &&
+            !this.closing &&
+            !this.globalSettingsError &&
+            this.globalSettings.checkForUpdatesOnStartup &&
+            process.env.COHORT_DISABLE_UPDATE_CHECK !== '1'
+          )
+            void this.trackPassiveRead(this.appUpdates.check({ silent: true }))
         }
         this.publish()
         return this.snapshot()
       })(),
     )
     return this.initializing
+  }
+
+  async checkForUpdates(): Promise<WorkspaceSnapshot> {
+    this.requireOpen()
+    if (this.appUpdates) await this.trackPassiveRead(this.appUpdates.check({ silent: false }))
+    return this.snapshot()
   }
 
   private project(id: string): Project {
@@ -861,6 +882,8 @@ export class WorkspaceController {
   shutdown(): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise
     this.closing = true
+    this.appUpdates?.stop()
+    this.unsubscribeUpdates?.()
     const stoppingAccounts = this.models.stop()
     this.pluginWorkflows.stop()
     this.sources.stopMonitoring()

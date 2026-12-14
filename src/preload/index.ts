@@ -38,6 +38,7 @@ function subscribeEvent<Name extends IpcEventName>(
 
 const bridge: DesktopBridge = {
   bootstrap: () => invokeEndpoint('bootstrap'),
+  checkForUpdates: () => invokeEndpoint('checkForUpdates'),
   command: (command) => invokeEndpoint('command', command),
   openProject: () => invokeEndpoint('openProject'),
   connect: () => invokeEndpoint('connect'),

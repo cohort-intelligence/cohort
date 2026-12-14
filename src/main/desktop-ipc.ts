@@ -81,6 +81,7 @@ export function registerDesktopIPC({
     await terminalReady()
     return controller.snapshot()
   })
+  handleEndpoint('checkForUpdates', () => controller.checkForUpdates())
   handleEndpoint('command', ([command]) => controller.command(command))
   handleEndpoint('openProject', async () => {
     const result = await dialog.showOpenDialog(getWindow()!, {

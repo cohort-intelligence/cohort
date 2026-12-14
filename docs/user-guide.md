@@ -251,6 +251,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   connections.
 - **Global > Plugins:** Manage the shared Skills and MCP library, configure
   credentials, check/update items, and run **Import from tools**.
+- **Global > About:** View Cohort version and runtime environment details, copy
+  diagnostics, toggle silent update checks on startup, manually check GitHub
+  Releases for newer versions with release notes and platform-matched download
+  links, and open repository links.
 - **Repository > Agent Team:** Edit Team members, roles, instructions,
   runtimes, capabilities, and tool permissions (visual editor or **Edit JSON**).
   Apply changes with **Save Team** or revert with **Discard Team changes**.

@@ -1,4 +1,5 @@
 import type { WorkspaceSnapshot } from '../../shared/contracts'
+import { UPDATE_STATUS } from '../../shared/app-updates'
 import { COMMAND } from '../../shared/command-types'
 
 import { TeamPanel } from '../team/TeamPanel'
@@ -11,6 +12,7 @@ import { useAppearance } from '../workspace/useAppearance'
 
 import { ProvidersManager } from '../providers/ProvidersManager'
 
+import { AboutSection } from './AboutSection'
 import { SettingsPage } from './SettingsPage'
 import { useSettingsNavigation } from './useSettingsNavigation'
 
@@ -112,6 +114,27 @@ export function renderWorkspaceSettings({
             snapshot={snapshot}
             updateSnapshot={updateSnapshot}
             busyChanged={setSettingsBusy}
+          />
+        )
+      }
+      updateAvailable={snapshot.update?.status === UPDATE_STATUS.available}
+      updateVersion={snapshot.update?.latest?.version}
+      about={
+        settings.open &&
+        global &&
+        settings.category === 'about' && (
+          <AboutSection
+            appInfo={snapshot.appInfo}
+            update={snapshot.update}
+            checkForUpdatesOnStartup={snapshot.settings?.global.checkForUpdatesOnStartup ?? true}
+            globalError={snapshot.settings?.globalError}
+            busy={settingsBusy || reloadPending}
+            onCheckForUpdates={async () => {
+              await operate(async () => updateSnapshot(await window.cohort.checkForUpdates()))
+            }}
+            onToggleCheckOnStartup={(checkForUpdatesOnStartup) =>
+              command({ type: COMMAND.saveUpdateCheck, checkForUpdatesOnStartup })
+            }
           />
         )
       }

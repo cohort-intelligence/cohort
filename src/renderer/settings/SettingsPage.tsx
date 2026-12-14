@@ -1,4 +1,4 @@
-import { ArrowLeft, KeyRound, Monitor, Puzzle, Users } from 'lucide-react'
+import { ArrowLeft, Info, KeyRound, Monitor, Puzzle, Users } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Project } from '../../shared/contracts'
 import { navigateTabs } from '../components/navigateTabs'
@@ -18,6 +18,9 @@ interface Props {
   globalError: string | null | undefined
   providers: ReactNode
   plugins: ReactNode
+  about: ReactNode
+  updateAvailable?: boolean
+  updateVersion?: string
   team: ReactNode
   busy: boolean
   reloadPending: boolean
@@ -41,6 +44,9 @@ export function SettingsPage({
   globalError,
   providers,
   plugins,
+  about,
+  updateAvailable = false,
+  updateVersion,
   team,
   busy,
   reloadPending,
@@ -56,6 +62,11 @@ export function SettingsPage({
   const id = useId()
   const { scope, category } = navigation
   const global = !project || scope === 'global'
+  const aboutTitle = updateAvailable
+    ? updateVersion
+      ? `About — Update available (v${updateVersion.replace(/^v/i, '')})`
+      : 'About — Update available'
+    : 'About'
   const globalContent = useRef<HTMLDivElement>(null)
   const repositoryContent = useRef<HTMLElement>(null)
   const scrollPositions = useRef(new Map<string, number>())
@@ -169,6 +180,21 @@ export function SettingsPage({
             <Puzzle size={16} aria-hidden="true" />
             Plugins
           </button>
+          <button
+            id={`${id}-about-tab`}
+            role="tab"
+            aria-selected={category === 'about'}
+            aria-controls={`${id}-about-panel`}
+            tabIndex={category === 'about' ? 0 : -1}
+            disabled={busy}
+            data-update-available={updateAvailable ? 'true' : undefined}
+            title={aboutTitle}
+            onClick={() => navigation.changeCategory('about')}
+          >
+            <Info size={16} aria-hidden="true" />
+            About
+            {updateAvailable && <span className="update-indicator" aria-hidden="true" />}
+          </button>
         </nav>
         <div
           className="settings-content"
@@ -248,6 +274,14 @@ export function SettingsPage({
             <fieldset className="settings-editor-guard" disabled={Boolean(globalError)}>
               {plugins}
             </fieldset>
+          </section>
+          <section
+            id={`${id}-about-panel`}
+            role="tabpanel"
+            aria-labelledby={`${id}-about-tab`}
+            hidden={category !== 'about'}
+          >
+            {about}
           </section>
         </div>
       </div>

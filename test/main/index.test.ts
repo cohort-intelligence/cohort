@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     app: {
       isPackaged: false,
       getPath: vi.fn(() => '/cohort-data'),
+      getVersion: vi.fn(() => '0.0.1'),
       setPath: vi.fn(),
       setName: vi.fn(),
       setAppUserModelId: vi.fn(),
@@ -91,6 +92,7 @@ const mocks = vi.hoisted(() => {
     controller: {
       initialize: vi.fn<() => Promise<WorkspaceSnapshot>>(),
       snapshot: vi.fn<WorkspaceController['snapshot']>(),
+      checkForUpdates: vi.fn<WorkspaceController['checkForUpdates']>(),
       importSelectedFiles: vi.fn<WorkspaceController['importSelectedFiles']>(),
       readAttachment: vi.fn<WorkspaceController['readAttachment']>(),
       openProject: vi.fn(),
@@ -499,6 +501,27 @@ describe('desktop application lifecycle', () => {
     expect(mocks.controller.checkModelConnections).toHaveBeenCalledTimes(2)
     expect(mocks.dialog.showErrorBox).not.toHaveBeenCalled()
     expect(mocks.app.quit).not.toHaveBeenCalled()
+  })
+
+  it('checks for app updates only through the trusted no-argument IPC handler', async () => {
+    await launch()
+    const registration = vi
+      .mocked(ipcMain.handle)
+      .mock.calls.find(([name]) => name === IPC.checkForUpdates)
+    if (!registration) throw new Error('App update check was not registered at startup.')
+    const event = {
+      sender: mocks.window.webContents,
+      senderFrame: mocks.window.webContents.mainFrame,
+    }
+    const snapshot = snapshotFixture()
+    mocks.controller.checkForUpdates.mockResolvedValue(snapshot)
+    expect(() =>
+      Reflect.apply(registration[1], undefined, [{ ...event, senderFrame: null }]),
+    ).toThrow()
+    expect(() => Reflect.apply(registration[1], undefined, [event, {}])).toThrow()
+    expect(mocks.controller.checkForUpdates).not.toHaveBeenCalled()
+    await expect(Reflect.apply(registration[1], undefined, [event])).resolves.toEqual(snapshot)
+    expect(mocks.controller.checkForUpdates).toHaveBeenCalledOnce()
   })
 
   it('hides on close and minimize without stopping work or snapshot delivery', async () => {

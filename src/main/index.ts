@@ -14,7 +14,9 @@ import { isRendererDocument } from './desktop-sender'
 import { createDesktopTray } from './desktop-tray'
 import { runtimeEnvironment } from './agents/runtime/environment'
 import { WorkspaceController } from './workspace/workspace-controller'
-import { BRAND } from '../shared/brand'
+import { BRAND, PRODUCT_LINKS } from '../shared/brand'
+import type { AppInfo } from '../shared/app-updates'
+import { AppUpdateService } from './updates/app-updates'
 import { windowAppearanceOptions } from './window-appearance'
 import { TerminalManager } from './terminal/terminal-manager'
 
@@ -134,7 +136,36 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       if (process.platform === 'darwin') app.dock?.setIcon(iconPath)
-      controller = new WorkspaceController(dataDirectory)
+      const { repositoryUrl, releasesUrl, issuesUrl, licenseUrl, license } = PRODUCT_LINKS
+      const info: AppInfo = {
+        name: BRAND.displayName,
+        version: app.getVersion(),
+        packaged: app.isPackaged,
+        platform: process.platform,
+        arch: process.arch,
+        electron: process.versions.electron,
+        chromium: process.versions.chrome,
+        node: process.versions.node,
+        osRelease: release(),
+        repositoryUrl,
+        releasesUrl,
+        issuesUrl,
+        licenseUrl,
+        license,
+      }
+      const updates = new AppUpdateService({
+        info,
+        onDiagnostic: (message, error) => writeDiagnostic(dataDirectory, message, error),
+      })
+      controller = new WorkspaceController(
+        dataDirectory,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        updates,
+      )
       terminals = new TerminalManager({
         resolve: (scope) => controller.resolveTerminalScope(scope),
         emit: (owner, event) => {

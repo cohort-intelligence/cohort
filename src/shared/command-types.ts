@@ -29,6 +29,7 @@ export const COMMAND = {
   removeProvider: 'remove-provider',
   saveAppearance: 'save-appearance',
   saveTransparency: 'save-transparency',
+  saveUpdateCheck: 'save-update-check',
   saveTerminalFont: 'save-terminal-font',
   reloadSettings: 'reload-settings',
   importSkills: 'import-skills',

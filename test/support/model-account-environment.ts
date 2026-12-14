@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 export function modelAccountEnvironment(home: string): Record<string, string> {
   const isolated = {
+    COHORT_DISABLE_UPDATE_CHECK: '1',
     HOME: home,
     USERPROFILE: home,
     CODEX_HOME: join(home, '.codex'),

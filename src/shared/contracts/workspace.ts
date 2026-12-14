@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { toolCatalogEntrySchema, toolPolicySchema } from '../tool-settings'
 
 import { settingsSnapshotSchema } from '../settings'
+import { appInfoSchema, updateStateSchema } from '../app-updates'
 
 import {
   pluginCheckSchema,
@@ -57,6 +58,8 @@ export const snapshotSchema = persistentStateSchema.extend({
     .optional(),
   providers: z.array(providerProfileSchema).optional(),
   settings: settingsSnapshotSchema.optional(),
+  appInfo: appInfoSchema.optional(),
+  update: updateStateSchema.optional(),
   pluginChecks: z.array(pluginCheckSchema).optional(),
   pluginCredentialNames: pluginCredentialNamesSchema.optional(),
   pluginImportResult: pluginImportResultSchema.nullable().optional(),

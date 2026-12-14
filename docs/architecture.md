@@ -153,6 +153,11 @@ the controller:
 - [Models](../src/main/workspace/workspace-models.ts) owns account clients,
   catalogue coalescing/invalidation and Provider mutation guards. Passive model
   reads remain tracked for shutdown without counting as active Agent work.
+- [App updates](../src/main/updates/app-updates.ts) owns the bounded GitHub Releases
+  check and update status. Startup and manual checks share one passive read,
+  canceled on shutdown. Startup checks can be disabled in global settings or
+  with `COHORT_DISABLE_UPDATE_CHECK=1`. The service does not download or install
+  updates.
 - [Workbench queries](../src/main/workspace/workspace-workbench.ts) owns canonical
   tool contexts and scoped file/Git operations, revalidating source identity
   around asynchronous reads and retaining the source mutation guard for writes.
