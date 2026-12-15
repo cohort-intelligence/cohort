@@ -118,17 +118,23 @@ describe('Copilot adapter sessions', () => {
     expect(sdk.stop).toHaveBeenCalledOnce()
   })
 
-  it('recreates sessions for changed workspace, tool schema or Team configuration', async () => {
+  it('reuses sessions across same-directory Git changes and recreates for changed directory, tool schema or Team configuration', async () => {
     const { harness, context } = await setup(false)
     context.workspace = {
       id: 'first',
       path: context.directory,
       repositoryPath: null,
-      branch: null,
-      head: null,
+      branch: 'main',
+      head: 'aaaa',
     }
     await harness.run(context, 'first', tools('first'), callbacks())
-    context.workspace = { ...context.workspace, id: 'second' }
+    context.workspace = { ...context.workspace, id: 'second', branch: 'feature', head: 'bbbb' }
+    await harness.run(context, 'same-directory', tools('same-directory'), callbacks())
+    expect(sdk.configs).toHaveLength(1)
+    expect(sdk.disconnect).not.toHaveBeenCalled()
+
+    context.directory = `${context.directory}-worktree`
+    context.workspace = { ...context.workspace, id: 'third', path: context.directory }
     await harness.run(context, 'second', tools('second'), callbacks())
     context.member = { ...context.member, prompt: 'Changed instructions' }
     await harness.run(context, 'third', tools('third'), callbacks())
