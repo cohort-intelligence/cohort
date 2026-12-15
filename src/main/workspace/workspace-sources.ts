@@ -9,7 +9,7 @@ import {
 import { COMMAND } from '../../shared/command-types'
 import { projectDirectory, sameWorkspaceTarget } from '../../shared/project-workspace'
 
-import { OperationRegistry, type Operation } from '../agents/operations'
+import { OperationRegistry } from '../agents/operations'
 import { hasErrorCode, inspectProject, git, isWithin } from '../projects/project-files'
 import {
   inspectWorkspace,
@@ -62,19 +62,12 @@ interface WorkspaceSourcesHost {
   dataDirectory(): string
   operations: OperationRegistry
   project(id: string): Project
-  closing(): boolean
-  checkStopped(operation: Operation): void
-  invalidated(operation: Operation, workspace: SourceWorkspace): void
-  track<T>(work: Promise<T>): Promise<T>
-  persist(): Promise<void>
 }
 
 export class WorkspaceSources {
   private readonly workspaceChanges = new Set<string>()
   private readonly sourceMutations = new Set<string>()
   private readonly gitMutations = new Map<string, Promise<void>>()
-  private sourceMonitor: ReturnType<typeof setInterval> | null = null
-  private checkingSources = false
   constructor(private readonly host: WorkspaceSourcesHost) {}
   workspaceContext(inspection: WorkspaceInspection, previous?: SourceWorkspace): SourceWorkspace {
     const value = {
@@ -190,25 +183,7 @@ export class WorkspaceSources {
     })
     this.gitMutations.set(key, pending)
     try {
-      const before = await inspectWorkspace(path).catch(() => null)
-      const result = await work()
-      if (before?.repositoryPath) {
-        const after = await inspectWorkspace(path).catch(() => null)
-        if (after && sameWorkspaceTarget(before, after) && after.head !== before.head) {
-          for (const operation of this.host.operations.values()) {
-            const expected = operation.sourceWorkspace
-            if (
-              expected &&
-              pathIdentity(expected.path) === key &&
-              sameWorkspaceTarget(expected, after) &&
-              expected.head === before.head
-            ) {
-              expected.head = after.head
-            }
-          }
-        }
-      }
-      return result
+      return await work()
     } finally {
       this.gitMutations.delete(key)
       finish()
@@ -346,91 +321,5 @@ export class WorkspaceSources {
     if (workspace && this.sourceMutations.has(pathIdentity(workspace.path)))
       throw new Error('A branch switch is changing this working directory. Wait for it to finish.')
     return workspace && structuredClone(workspace)
-  }
-
-  syncSourceMonitor(): void {
-    const active =
-      !this.host.closing() &&
-      [...this.host.operations.values()].some(
-        (operation) =>
-          operation.sourceWorkspace &&
-          !operation.controller.signal.aborted &&
-          (operation.sourceAccess || operation.sourceReaders > 0),
-      )
-    if (active && !this.sourceMonitor) {
-      this.sourceMonitor = setInterval(() => this.monitorSources(), 1_000)
-      this.sourceMonitor.unref()
-    } else if (!active && this.sourceMonitor) {
-      clearInterval(this.sourceMonitor)
-      this.sourceMonitor = null
-    }
-  }
-
-  async validateSource(operation: Operation): Promise<void> {
-    this.host.checkStopped(operation)
-    const expected = operation.sourceWorkspace
-    if (!expected || (!operation.sourceAccess && operation.sourceReaders === 0)) return
-    const pendingGit = this.gitMutations.get(pathIdentity(expected.path))
-    if (pendingGit) {
-      await pendingGit
-      this.host.checkStopped(operation)
-      if (!operation.sourceAccess && operation.sourceReaders === 0) return
-    }
-    try {
-      const actual = await inspectWorkspace(expected.path)
-      this.host.checkStopped(operation)
-      if (!operation.sourceAccess && operation.sourceReaders === 0) return
-      if (!sameWorkspaceTarget(expected, actual) || actual.head !== expected.head) {
-        throw new Error(
-          'The working directory branch, HEAD or repository changed. The workspace context was refreshed; continue in a new turn.',
-        )
-      }
-    } catch (error) {
-      if (operation.controller.signal.aborted || this.host.closing()) throw error
-      operation.sourceError = errorMessage(error)
-      this.host.invalidated(operation, expected)
-      const project = this.host.project(operation.projectId)
-      if (projectDirectory(project) === expected.path) await this.scan(project)
-      await this.host.persist()
-
-      throw error
-    }
-  }
-
-  private monitorSources(): void {
-    if (this.host.closing() || this.checkingSources) return
-    const operations = [...this.host.operations.values()].filter(
-      (operation) =>
-        !operation.controller.signal.aborted &&
-        operation.sourceWorkspace &&
-        (operation.sourceAccess || operation.sourceReaders > 0),
-    )
-    if (!operations.length) return
-    this.checkingSources = true
-    void this.host
-      .track(
-        (async () => {
-          try {
-            await Promise.all(
-              operations.map(async (operation) => {
-                try {
-                  await this.validateSource(operation)
-                } catch (error) {
-                  console.warn('Source operation interrupted:', errorMessage(error))
-                }
-              }),
-            )
-          } finally {
-            this.checkingSources = false
-          }
-        })(),
-      )
-      .catch((error: unknown) => {
-        console.error('Workspace context monitoring failed:', error)
-      })
-  }
-  stopMonitoring(): void {
-    if (this.sourceMonitor) clearInterval(this.sourceMonitor)
-    this.sourceMonitor = null
   }
 }

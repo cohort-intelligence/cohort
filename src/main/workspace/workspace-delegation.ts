@@ -29,7 +29,6 @@ import type {
 } from './workspace-agent-setup'
 import type { WorkspacePlugins } from './workspace-plugins'
 import type { WorkspaceProjectChecks } from './workspace-project-checks'
-import type { WorkspaceSources } from './workspace-sources'
 import type { WorkspaceTeamSettings } from './workspace-team-settings'
 
 const MAX_COORDINATOR_DISPATCHES = 16
@@ -56,7 +55,6 @@ export interface AgentRunRequest {
 export interface WorkspaceDelegationServices {
   operations: OperationRegistry
   approvals: ApprovalBroker
-  sources: WorkspaceSources
   teamSettings: WorkspaceTeamSettings
   agentSetup: WorkspaceAgentSetup
   attachmentStore: AttachmentStore
@@ -283,7 +281,6 @@ export class WorkspaceDelegation {
         persist: () => this.host.persist(),
         project: (projectId) => this.host.project(projectId),
         discussion: (discussionId) => this.host.discussion(discussionId),
-        validateSource: () => this.services.sources.validateSource(operation),
         runCheck: (...args) => this.services.checks.run(...args),
         dispatchTargets: (...args) => this.dispatchTargets(...args),
         reserveAgent: (...args) => {
@@ -371,14 +368,7 @@ export class WorkspaceDelegation {
     const project = this.host.project(operation.projectId)
     const before = discussion.messages.length
     const activityStart = this.host.state().activities.length
-    const key = conversationKey(
-      project.id,
-      discussion.id,
-      member.id,
-      phase,
-      undefined,
-      operation.sourceWorkspace?.id,
-    )
+    const key = conversationKey(project.id, discussion.id, member.id, phase)
     const conclusion = await this.host.run({
       operation,
       member,

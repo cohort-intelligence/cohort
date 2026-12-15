@@ -23,7 +23,6 @@ export interface Operation {
   sourceWorkspace?: SourceWorkspace
   sourceAccess: boolean
   sourceReaders: number
-  sourceError?: string
   attachments?: Attachment[]
   currentImages?: Attachment[]
   pendingInputs: string[]

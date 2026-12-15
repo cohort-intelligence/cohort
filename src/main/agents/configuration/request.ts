@@ -79,7 +79,6 @@ export function createAgentRequest(
     sessionContext: createHash('sha256')
       .update(
         JSON.stringify([
-          context.workspace?.id,
           context.project.id,
           context.project.name,
           context.member,

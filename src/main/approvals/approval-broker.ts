@@ -153,10 +153,6 @@ export class ApprovalBroker {
     }
   }
 
-  operationFor(approvalId: string): string | undefined {
-    return this.pending.get(approvalId)?.operationId
-  }
-
   release(operationId: string, runId?: string): void {
     for (const [id, pending] of this.pending) {
       if (pending.operationId !== operationId || (runId && pending.runId !== runId)) continue
