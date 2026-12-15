@@ -274,8 +274,40 @@ test('two terminals only offer tab overflow when needed and retain narrow header
       'data-workbench-mode',
       'expanded',
     )
-    await header.getByRole('button', { name: 'Restore split view', exact: true }).click()
+    const restore = header.getByRole('button', { name: 'Restore split view', exact: true })
+    const expandedGeometry = await expect
+      .poll(async () => {
+        const headerBox = await header.boundingBox()
+        const tabsBox = await tabs.boundingBox()
+        const addBox = await add.boundingBox()
+        const restoreBox = await restore.boundingBox()
+        const hideBox = await hide.boundingBox()
+        if (!headerBox || !tabsBox || !addBox || !restoreBox || !hideBox) return null
+        return {
+          addNextToTabs: Math.abs(addBox.x - (tabsBox.x + tabsBox.width)) <= 8,
+          actionsRightAligned:
+            Math.abs(hideBox.x + hideBox.width - (headerBox.x + headerBox.width - 148)) <= 2,
+          actionsGrouped: Math.abs(hideBox.x - (restoreBox.x + restoreBox.width)) <= 4,
+          separatedFromTabs: restoreBox.x - (addBox.x + addBox.width) > 40,
+        }
+      })
+      .toEqual({
+        addNextToTabs: true,
+        actionsRightAligned: true,
+        actionsGrouped: true,
+        separatedFromTabs: true,
+      })
+    void expandedGeometry
+    await setAppearance(fixture, 'dark')
+    await fixture.screenshot({ path: testInfo.outputPath('header-actions-expanded-dark.png') })
+    await setAppearance(fixture, 'light')
+    await fixture.screenshot({ path: testInfo.outputPath('header-actions-expanded-light.png') })
+
+    await restore.click()
     await expect(fixture.locator('.workspace-body')).toHaveAttribute('data-workbench-mode', 'split')
+    await resizeWorkbench(fixture, 560)
+    await setAppearance(fixture, 'dark')
+    await fixture.screenshot({ path: testInfo.outputPath('header-actions-split-dark.png') })
     await hide.click()
     await expect(fixture.locator('.workbench-pane')).toBeHidden()
     await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused()
@@ -466,7 +498,7 @@ test('tool pickers stay anchored to their own triggers for mouse, keyboard and w
     await expect(add).toBeFocused()
     await add.press('Space')
     await expectWorkspaceToolMenuAnchored(fixture, add)
-    await fixture.getByRole('textbox', { name: 'Filter project files' }).click()
+    await fixture.getByText('Explore your source', { exact: true }).click()
     await expect(menu).toBeHidden()
   } finally {
     await fixture.close()

@@ -145,11 +145,13 @@ export function WorkbenchTools({
   const [strip, width] = useElementWidth()
   const popup = useRef<HTMLDivElement>(null)
   const focusTab = useRef(false)
-  // Only reserve a 32px trigger (and its gap) if the 80px capsules don't fit on their own.
+  // Reserve the add button (and its gap) inside the strip; only reserve the overflow trigger when tabs don't fit.
   const gap = 4
-  const capacity = (available: number): number => Math.floor((available + gap) / (80 + gap))
+  const addReserve = 32 + gap
+  const available = Math.max(0, width - addReserve)
+  const capacity = (space: number): number => Math.floor((space + gap) / (80 + gap))
   const count =
-    tabs.length <= capacity(width) ? tabs.length : Math.max(1, capacity(width - 32 - gap))
+    tabs.length <= capacity(available) ? tabs.length : Math.max(1, capacity(available - 32 - gap))
   const first = Math.max(
     0,
     Math.min(tabs.findIndex((tab) => tab.id === view.active) - count + 1, tabs.length - count),
@@ -299,9 +301,9 @@ export function WorkbenchTools({
             </div>
           </>
         )}
+        <ToolPicker add personal={workbench.personal} disabled={!workbench.context} open={open} />
       </div>
       <div className="workbench-header-actions">
-        <ToolPicker add personal={workbench.personal} disabled={!workbench.context} open={open} />
         <button
           className="icon-button workbench-expand"
           aria-label={expandedLabel}
