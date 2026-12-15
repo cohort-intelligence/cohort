@@ -230,6 +230,38 @@ describe('Git Diffs working-tree operations', () => {
     ).rejects.toThrow('staged snapshot changed')
   })
 
+  it('keeps selected diff previews readable when unrelated files change, while rejecting selected-file or HEAD changes', async () => {
+    const root = await makeRepository()
+    await identity(root)
+    const target = await context(root)
+    const special = '-文件 [one].txt'
+    await writeFile(join(root, 'feature.ts'), 'export const status = "selected-edit"\n')
+    await writeFile(join(root, special), 'special path change\n')
+    const snapshot = await ready(target)
+
+    // Editing or creating unrelated files must not break reading the selected file's diff.
+    await writeFile(join(root, 'unrelated-terminal-file.ts'), 'export const noisy = true\n')
+    const featureDiff = await readGitDiff(
+      target,
+      { group: 'changes', path: 'feature.ts' },
+      snapshot.revision,
+    )
+    expect(featureDiff.patch).toContain('+export const status = "selected-edit"')
+    const specialDiff = await readGitDiff(
+      target,
+      { group: 'changes', path: special },
+      snapshot.revision,
+    )
+    expect(specialDiff.patch).toContain('+special path change')
+
+    // Advancing HEAD invalidates the earlier diff snapshot.
+    await testGit(root, 'add', 'unrelated-terminal-file.ts')
+    await testGit(root, 'commit', '--quiet', '-m', 'Advance HEAD in terminal')
+    await expect(
+      readGitDiff(target, { group: 'changes', path: 'feature.ts' }, snapshot.revision),
+    ).rejects.toThrow('staged snapshot changed')
+  })
+
   it('unstages both sides of a rename and preserves the renamed worktree file', async () => {
     const root = await makeRepository()
     await rename(join(root, 'feature.ts'), join(root, 'renamed.ts'))

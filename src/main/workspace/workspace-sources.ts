@@ -97,20 +97,20 @@ export class WorkspaceSources {
   async inspectSource(project: Project, directory = projectDirectory(project)) {
     const pendingGit = this.gitMutations.get(pathIdentity(directory))
     if (pendingGit) await pendingGit
-    this.requireSourceOutsideData(directory)
-    const workspace = await inspectWorkspace(directory)
-    this.requireSourceOutsideData(workspace.path)
-    if (
-      project.workspace?.repositoryPath &&
-      workspace.repositoryPath !== project.workspace.repositoryPath
-    ) {
-      throw new Error('This directory no longer belongs to the project repository.')
+    for (let attempt = 0; ; attempt++) {
+      this.requireSourceOutsideData(directory)
+      const workspace = await inspectWorkspace(directory)
+      this.requireSourceOutsideData(workspace.path)
+      if (
+        project.workspace?.repositoryPath &&
+        workspace.repositoryPath !== project.workspace.repositoryPath
+      ) {
+        throw new Error('This directory no longer belongs to the project repository.')
+      }
+      const inspection = await inspectProject(workspace.path)
+      if (workspace.head === inspection.codeState.head) return { workspace, inspection }
+      if (attempt >= 1) throw new Error('The workspace changed during inspection. Try again.')
     }
-    const inspection = await inspectProject(workspace.path)
-    if (workspace.head !== inspection.codeState.head) {
-      throw new Error('The workspace changed during inspection. Try again.')
-    }
-    return { workspace, inspection }
   }
 
   async scan(project: Project): Promise<void> {

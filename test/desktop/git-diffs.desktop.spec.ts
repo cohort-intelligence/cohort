@@ -633,3 +633,85 @@ test('Git Diffs allows staging and committing while an Agent run is active', asy
     await fixture.close()
   }
 })
+
+test('Git Diffs syncs external Git changes across the pane, composer diff pill and header branch without window focus', async ({}, testInfo) => {
+  const originalBranch = (await git('branch', '--show-current')).trim()
+  const originalHead = (await git('rev-parse', 'HEAD')).trim()
+  const tracked = 'terminal-sync-tracked.ts'
+  const unstaged = 'terminal-sync-unstaged.ts'
+  const branch = 'terminal-sync-branch'
+  await git('config', 'user.name', 'Cohort UI Test')
+  await git('config', 'user.email', 'cohort-ui@example.invalid')
+  try {
+    await page
+      .locator('.sidebar')
+      .getByRole('button', { name: 'New discussion', exact: true })
+      .click()
+    await openWorkspaceTool(page, 'Git Diffs')
+    const pane = page.getByRole('region', { name: 'Git Diffs', exact: true })
+    const headerPicker = page
+      .locator('.workspace-header')
+      .getByRole('button', { name: 'Choose source workspace' })
+    const pill = page.locator('.composer-changes-pill')
+    await expect(headerPicker).toContainText(originalBranch)
+    await expect(pill).toContainText('1 file changed')
+    await setAppearance(page, 'dark')
+    await page.screenshot({ path: testInfo.outputPath('01-initial-before-terminal-dark.png') })
+
+    // Simulate Terminal staging one file and creating another while Git Diffs is open.
+    await writeFile(join(project, tracked), 'export const synced = "staged"\n')
+    await git('add', '--', tracked)
+    await writeFile(join(project, unstaged), 'export const synced = "unstaged"\n')
+
+    await pane.getByRole('button', { name: 'Refresh Git Diffs', exact: true }).click()
+    await expect(
+      pane.getByRole('button', { name: `View Staged Changes diff for ${tracked}`, exact: true }),
+    ).toBeVisible()
+    await expect(
+      pane.getByRole('button', { name: `View Changes diff for ${unstaged}`, exact: true }),
+    ).toBeVisible()
+    await expect(pill).toContainText('3 files changed')
+    await page.screenshot({ path: testInfo.outputPath('02-terminal-changes-synced-dark.png') })
+
+    // Switch away to Files, then commit and switch branch in Terminal without blurring the window.
+    await addWorkspaceTool(page, 'Files')
+    await git('commit', '--quiet', '-m', 'Commit from simulated terminal')
+    await git('switch', '-c', branch)
+    await rm(join(project, unstaged), { force: true })
+
+    // Switching back to Git Diffs immediately refreshes both the pane and project-level Git indicators.
+    await openWorkspaceTool(page, 'Git Diffs')
+    await expect(
+      pane.getByRole('button', { name: `View Staged Changes diff for ${tracked}`, exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      pane.getByRole('button', { name: `View Changes diff for ${unstaged}`, exact: true }),
+    ).toHaveCount(0)
+    await expect(headerPicker).toContainText(branch)
+    await expect(pill).toContainText('1 file changed')
+    await expect(
+      pane.getByRole('button', { name: 'View Changes diff for notes.txt', exact: true }),
+    ).toBeVisible()
+    await expect(pane.getByRole('alert')).toHaveCount(0)
+    await page.screenshot({
+      path: testInfo.outputPath('03-terminal-commit-branch-synced-dark.png'),
+    })
+    await setAppearance(page, 'light')
+    await page.screenshot({
+      path: testInfo.outputPath('04-terminal-commit-branch-synced-light.png'),
+    })
+    expect(rendererErrors).toEqual([])
+  } finally {
+    await rm(join(project, unstaged), { force: true })
+    await git('switch', '--force', originalBranch)
+    await git('reset', '--hard', originalHead)
+    await git('branch', '-D', branch).catch(() => {})
+    await rm(join(project, tracked), { force: true })
+    await page.evaluate(async () => {
+      const snapshot = await window.cohort.bootstrap()
+      if (snapshot.activeProjectId)
+        await window.cohort.command({ type: 'refresh', projectId: snapshot.activeProjectId })
+    })
+  }
+  expect(await sourceStatus()).toBe(initialStatus)
+})
