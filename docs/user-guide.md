@@ -212,9 +212,9 @@ Workbench views. Instant discussions never show this selector.
   outside source worktrees and cohort data.
 - Project identity, Team configuration, and discussions stay shared across the
   main checkout and all linked worktrees of the same repository.
-- Branch checkout waits for active work using that directory to finish or stop.
-  Detected external branch/HEAD changes interrupt affected active runs and start
-  a fresh code-context segment while keeping earlier discussion history visible.
+- Branch checkout in cohort waits for active work using that directory to finish
+  or stop. External or Agent-initiated branch/HEAD changes do not interrupt
+  running Agents or split discussion history.
 
 ## Conversation activity, approvals, and background operation
 

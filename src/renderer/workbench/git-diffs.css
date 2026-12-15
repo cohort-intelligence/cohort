@@ -16,6 +16,19 @@
   min-block-size: 38px;
   flex-shrink: 0;
 }
+.git-context-bar .icon-button.refreshing svg {
+  animation: git-diffs-spin 0.8s linear infinite;
+}
+@keyframes git-diffs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .git-context-bar .icon-button.refreshing svg {
+    animation: none;
+  }
+}
 .git-branch-label {
   display: flex;
   align-items: center;

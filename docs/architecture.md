@@ -372,8 +372,8 @@ changes using bounded porcelain-v2 snapshots and the existing Git safety helper.
 Literal NUL-delimited paths and commit messages use stdin. Selected-path
 stage/unstage and staged-only local commits serialize with concurrent Git and
 branch operations without blocking on active Agent runs or requiring live
-Terminals to close; same-branch UI commits advance active operations' expected
-HEAD so running Agents are not interrupted, while branch switches still wait
+Terminals to close; active Agent runs and discussion history stay uninterrupted
+across branch and HEAD changes, while UI branch switches still wait
 for active Agent source access. Git status/diff reads are passive for
 active-work prompts but remain tracked and drained at shutdown; writes retain
 active-work protection. The renderer invalidates pre-mutation

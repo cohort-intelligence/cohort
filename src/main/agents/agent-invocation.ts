@@ -140,7 +140,6 @@ export class AgentInvocation {
       member.id,
       purpose,
       UNIQUE_INVOCATION_PHASES.includes(purpose) ? this.runId : undefined,
-      this.request.workspace?.id,
     )
     const lease = operations.beginRun(operation, member, this.runId, purpose)
     lease.workspace = this.request.workspace && structuredClone(this.request.workspace)

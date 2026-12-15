@@ -20,8 +20,8 @@ export function gitEnvironment(): NodeJS.ProcessEnv {
   }
 }
 
-export async function gitArguments(root: string, signal?: AbortSignal): Promise<string[]> {
-  const args = [
+export function baseGitArguments(): string[] {
+  return [
     '-c',
     `core.hooksPath=${gitNull}`,
     '-c',
@@ -31,6 +31,10 @@ export async function gitArguments(root: string, signal?: AbortSignal): Promise<
     '-c',
     'core.autocrlf=false',
   ]
+}
+
+export async function gitArguments(root: string, signal?: AbortSignal): Promise<string[]> {
+  const args = baseGitArguments()
   // Even read-only status/diff may execute repository-configured clean filters.
   try {
     const { stdout } = await execute(

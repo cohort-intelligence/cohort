@@ -29,11 +29,7 @@ import {
   MESSAGE_ROLE,
   MESSAGE_STATUS,
 } from '../../shared/conversation-values'
-import {
-  projectDirectory,
-  sameWorkspaceTarget,
-  workspaceLabel,
-} from '../../shared/project-workspace'
+import { projectDirectory, workspaceLabel } from '../../shared/project-workspace'
 import { ACTIVITY_STATUS, AGENT_RUN_OWNER, AGENT_RUN_PHASE } from '../../shared/runtime-values'
 import { buildCompactionPrompt, buildSkillInvocationPrompt } from '../../shared/slash-commands'
 import { MEMBER_ROLE, PLUGIN_TYPE } from '../../shared/team-values'
@@ -50,6 +46,7 @@ import type { Operation, OperationRegistry } from '../agents/operations'
 import { InterruptedRun } from '../agents/runtime/errors'
 import type { ApprovalBroker } from '../approvals/approval-broker'
 import { inspectProject } from '../projects/project-files'
+import { pathIdentity } from '../projects/source-workspaces'
 import { toolSessionId } from '../storage/paths'
 import type { ToolServices } from '../tools/services'
 import type { AttachmentStore } from './attachment-store'
@@ -122,7 +119,6 @@ export class WorkspaceExecution {
       {
         operations: services.operations,
         approvals: services.approvals,
-        sources: services.sources,
         teamSettings: services.teamSettings,
         agentSetup: services.agentSetup,
         attachmentStore: services.attachmentStore,
@@ -179,11 +175,9 @@ export class WorkspaceExecution {
   private pinOperation(operation: Operation, workspace: SourceWorkspace | undefined): void {
     operation.sourceWorkspace = workspace
     operation.sourceAccess = true
-    this.services.sources.syncSourceMonitor()
   }
 
   checkStopped(operation: Operation): void {
-    if (operation.sourceError) throw new Error(operation.sourceError)
     if (operation.controller.signal.aborted || this.host.closing()) throw new InterruptedRun()
   }
 
@@ -250,7 +244,6 @@ export class WorkspaceExecution {
         await Promise.allSettled([...operation.aborts.keys()])
         await this.host.persist()
         this.services.operations.remove(operation.id)
-        this.services.sources.syncSourceMonitor()
         for (const lease of [...this.services.operations.agentLeases()])
           if (lease.operationId === operation.id)
             this.services.operations.releaseAgent(operation, lease.memberId)
@@ -263,7 +256,6 @@ export class WorkspaceExecution {
   stopOperation(operation: Operation): void {
     operation.controller.abort()
     this.services.approvals.release(operation.id)
-    this.services.sources.syncSourceMonitor()
   }
 
   private updateDiscussionStatus(discussion: Discussion, ignoringOperationId?: string): void {
@@ -335,8 +327,7 @@ export class WorkspaceExecution {
       if (
         active.sourceWorkspace &&
         (!project.workspace ||
-          !sameWorkspaceTarget(active.sourceWorkspace, project.workspace) ||
-          active.sourceWorkspace.head !== project.workspace.head)
+          pathIdentity(active.sourceWorkspace.path) !== pathIdentity(project.workspace.path))
       )
         throw new Error(
           'The active discussion is working in another workspace. Return there before adding instructions, or start a new discussion.',
@@ -353,14 +344,7 @@ export class WorkspaceExecution {
       )
     operation.acceptingInputs = true
     const input = message(null, MESSAGE_ROLE.user, content, member.id, INPUT_SOURCE.user)
-    const key = conversationKey(
-      project.id,
-      discussion.id,
-      member.id,
-      AGENT_RUN_PHASE.discussion,
-      undefined,
-      operation.sourceWorkspace?.id,
-    )
+    const key = conversationKey(project.id, discussion.id, member.id, AGENT_RUN_PHASE.discussion)
     input.id = `${messagePrefix(key)}${INPUT_MESSAGE_ID_SEPARATOR}${submissionId ?? input.id}`
     input.queued = true
     if (skillInvocation) input.skillInvocation = skillInvocation
@@ -407,8 +391,7 @@ export class WorkspaceExecution {
               .filter((item) => item.kind === 'image'),
             ...(discussion.contextAttachments ?? []),
           ])
-          if (!isPersonal(project)) await this.services.sources.inspectSource(project, directory)
-          await this.services.sources.validateSource(operation)
+          if (!isPersonal(project)) this.services.sources.requireSourceOutsideData(directory)
           const context = isPersonal(project)
             ? await readImportedContext(
                 this.services.attachmentStore,
@@ -477,15 +460,8 @@ export class WorkspaceExecution {
       member.id,
       effectiveProvider(project.team, member),
     )
-    const source = this.services.sources.operationSource(project.id)
-    const key = conversationKey(
-      project.id,
-      discussion.id,
-      member.id,
-      AGENT_RUN_PHASE.discussion,
-      undefined,
-      source?.id,
-    )
+    this.services.sources.operationSource(project.id)
+    const key = conversationKey(project.id, discussion.id, member.id, AGENT_RUN_PHASE.discussion)
     const history = memberHistory(discussion.messages, member.id, key)
     if (
       !history.some(
@@ -513,7 +489,6 @@ export class WorkspaceExecution {
           ? this.services.toolServices.paths.discussionScratch(project.id, discussion.id)
           : (operation.sourceWorkspace?.path ?? projectDirectory(project))
         if (isPersonal(project)) await mkdir(directory, { recursive: true, mode: 0o700 })
-        await this.services.sources.validateSource(operation)
         const summary = await this.run({
           operation,
           member,
@@ -556,12 +531,8 @@ export class WorkspaceExecution {
     inputMessageId,
   }: AgentRunRequest): Promise<string> {
     const readsSource = operation.sourceWorkspace?.path === directory
-    if (readsSource) {
-      operation.sourceReaders++
-      this.services.sources.syncSourceMonitor()
-    }
+    if (readsSource) operation.sourceReaders++
     try {
-      await this.services.sources.validateSource(operation)
       const workspace = operation.sourceWorkspace
       const project = structuredClone(this.host.project(operation.projectId))
       const currentMember = project.team.members.find((entry) => entry.id === member.id) ?? member
@@ -647,18 +618,13 @@ export class WorkspaceExecution {
           changed: (streaming) => this.host.changed(streaming),
           persist: () => this.host.persist(),
           track: (promise) => this.host.track(promise),
-          validateSource: (current) => this.services.sources.validateSource(current),
           inspect: async (directory) => (await inspectProject(directory)).codeState,
           observeMcpIssue: (issue) => this.host.observeMcpIssue(issue),
         },
       ).run()
-      await this.services.sources.validateSource(operation)
       return result
     } finally {
-      if (readsSource) {
-        operation.sourceReaders--
-        this.services.sources.syncSourceMonitor()
-      }
+      if (readsSource) operation.sourceReaders--
     }
   }
 

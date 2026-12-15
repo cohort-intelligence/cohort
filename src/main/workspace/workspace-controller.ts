@@ -16,7 +16,6 @@ import {
   type WorkspaceSnapshot,
 } from '../../shared/contracts'
 import { nextTimelineSequence } from '../../shared/conversation-timeline'
-import { workspaceLabel } from '../../shared/project-workspace'
 import {
   type WorkbenchContext,
   type WorkbenchFile,
@@ -190,22 +189,6 @@ export class WorkspaceController {
       dataDirectory: () => this.canonicalDataDirectory ?? this.directory,
       operations: this.operations,
       project: (id) => this.project(id),
-      closing: () => this.closing,
-      checkStopped: (operation) => this.execution.checkStopped(operation),
-      invalidated: (operation, expected) => {
-        this.activity(
-          operation.projectId,
-          operation.discussionId,
-          null,
-          operation.memberId ?? COORDINATOR_ID,
-          'Workspace context changed',
-          `${workspaceLabel(expected)}\n${operation.sourceError}`,
-          ACTIVITY_STATUS.failed,
-        )
-        this.execution.stopOperation(operation)
-      },
-      track: (work) => this.track(work),
-      persist: () => this.persist(),
     })
 
     this.workbench = new WorkspaceWorkbench(this.sources, {
@@ -864,9 +847,6 @@ export class WorkspaceController {
         return
       }
       case COMMAND.respond: {
-        const operationId = this.approvals.operationFor(command.approvalId)
-        const operation = [...this.operations.values()].find((item) => item.id === operationId)
-        if (operation) await this.sources.validateSource(operation)
         await this.approvals.respond(
           command.approvalId,
           command.approved,
@@ -886,7 +866,6 @@ export class WorkspaceController {
     this.unsubscribeUpdates?.()
     const stoppingAccounts = this.models.stop()
     this.pluginWorkflows.stop()
-    this.sources.stopMonitoring()
     this.shutdownPromise = (async () => {
       for (const operation of this.operations.values()) this.execution.stopOperation(operation)
       const errors: string[] = []

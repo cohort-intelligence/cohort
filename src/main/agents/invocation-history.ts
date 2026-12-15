@@ -32,16 +32,8 @@ export function conversationKey(
   memberId: string,
   purpose: AgentRun['phase'],
   unique?: string,
-  workspaceContextId?: string,
 ): string {
-  return JSON.stringify([
-    projectId,
-    discussionId,
-    memberId,
-    purpose,
-    unique ?? null,
-    ...(workspaceContextId ? [workspaceContextId] : []),
-  ])
+  return JSON.stringify([projectId, discussionId, memberId, purpose, unique ?? null])
 }
 
 export function identityHash(value: string): string {

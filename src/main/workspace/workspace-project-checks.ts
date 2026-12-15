@@ -104,7 +104,6 @@ export class WorkspaceProjectChecks {
             this.services.operations.lease(operation.projectId, member.id)?.workspace ??
               operation.sourceWorkspace,
           ),
-        validateContext: () => this.services.sources.validateSource(operation),
         activity: (_id, label, detail, status) =>
           this.host.activity(
             project.id,

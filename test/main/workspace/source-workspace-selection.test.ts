@@ -1,8 +1,9 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { makeRepository, temporaryDirectory, testGit } from '../../support/project'
+import { createAgentRequest } from '../../../src/main/agents/configuration/request'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import {
   FakeHarness,
@@ -161,9 +162,19 @@ describe('project branch and worktree selection', () => {
     expect(snapshot.discussions[0]!.id).toBe(f.discussionId)
   })
 
-  it('segments discussion execution history across workspace changes including A to B to A', async () => {
+  it('preserves discussion history and same-directory session stability across branch switches and worktrees', async () => {
     const f = await fixture()
     await testGit(f.root, 'branch', 'topic')
+    const worktree = join(await temporaryDirectory(), 'linked-history')
+    await testGit(f.root, 'worktree', 'add', '--quiet', '-b', 'wt-topic', worktree)
+
+    const requests: ReturnType<typeof createAgentRequest>[] = []
+    const defaultBehavior = f.harness.behavior
+    f.harness.behavior = async (context, prompt, tools, callbacks) => {
+      requests.push(createAgentRequest(context, prompt, tools))
+      await defaultBehavior(context, prompt, tools, callbacks)
+    }
+
     await f.controller.command({
       type: 'send',
       discussionId: f.discussionId,
@@ -194,39 +205,133 @@ describe('project branch and worktree selection', () => {
       content: 'Observe main again.',
     })
     await idle(f.controller)
-    expect(new Set(f.harness.calls.map((call) => call.context.key)).size).toBe(3)
-    expect(f.harness.calls.every((call) => call.context.history.length === 0)).toBe(true)
-    expect(
-      f.controller.snapshot().discussions[0]!.messages.map((message) => message.content),
-    ).toContain('Observe topic.')
+    await f.controller.command({
+      type: 'select-workspace',
+      projectId: f.projectId,
+      path: worktree,
+    })
+    await f.controller.command({
+      type: 'send',
+      discussionId: f.discussionId,
+      content: 'Observe linked worktree.',
+    })
+    await idle(f.controller)
+
+    expect(new Set(f.harness.calls.map((call) => call.context.key)).size).toBe(1)
+    expect(f.harness.calls[1]!.context.history.map((item) => item.content)).toContain(
+      'Observe main.',
+    )
+    expect(f.harness.calls[2]!.context.history.map((item) => item.content)).toContain(
+      'Observe topic.',
+    )
+    expect(f.harness.calls[3]!.context.history.map((item) => item.content)).toContain(
+      'Observe main again.',
+    )
+    // Same-directory branch switches keep sessionContext and systemPrompt stable for session reuse.
+    expect(requests[1]!.sessionContext).toBe(requests[0]!.sessionContext)
+    expect(requests[1]!.systemPrompt).toBe(requests[0]!.systemPrompt)
+    expect(requests[2]!.sessionContext).toBe(requests[0]!.sessionContext)
+    expect(requests[2]!.systemPrompt).toBe(requests[0]!.systemPrompt)
+    // Switching to another worktree updates the working directory and systemPrompt while keeping history.
+    expect(requests[3]!.directory).not.toBe(requests[0]!.directory)
+    expect(requests[3]!.systemPrompt).not.toBe(requests[0]!.systemPrompt)
   })
 
-  it('invalidates source approvals when an external checkout changes their context', async () => {
-    const f = await fixture()
-    await testGit(f.root, 'branch', 'external')
-    f.harness.behavior = async (_context, _prompt, _tools, callbacks) => {
-      const answer = await callbacks.ask({ title: 'Question for current source', detail: '' })
-      if (answer.approved) throw new Error('A stale source approval must not be accepted.')
-    }
-    await f.controller.command({ type: 'send', discussionId: f.discussionId, content: 'Inspect.' })
-    const pending = await approval(f.controller)
-    await testGit(f.root, 'switch', 'external')
-    await expect(
-      f.controller.command({
+  it.each(['branch', 'HEAD'] as const)(
+    'keeps active runs, pending approvals, queued follow-ups and history intact across external %s changes',
+    async (change) => {
+      const f = await fixture(false)
+      await testGit(f.root, 'branch', 'external')
+      const worktree = join(await temporaryDirectory(), 'other-active-tree')
+      await testGit(f.root, 'worktree', 'add', '--quiet', '-b', 'other-active', worktree)
+
+      let turn = 0
+      f.harness.behavior = async (_context, _prompt, _tools, callbacks) => {
+        turn++
+        if (turn === 1) {
+          const answer = await callbacks.ask({ title: 'Continue after Git change?', detail: '' })
+          expect(answer.approved).toBe(true)
+          callbacks.event({ type: 'message', id: 'turn-1', content: 'Completed turn 1.' })
+          return
+        }
+        callbacks.event({ type: 'message', id: `turn-${turn}`, content: `Completed turn ${turn}.` })
+      }
+
+      await f.controller.command({
+        type: 'send',
+        discussionId: f.discussionId,
+        content: 'Initial long task.',
+      })
+      const pending = await approval(f.controller)
+
+      if (change === 'branch') {
+        await testGit(f.root, 'switch', 'external')
+      } else {
+        await testGit(
+          f.root,
+          '-c',
+          'user.name=Cohort Tests',
+          '-c',
+          'user.email=tests@example.invalid',
+          'commit',
+          '--allow-empty',
+          '-m',
+          'Advance HEAD during active run',
+        )
+      }
+
+      await f.controller.command({ type: 'refresh', projectId: f.projectId })
+      // Queueing from a different worktree directory is still rejected while the run is active.
+      await f.controller.command({
+        type: 'select-workspace',
+        projectId: f.projectId,
+        path: worktree,
+      })
+      await expect(
+        f.controller.command({
+          type: 'send',
+          discussionId: f.discussionId,
+          content: 'From another worktree.',
+        }),
+      ).rejects.toThrow(/another workspace/)
+      await f.controller.command({
+        type: 'select-workspace',
+        projectId: f.projectId,
+        path: f.root,
+      })
+      // Queueing a follow-up in the same directory still succeeds after branch/HEAD changed.
+      await f.controller.command({
+        type: 'send',
+        discussionId: f.discussionId,
+        content: 'Queued follow-up after Git change.',
+      })
+
+      await f.controller.command({
         type: 'respond',
         approvalId: pending.id,
         approved: true,
         answer: '',
-      }),
-    ).rejects.toThrow(/changed|no longer pending/)
-    await idle(f.controller)
-    expect(f.controller.snapshot().approvals).toEqual([])
-    expect(f.harness.aborts).toContain(f.harness.calls[0]!.context.key)
-    expect(f.controller.snapshot().discussions[0]!.error).toMatch(/changed/)
-    expect(currentProject(f).branch).toBe('external')
-  })
+      })
+      await idle(f.controller)
 
-  it('automatically refreshes source context and files before starting a new turn', async () => {
+      expect(f.harness.aborts).toEqual([])
+      expect(f.controller.snapshot().approvals).toEqual([])
+      const discussion = f.controller.snapshot().discussions[0]!
+      expect(discussion.error).toBeNull()
+      expect(f.controller.snapshot().executions.map((item) => item.status)).toEqual([
+        'complete',
+        'complete',
+      ])
+      expect(f.harness.calls).toHaveLength(2)
+      expect(f.harness.calls[1]!.context.key).toBe(f.harness.calls[0]!.context.key)
+      expect(f.harness.calls[1]!.context.history.map((item) => item.content)).toEqual([
+        'Initial long task.',
+        'Completed turn 1.',
+      ])
+    },
+  )
+
+  it('automatically refreshes source context and files before starting a new turn without losing history or compaction', async () => {
     const f = await fixture()
     const initial = currentProject(f).workspace!
     await f.controller.command({
@@ -265,25 +370,22 @@ describe('project branch and worktree selection', () => {
     expect(updated.files.some((file) => file.path === 'terminal-added.ts')).toBe(true)
     expect(f.controller.snapshot().discussions[0]!.error).toBeNull()
     expect(f.harness.calls).toHaveLength(2)
-    expect(f.harness.calls[1]!.context.key).not.toBe(f.harness.calls[0]!.context.key)
-    expect(f.harness.calls[1]!.context.history).toEqual([])
-  })
+    expect(f.harness.calls[1]!.context.key).toBe(f.harness.calls[0]!.context.key)
+    expect(f.harness.calls[1]!.context.history.map((item) => item.content)).toContain(
+      'Initial turn on main.',
+    )
 
-  it('detects external source checkout during an idle approval wait without a user response', async () => {
-    const f = await fixture()
-    await testGit(f.root, 'branch', 'external-poll')
-    f.harness.behavior = async (_context, _prompt, _tools, callbacks) => {
-      await callbacks.ask({ title: 'Wait for current context', detail: '' })
-    }
-    await f.controller.command({ type: 'send', discussionId: f.discussionId, content: 'Inspect.' })
-    await approval(f.controller)
-    await testGit(f.root, 'switch', 'external-poll')
-    await vi.waitFor(() => expect(f.controller.snapshot().approvals).toEqual([]), {
-      timeout: 10_000,
+    // Compaction continues to see earlier turns even after a commit and branch switch.
+    await f.controller.command({
+      type: 'compact-discussion',
+      discussionId: f.discussionId,
     })
     await idle(f.controller)
-    expect(f.controller.snapshot().discussions[0]!.error).toMatch(/changed/)
-    expect(currentProject(f).branch).toBe('external-poll')
+    expect(f.harness.calls).toHaveLength(3)
+    expect(f.harness.calls[2]!.context.compaction).toBe(true)
+    expect(f.harness.calls[2]!.context.history.map((item) => item.content)).toContain(
+      'Initial turn on main.',
+    )
   })
 
   it('keeps an unavailable worktree selected with an explicit error until another directory is chosen', async () => {

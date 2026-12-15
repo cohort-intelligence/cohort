@@ -33,9 +33,11 @@ export async function runGit(
     env?: NodeJS.ProcessEnv
     input?: string
     signal?: AbortSignal
+    safeArgs?: string[]
   } = {},
 ): Promise<string> {
-  const request = execute('git', [...(await gitArguments(root, options.signal)), ...args], {
+  const safeArgs = options.safeArgs ?? (await gitArguments(root, options.signal))
+  const request = execute('git', [...safeArgs, ...args], {
     cwd: root,
     maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024,
     timeout: 30_000,

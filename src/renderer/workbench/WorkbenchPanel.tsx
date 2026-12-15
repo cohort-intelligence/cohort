@@ -95,6 +95,7 @@ export function WorkbenchPanel({
           >
             {gitContext && (
               <GitDiffsPane
+                project={project}
                 context={gitContext}
                 view={tab}
                 visible={visible && view.active === tab.id}
@@ -103,6 +104,7 @@ export function WorkbenchPanel({
                   workbench.changeGit(gitContext.scope.directoryKey, tab.id, update)
                 }
                 refresh={refresh}
+                retryContext={workbench.retryContext}
                 report={report}
                 terminal={() => workbench.open('terminal')}
               />

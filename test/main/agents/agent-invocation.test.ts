@@ -276,21 +276,12 @@ describe('Agent usage accounting', () => {
 })
 
 describe('Agent conversation identity', () => {
-  it('separates selected workspace contexts and meeting rounds while keeping discussion sessions stable', () => {
-    const first = conversationKey(
-      'project',
-      'discussion',
-      'agent',
-      'discussion',
-      undefined,
-      'workspace-a',
-    )
-    expect(
-      conversationKey('project', 'discussion', 'agent', 'discussion', undefined, 'workspace-a'),
-    ).toBe(first)
-    expect(
-      conversationKey('project', 'discussion', 'agent', 'discussion', undefined, 'workspace-b'),
-    ).not.toBe(first)
+  it('separates discussions, members, phases and meeting rounds while keeping discussion sessions stable', () => {
+    const first = conversationKey('project', 'discussion', 'agent', 'discussion')
+    expect(conversationKey('project', 'discussion', 'agent', 'discussion')).toBe(first)
+    expect(conversationKey('project', 'other-discussion', 'agent', 'discussion')).not.toBe(first)
+    expect(conversationKey('project', 'discussion', 'other-agent', 'discussion')).not.toBe(first)
+    expect(conversationKey('project', 'discussion', 'agent', 'delegation')).not.toBe(first)
     expect(conversationKey('project', 'discussion', 'agent', 'meeting', 'round-1')).not.toBe(
       conversationKey('project', 'discussion', 'agent', 'meeting', 'round-2'),
     )
@@ -298,14 +289,7 @@ describe('Agent conversation identity', () => {
   })
 
   it('replays only the exact context and consumed messages without aliasing stored history', () => {
-    const key = conversationKey(
-      'project',
-      'discussion',
-      'agent',
-      'discussion',
-      undefined,
-      'workspace',
-    )
+    const key = conversationKey('project', 'discussion', 'agent', 'discussion')
     const contextual = {
       ...message('agent', 'assistant', 'Observed evidence'),
       id: `${messagePrefix(key)}:run:answer`,
