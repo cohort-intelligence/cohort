@@ -46,7 +46,7 @@
   block-size: var(--chrome-height);
   display: flex;
   align-items: safe center;
-  gap: 2px;
+  gap: 4px;
   padding-inline: 8px calc(8px + var(--window-controls-end));
   container: tool-header / inline-size;
 }
@@ -61,6 +61,7 @@
 .workbench-header-actions {
   gap: 2px;
   flex-shrink: 0;
+  margin-inline-start: auto;
 }
 .workbench-header button {
   min-inline-size: 32px;
@@ -68,7 +69,7 @@
   -webkit-app-region: no-drag;
 }
 .workbench-tabs {
-  flex: 1;
+  flex: 0 1 auto;
   gap: 4px;
   padding-block: 4px;
 }
@@ -76,10 +77,14 @@
   flex: 1;
   gap: 4px;
 }
+.workbench-tab-strip > .workbench-tool-picker {
+  flex-shrink: 0;
+}
 .workbench-tab {
   border-radius: 8px;
   padding-inline: 2px;
-  flex: 1 1 0;
+  flex: 0 1 auto;
+  inline-size: 160px;
   max-inline-size: 160px;
   color: var(--muted);
   container: tool-tab / inline-size;

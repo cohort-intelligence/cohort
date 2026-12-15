@@ -7,7 +7,16 @@
   }
 }
 @container tool-header (inline-size < 240px) {
-  .workbench-header-actions > button {
+  .workbench-tab-strip {
+    gap: 2px;
+  }
+  .workbench-tabs-more {
+    flex-basis: 24px;
+    min-inline-size: 24px;
+    padding-inline: 2px;
+  }
+  .workbench-header-actions > button,
+  .workbench-tab-strip > .workbench-tool-picker {
     min-inline-size: 24px;
     padding-inline: 3px;
   }
