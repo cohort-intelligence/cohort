@@ -93,16 +93,18 @@
   height: 32px;
   gap: 5px;
   padding: 0 8px;
+  border-color: var(--glass-border);
   border-radius: 999px;
-  color: var(--muted);
-  background: var(--acrylic-composer);
+  color: var(--composer-muted);
+  background-color: var(--acrylic-glass-float);
+  background-image: var(--glass-sheen);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--composer-shadow);
   pointer-events: auto;
 }
 .conversation-updates button:hover {
   color: var(--accent);
-  border-color: var(--border-strong);
+  border-color: var(--glass-border-strong);
 }
 .conversation-update-count {
   color: var(--accent);
@@ -452,11 +454,13 @@
   gap: 10px;
   width: 100%;
   padding: 6px 12px 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-bottom: 0;
   border-radius: 11px 11px 0 0;
-  background: var(--acrylic-composer-pill);
+  background-color: var(--acrylic-composer-pill);
+  background-image: var(--glass-sheen);
   backdrop-filter: var(--composer-blur);
+  box-shadow: var(--glass-pill-shadow);
   color: var(--text);
   font-size: 12px;
   line-height: 1.35;
@@ -517,16 +521,19 @@
   --muted: var(--composer-muted);
   position: relative;
   z-index: 1;
-  border: 1px solid var(--border);
-  background: var(--acrylic-composer);
+  border: 1px solid var(--glass-border);
+  background-color: var(--acrylic-composer);
+  background-image: var(--glass-sheen);
   backdrop-filter: var(--composer-blur);
   border-radius: 14px;
   padding: 10px 12px 8px;
   box-shadow: var(--composer-shadow);
-  transition: border-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .composer:focus-within {
-  border-color: var(--border-strong);
+  border-color: var(--glass-border-strong);
 }
 .composer-recipient {
   margin: 0 0 4px;

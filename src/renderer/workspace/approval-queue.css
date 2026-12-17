@@ -27,9 +27,13 @@
   flex-shrink: 0;
   justify-content: space-between;
   flex-wrap: wrap;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--bg);
+  padding: 4px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background-color: var(--acrylic-composer-pill);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--composer-blur);
+  box-shadow: var(--glass-pill-shadow);
   color: var(--warning-text);
   font-size: 11px;
   font-weight: 500;
@@ -37,7 +41,7 @@
 
 .approval-navigation {
   margin-left: auto;
-  color: var(--muted);
+  color: var(--composer-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -48,27 +52,30 @@
 }
 
 .approval-card {
-  --approval-guidance-surface: color-mix(in oklab, var(--warning-bg) 52%, var(--raised));
+  --muted: var(--composer-muted);
+  --approval-guidance-surface: color-mix(in oklab, var(--warning-bg) 56%, var(--glass-inset));
   --approval-guidance-border: color-mix(in oklab, var(--warning-text) 48%, var(--warning-border));
   --approval-guidance-hover-border: color-mix(
     in oklab,
     var(--warning-border) 70%,
-    var(--border-strong)
+    var(--glass-border-strong)
   );
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  border: 1px solid var(--warning-border);
-  border-radius: 12px;
-  background: var(--raised);
-  box-shadow: var(--card-shadow);
+  border: 1px solid color-mix(in srgb, var(--warning-border) 78%, var(--glass-border));
+  border-radius: 14px;
+  background-color: var(--acrylic-composer);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--composer-blur);
+  box-shadow: var(--composer-shadow);
   overflow: hidden;
   font-size: 12px;
 }
 
 :root[data-theme='light'] .approval-card {
-  --approval-guidance-surface: color-mix(in oklab, var(--warning-bg) 48%, var(--raised));
+  --approval-guidance-surface: color-mix(in oklab, var(--warning-bg) 52%, var(--glass-inset));
   --approval-guidance-border: color-mix(in oklab, var(--warning-text) 55%, var(--warning-border));
 }
 
@@ -80,7 +87,7 @@
   flex-shrink: 0;
   max-height: min(128px, 34%);
   padding: 10px 14px 8px;
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--glass-divider);
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -205,9 +212,9 @@
 }
 
 .approval-request {
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 8px;
-  background: var(--input);
+  background: var(--glass-inset);
   overflow: hidden;
 }
 
@@ -225,7 +232,7 @@
 
 .approval-request > summary:hover {
   color: var(--text);
-  background: var(--hover);
+  background: var(--glass-hover);
 }
 
 .approval-request > summary::-webkit-details-marker {
@@ -238,7 +245,7 @@
 
 .approval-detail-body {
   padding: 8px 10px;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--glass-divider);
 }
 
 .approval-request pre {
@@ -276,9 +283,9 @@
   min-block-size: 32px;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 8px;
-  background: var(--input);
+  background: var(--glass-inset);
   color: var(--text);
   cursor: pointer;
   transition:
@@ -288,7 +295,7 @@
 }
 
 .approval-choice:hover {
-  background: var(--hover);
+  background: var(--glass-hover);
   border-color: var(--approval-guidance-hover-border);
   color: var(--bright);
 }
@@ -356,8 +363,8 @@
 }
 
 .approval-choices:disabled .approval-choice:hover {
-  background: var(--input);
-  border-color: var(--border);
+  background: var(--glass-inset);
+  border-color: var(--glass-border);
   color: var(--text);
 }
 
@@ -371,9 +378,9 @@
   width: 100%;
   margin: 0;
   padding: 6px 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border-strong);
   border-radius: 6px;
-  background: var(--input);
+  background: var(--glass-inset);
   color: var(--text);
   font-size: 12px;
 }
@@ -413,8 +420,8 @@
 .approval-response {
   flex-shrink: 0;
   padding: 8px 14px;
-  border-block-start: 1px solid var(--border);
-  background: var(--input);
+  border-block-start: 1px solid var(--glass-divider);
+  background: var(--glass-footer);
 }
 
 .approval-response select {

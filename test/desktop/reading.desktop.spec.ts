@@ -662,35 +662,93 @@ test('scroll container stops at the composer top edge, fades conditionally above
       })
       .toEqual({ topFade: 0, bottomFade: 1 })
 
-    // 4. Opening slash menu floats above the composer without shrinking the scroll container.
+    // 4. Opening slash menu floats above the composer with frosted glass without shrinking the scroll container.
     const beforeSlash = await readLayout()
     await composer.fill('/')
     const slashMenu = fixture.locator('.slash-menu')
     await expect(slashMenu).toBeVisible()
     const slashMetrics = await fixture.evaluate(() => {
-      const menu = document.querySelector('.slash-menu')!.getBoundingClientRect()
-      const box = document.querySelector('.composer')!.getBoundingClientRect()
-      const scroll = document.querySelector('.conversation-scroll')!.getBoundingClientRect()
+      const menu = document.querySelector('.slash-menu')!
+      const box = document.querySelector('.composer')!
+      const scroll = document.querySelector('.conversation-scroll')!
+      const menuRect = menu.getBoundingClientRect()
+      const boxRect = box.getBoundingClientRect()
+      const scrollRect = scroll.getBoundingClientRect()
+      const menuStyle = getComputedStyle(menu)
+      const boxStyle = getComputedStyle(box)
       return {
-        scrollHeight: Math.round(scroll.height),
-        scrollBottom: Math.round(scroll.bottom),
-        menuBottom: Math.round(menu.bottom),
-        composerTop: Math.round(box.top),
+        scrollHeight: Math.round(scrollRect.height),
+        scrollBottom: Math.round(scrollRect.bottom),
+        menuBottom: Math.round(menuRect.bottom),
+        composerTop: Math.round(boxRect.top),
         alignedInline:
-          Math.abs(Math.round(menu.left - box.left)) <= 1 &&
-          Math.abs(Math.round(menu.right - box.right)) <= 1,
+          Math.abs(Math.round(menuRect.left - boxRect.left)) <= 1 &&
+          Math.abs(Math.round(menuRect.right - boxRect.right)) <= 1,
+        menuBlur: menuStyle.backdropFilter,
+        menuBg: menuStyle.backgroundColor,
+        composerBlur: boxStyle.backdropFilter,
+        composerBg: boxStyle.backgroundColor,
       }
     })
     expect(slashMetrics.scrollHeight).toBe(beforeSlash.scrollHeight)
     expect(slashMetrics.scrollBottom).toBe(beforeSlash.scrollBottom)
     expect(slashMetrics.menuBottom).toBeLessThan(slashMetrics.composerTop)
     expect(slashMetrics.alignedInline).toBe(true)
+    expect(slashMetrics.menuBlur).toBe('blur(24px) saturate(1.5)')
+    expect(slashMetrics.composerBlur).toBe('blur(24px) saturate(1.5)')
+    expect(slashMetrics.menuBg).toContain('rgba(')
+    expect(slashMetrics.composerBg).toContain('rgba(')
     await capture(fixture, '03-slash-menu-floating-light')
     await composer.press('Escape')
     await composer.fill('')
 
-    // 5. Dark theme scrolled middle & bottom captures.
+    // 4b. HITL approval card uses frosted glass and keeps the scroll container above the dock.
+    state.approvals = [
+      {
+        id: 'glass-hitl-question',
+        projectId: topic.projectId,
+        discussionId: topic.id,
+        runId: null,
+        memberId: topic.memberId,
+        kind: 'question',
+        title: 'Choose rollout strategy for conversation updates',
+        detail: '',
+        choices: [
+          'Enable frosted glass floating surfaces across chatbox, HITL, and slash menu',
+          'Keep compact opaque surfaces only',
+        ],
+        allowFreeform: true,
+      },
+    ]
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    const approvalCard = fixture.locator('.approval-card')
+    await expect(approvalCard).toBeVisible()
+    const hitlGlass = await fixture.evaluate(() => {
+      const card = document.querySelector('.approval-card')!
+      const scroll = document.querySelector('.conversation-scroll')!.getBoundingClientRect()
+      const dock = document.querySelector('.conversation-dock')!.getBoundingClientRect()
+      const style = getComputedStyle(card)
+      return {
+        blur: style.backdropFilter,
+        bg: style.backgroundColor,
+        scrollBottom: Math.round(scroll.bottom),
+        dockTop: Math.round(dock.top),
+      }
+    })
+    expect(hitlGlass.blur).toBe('blur(24px) saturate(1.5)')
+    expect(hitlGlass.bg).toContain('rgba(')
+    expect(Math.abs(hitlGlass.scrollBottom - hitlGlass.dockTop)).toBeLessThanOrEqual(1)
+    await capture(fixture, '03b-hitl-glass-light')
+
+    // 5. Dark theme HITL, slash menu, scrolled middle & bottom captures.
     await setAppearance(fixture, 'dark')
+    state.settings = (await fixture.evaluate(() => window.cohort.bootstrap())).settings
+    await expect(approvalCard).toBeVisible()
+    await capture(fixture, '04a-hitl-glass-dark')
+
+    state.approvals = []
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(approvalCard).toHaveCount(0)
     await fixture.evaluate(
       () =>
         new Promise<void>((resolve) =>
@@ -714,6 +772,12 @@ test('scroll container stops at the composer top edge, fades conditionally above
       })
       .toEqual({ aligned: true, topFade: 1, bottomFade: 1 })
     await capture(fixture, '04-scrolled-middle-dark')
+
+    await composer.fill('/')
+    await expect(slashMenu).toBeVisible()
+    await capture(fixture, '04b-slash-menu-floating-dark')
+    await composer.press('Escape')
+    await composer.fill('')
 
     await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
     await expect

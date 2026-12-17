@@ -3,17 +3,17 @@
 }
 
 .slash-menu {
+  --muted: var(--composer-muted);
   position: absolute;
   inset-inline: var(--composer-inline-padding, 36px);
   inset-block-end: calc(100% + 8px);
   z-index: 6;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--acrylic-surface);
-  backdrop-filter: var(--surface-blur);
-  box-shadow:
-    inset 0 1px 0 var(--glass-highlight),
-    var(--popup-shadow);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background-color: var(--acrylic-glass-float);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--composer-blur);
+  box-shadow: var(--glass-floating-shadow);
   overflow: hidden;
 }
 
@@ -35,7 +35,7 @@
 .slash-menu-group + .slash-menu-group {
   margin-top: 4px;
   padding-top: 5px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--glass-divider);
 }
 
 .slash-menu-group-label {
@@ -64,7 +64,7 @@
 
 .slash-menu-item:hover:not([aria-disabled='true']),
 .slash-menu-item[aria-selected='true'] {
-  background: var(--hover);
+  background: var(--glass-hover);
   color: var(--bright);
 }
 
@@ -120,9 +120,9 @@
 .slash-menu-badge {
   flex-shrink: 0;
   padding: 1px 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: var(--raised);
+  background: var(--glass-inset);
   color: var(--muted);
   font-size: 10px;
   line-height: 15px;
@@ -133,8 +133,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 10px;
-  border-top: 1px solid var(--border);
+  padding: 6px 10px;
+  border-top: 1px solid var(--glass-divider);
+  background: var(--glass-footer);
   font-size: 11px;
   color: var(--muted);
 }
@@ -146,6 +147,7 @@
 }
 
 .slash-feedback {
+  --muted: var(--composer-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -153,9 +155,12 @@
   gap: 8px;
   margin-bottom: 8px;
   padding: 7px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--raised);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background-color: var(--acrylic-glass-float);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--composer-blur);
+  box-shadow: var(--composer-shadow);
   color: var(--text);
   font-size: 12px;
   line-height: 1.4;
@@ -174,15 +179,15 @@
 
 .slash-feedback-button {
   padding: 3px 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border-strong);
   border-radius: 7px;
-  background: var(--panel);
+  background: var(--glass-inset);
   color: var(--bright);
   font-size: 11.5px;
 }
 
 .slash-feedback-button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--glass-hover);
 }
 
 .message-skill-pill {
@@ -250,12 +255,5 @@
 
   .slash-menu-footer {
     display: none;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .slash-menu {
-    background: var(--panel);
-    backdrop-filter: none;
   }
 }
