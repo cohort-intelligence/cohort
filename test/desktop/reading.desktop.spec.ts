@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
 import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
 import { openSettings, setAppearance } from '../support/settings'
@@ -576,6 +578,191 @@ test('unread storage failures are explicit and do not remove conversation histor
     await expect(fixture.locator('.conversation')).toContainText(
       'History remains available even when read status cannot persist',
     )
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('scroll container stops at the composer top edge, fades conditionally above it, and keeps slash menu floating', async () => {
+  const captureDir = process.env.COHORT_REVIEW_SCREENSHOTS_DIR
+  const capture = async (target: typeof page, name: string) => {
+    if (!captureDir) return
+    await mkdir(captureDir, { recursive: true })
+    await target.screenshot({ path: join(captureDir, `${name}.png`) })
+  }
+
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Long conversation scroll boundary'
+  topic.messages = readingHistory('coordinator')
+
+  const fixture = await fixtureWindow(state)
+  try {
+    const area = fixture.locator('.conversation-scroll')
+    const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    const readLayout = () =>
+      fixture.evaluate(() => {
+        const scroll = document.querySelector('.conversation-scroll')!
+        const dock = document.querySelector('.conversation-dock')!
+        const box = document.querySelector('.composer')!
+        const scrollRect = scroll.getBoundingClientRect()
+        const dockRect = dock.getBoundingClientRect()
+        const boxRect = box.getBoundingClientRect()
+        const topFade = parseFloat(getComputedStyle(scroll, '::before').opacity)
+        const bottomFade = parseFloat(getComputedStyle(scroll, '::after').opacity)
+        return {
+          scrollBottom: Math.round(scrollRect.bottom),
+          scrollHeight: Math.round(scrollRect.height),
+          dockTop: Math.round(dockRect.top),
+          composerTop: Math.round(boxRect.top),
+          topFade,
+          bottomFade,
+          overflows: scroll.scrollHeight > scroll.clientHeight,
+        }
+      })
+
+    // 1. Light theme at latest: scrollbar ends at composer top edge; top fade visible, bottom fade hidden.
+    await setAppearance(fixture, 'light')
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1 && Math.abs(m.scrollBottom - m.dockTop) <= 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+          overflows: m.overflows,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 0, overflows: true })
+    await capture(fixture, '01-bottom-light')
+
+    // 2. Scrolled into middle of long conversation: bottom fade appears right above composer; top fade stays visible.
+    const middleScrollTop = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(middleScrollTop)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 1, bottomFade: 1 })
+    await capture(fixture, '02-scrolled-middle-light')
+
+    // 3. Scrolled to very top: top fade hides, bottom fade remains visible.
+    await area.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 0, bottomFade: 1 })
+
+    // 4. Opening slash menu floats above the composer without shrinking the scroll container.
+    const beforeSlash = await readLayout()
+    await composer.fill('/')
+    const slashMenu = fixture.locator('.slash-menu')
+    await expect(slashMenu).toBeVisible()
+    const slashMetrics = await fixture.evaluate(() => {
+      const menu = document.querySelector('.slash-menu')!.getBoundingClientRect()
+      const box = document.querySelector('.composer')!.getBoundingClientRect()
+      const scroll = document.querySelector('.conversation-scroll')!.getBoundingClientRect()
+      return {
+        scrollHeight: Math.round(scroll.height),
+        scrollBottom: Math.round(scroll.bottom),
+        menuBottom: Math.round(menu.bottom),
+        composerTop: Math.round(box.top),
+        alignedInline:
+          Math.abs(Math.round(menu.left - box.left)) <= 1 &&
+          Math.abs(Math.round(menu.right - box.right)) <= 1,
+      }
+    })
+    expect(slashMetrics.scrollHeight).toBe(beforeSlash.scrollHeight)
+    expect(slashMetrics.scrollBottom).toBe(beforeSlash.scrollBottom)
+    expect(slashMetrics.menuBottom).toBeLessThan(slashMetrics.composerTop)
+    expect(slashMetrics.alignedInline).toBe(true)
+    await capture(fixture, '03-slash-menu-floating-light')
+    await composer.press('Escape')
+    await composer.fill('')
+
+    // 5. Dark theme scrolled middle & bottom captures.
+    await setAppearance(fixture, 'dark')
+    await fixture.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    const darkMiddle = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(darkMiddle)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 1 })
+    await capture(fixture, '04-scrolled-middle-dark')
+
+    await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 1, bottomFade: 0 })
+    await capture(fixture, '05-bottom-dark')
+
+    // 6. Narrow window (900x620) preserves alignment and inline-aligned floating slash menu.
+    const nativeWindow = await application.browserWindow(fixture)
+    await nativeWindow.evaluate((window) => window.setSize(900, 620))
+    await nativeWindow.dispose()
+    await waitForMinimumViewport(fixture)
+    await fixture.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    const narrowMiddle = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(narrowMiddle)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1 && Math.abs(m.scrollBottom - m.dockTop) <= 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 1 })
+    await capture(fixture, '06-narrow-scrolled-dark')
+
+    // 7. Empty conversation has no overflow and no fades.
+    topic.messages = []
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('.conversation-empty')).toBeVisible()
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { overflows: m.overflows, topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ overflows: false, topFade: 0, bottomFade: 0 })
   } finally {
     await fixture.close()
   }
