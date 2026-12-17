@@ -19,6 +19,7 @@ import {
 import type { ToolGrantScope } from '../../shared/tool-settings'
 
 import { modalCommand, renameDiscussionModal, type WorkspaceModal as Modal } from './modal-commands'
+import { resolveApprovalAnswer, type ApprovalDraft } from './approval-queue'
 
 import { useWorkspaceNavigation } from './useWorkspaceNavigation'
 import { useWorkspaceSession } from './useWorkspaceSession'
@@ -118,7 +119,7 @@ export function useWorkspaceActions({
     clearSentImages,
     clearSentLinks,
   } = navigation
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, ApprovalDraft>>({})
   const [submission, setSubmission] = useState<{ viewKey: string; message: Message }>()
   const submittedHere = submission?.viewKey === viewKey ? submission.message : undefined
   // The committed message can arrive in a broadcast before the command resolves.
@@ -319,7 +320,7 @@ export function useWorkspaceActions({
       type: COMMAND.respond,
       approvalId: approval.id,
       approved,
-      answer: answers[approval.id] ?? '',
+      answer: resolveApprovalAnswer(approval, answers[approval.id]),
       ...(scope ? { scope } : {}),
     })
     if (succeeded)
