@@ -286,8 +286,8 @@ export function renderWorkspaceBody({
           approvals={activeApprovals}
           discussions={snapshot.discussions}
           projects={workspaceContexts(snapshot)}
-          answers={answers}
-          changeAnswer={(id, answer) => setAnswers((current) => ({ ...current, [id]: answer }))}
+          drafts={answers}
+          changeDraft={(id, next) => setAnswers((current) => ({ ...current, [id]: next }))}
           openDiscussion={(approval) => void revealWorkContext(approval)}
           respond={respond}
           focusComposer={() => composer.current?.focus()}

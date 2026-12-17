@@ -107,7 +107,7 @@ test('UX approval summaries preserve answers and require explicit individual res
     const inbox = fixture.getByRole('region', { name: 'Pending approvals', exact: true })
     await expect(inbox).toContainText('2 approvals need your attention')
     await expect(inbox.locator('.approval-card')).toHaveCount(1)
-    await expect(inbox.locator('details[open]')).toHaveCount(1)
+    await expect(inbox.locator('details[open]')).toHaveCount(0)
     await expect(fixture.getByRole('tab', { name: 'Coordinator', exact: true })).toContainText(
       'Needs approval',
     )
@@ -115,16 +115,24 @@ test('UX approval summaries preserve answers and require explicit individual res
       'Failed',
     )
     const question = inbox.locator('.approval-card').filter({ hasText: 'Select approach' })
+    await expect(question.locator('select')).toHaveCount(0)
+    await expect(question.getByRole('radio', { name: 'Local', exact: true })).toBeVisible()
+    await expect(question.getByRole('radio', { name: 'Custom answer', exact: true })).toBeVisible()
     await expect(question.getByRole('button', { name: 'Answer', exact: true })).toBeDisabled()
     await question
       .getByRole('textbox', { name: 'Freeform answer Select approach', exact: true })
       .fill('Use the local approach')
+    await expect(question.getByRole('radio', { name: 'Custom answer', exact: true })).toBeChecked()
     await question.locator('summary').click()
+    await expect(question.locator('details[open]')).toHaveCount(1)
     await inbox.getByRole('button', { name: 'Next approval', exact: true }).click()
     const permission = inbox.locator('.approval-card').filter({ hasText: 'Read files' })
+    await expect(permission.locator('details[open]')).toHaveCount(1)
     await expect(permission.getByRole('button', { name: 'Allow once', exact: true })).toBeVisible()
     await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
     await inbox.getByRole('button', { name: 'Previous approval', exact: true }).click()
+    await expect(question.locator('details[open]')).toHaveCount(1)
+    await expect(question.getByRole('radio', { name: 'Custom answer', exact: true })).toBeChecked()
     await expect(
       question.getByRole('textbox', { name: 'Freeform answer Select approach', exact: true }),
     ).toHaveValue('Use the local approach')

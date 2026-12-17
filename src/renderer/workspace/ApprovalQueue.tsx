@@ -1,8 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Approval, Discussion, Project } from '../../shared/contracts'
+import { APPROVAL_KIND } from '../../shared/runtime-values'
 import { ApprovalCard } from './ApprovalCard'
-import { approvalSelection, type ApprovalSelection } from './approval-queue'
+import {
+  approvalSelection,
+  defaultApprovalDetailsExpanded,
+  EMPTY_APPROVAL_DRAFT,
+  type ApprovalDraft,
+  type ApprovalSelection,
+} from './approval-queue'
 import './approval-queue.css'
 import type { ToolGrantScope } from '../../shared/tool-settings'
 
@@ -10,8 +17,8 @@ interface Props {
   approvals: Approval[]
   discussions: Discussion[]
   projects: Project[]
-  answers: Record<string, string>
-  changeAnswer(id: string, answer: string): void
+  drafts: Record<string, ApprovalDraft>
+  changeDraft(id: string, draft: ApprovalDraft): void
   openDiscussion(approval: Approval): void
   respond(approval: Approval, approved: boolean, scope?: ToolGrantScope): Promise<boolean>
   focusComposer(): void
@@ -21,8 +28,8 @@ export function ApprovalQueue({
   approvals,
   discussions,
   projects,
-  answers,
-  changeAnswer,
+  drafts,
+  changeDraft,
   openDiscussion,
   respond,
   focusComposer,
@@ -73,9 +80,15 @@ export function ApprovalQueue({
     if (!pending && next) setSelection({ id: next.id, index })
   }
   if (!approval) return null
+  const question = approval.kind === APPROVAL_KIND.question
 
   return (
-    <section className="approval-queue" aria-label="Pending approvals" tabIndex={-1} ref={panel}>
+    <section
+      className={`approval-queue${question ? ' approval-queue-question' : ''}`}
+      aria-label="Pending approvals"
+      tabIndex={-1}
+      ref={panel}
+    >
       <div className="approval-inbox-heading">
         <span role="status" aria-atomic="true">
           {approvals.length} {approvals.length === 1 ? 'approval needs' : 'approvals need'} your
@@ -91,6 +104,7 @@ export function ApprovalQueue({
           }}
         >
           <button
+            type="button"
             className="icon-button"
             aria-label="Previous approval"
             disabled={pending || selected.index === 0}
@@ -102,6 +116,7 @@ export function ApprovalQueue({
             {selected.index + 1} / {approvals.length}
           </span>
           <button
+            type="button"
             className="icon-button"
             aria-label="Next approval"
             disabled={pending || selected.index === approvals.length - 1}
@@ -116,11 +131,11 @@ export function ApprovalQueue({
         approval={approval}
         project={projects.find((item) => item.id === approval.projectId)}
         discussion={discussions.find((item) => item.id === approval.discussionId)}
-        answer={answers[approval.id] ?? ''}
-        expanded={expanded[approval.id] ?? true}
+        draft={drafts[approval.id] ?? EMPTY_APPROVAL_DRAFT}
+        expanded={expanded[approval.id] ?? defaultApprovalDetailsExpanded(approval)}
         pending={pending}
         scope={scopes[approval.id] ?? approval.tool?.defaultScope ?? 'once'}
-        changeAnswer={(answer) => changeAnswer(approval.id, answer)}
+        changeDraft={(next) => changeDraft(approval.id, next)}
         changeScope={(scope) => setScopes((current) => ({ ...current, [approval.id]: scope }))}
         changeExpanded={(open) => setExpanded((current) => ({ ...current, [approval.id]: open }))}
         openDiscussion={() => openDiscussion(approval)}
