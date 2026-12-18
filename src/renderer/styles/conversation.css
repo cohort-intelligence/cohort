@@ -96,8 +96,7 @@
   border-color: var(--glass-border);
   border-radius: 999px;
   color: var(--composer-muted);
-  background-color: var(--acrylic-glass-float);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-glass-float);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--composer-shadow);
   pointer-events: auto;
@@ -457,8 +456,7 @@
   border: 1px solid var(--glass-border);
   border-bottom: 0;
   border-radius: 11px 11px 0 0;
-  background-color: var(--acrylic-composer-pill);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-composer-pill);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--glass-pill-shadow);
   color: var(--text);
@@ -522,8 +520,7 @@
   position: relative;
   z-index: 1;
   border: 1px solid var(--glass-border);
-  background-color: var(--acrylic-composer);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-composer);
   backdrop-filter: var(--composer-blur);
   border-radius: 14px;
   padding: 10px 12px 8px;

@@ -686,23 +686,27 @@ test('scroll container stops at the composer top edge, fades conditionally above
           Math.abs(Math.round(menuRect.right - boxRect.right)) <= 1,
         menuBlur: menuStyle.backdropFilter,
         menuBg: menuStyle.backgroundColor,
+        menuImage: menuStyle.backgroundImage,
         composerBlur: boxStyle.backdropFilter,
         composerBg: boxStyle.backgroundColor,
+        composerImage: boxStyle.backgroundImage,
       }
     })
     expect(slashMetrics.scrollHeight).toBe(beforeSlash.scrollHeight)
     expect(slashMetrics.scrollBottom).toBe(beforeSlash.scrollBottom)
     expect(slashMetrics.menuBottom).toBeLessThan(slashMetrics.composerTop)
     expect(slashMetrics.alignedInline).toBe(true)
-    expect(slashMetrics.menuBlur).toBe('blur(24px) saturate(1.5)')
-    expect(slashMetrics.composerBlur).toBe('blur(24px) saturate(1.5)')
+    expect(slashMetrics.menuBlur).toBe('blur(16px) saturate(1.4)')
+    expect(slashMetrics.composerBlur).toBe('blur(16px) saturate(1.4)')
     expect(slashMetrics.menuBg).toContain('rgba(')
     expect(slashMetrics.composerBg).toContain('rgba(')
+    expect(slashMetrics.menuImage).toBe('none')
+    expect(slashMetrics.composerImage).toBe('none')
     await capture(fixture, '03-slash-menu-floating-light')
     await composer.press('Escape')
     await composer.fill('')
 
-    // 4b. HITL approval card uses frosted glass and keeps the scroll container above the dock.
+    // 4b. HITL approval card uses gradient-free frosted glass and keeps the scroll container above the dock.
     state.approvals = [
       {
         id: 'glass-hitl-question',
@@ -731,14 +735,62 @@ test('scroll container stops at the composer top edge, fades conditionally above
       return {
         blur: style.backdropFilter,
         bg: style.backgroundColor,
+        image: style.backgroundImage,
         scrollBottom: Math.round(scroll.bottom),
         dockTop: Math.round(dock.top),
       }
     })
-    expect(hitlGlass.blur).toBe('blur(24px) saturate(1.5)')
+    expect(hitlGlass.blur).toBe('blur(16px) saturate(1.4)')
     expect(hitlGlass.bg).toContain('rgba(')
+    expect(hitlGlass.image).toBe('none')
     expect(Math.abs(hitlGlass.scrollBottom - hitlGlass.dockTop)).toBeLessThanOrEqual(1)
     await capture(fixture, '03b-hitl-glass-light')
+
+    // 4c. Settings transparency slider adjusts floating surface alpha live and persists.
+    const settings = await openSettings(fixture)
+    const slider = settings.getByRole('slider', { name: 'Transparency', exact: true })
+    await expect(slider).toHaveValue('25')
+    await slider.fill('45')
+    await expect(slider).toHaveValue('45')
+    await expect(settings.locator('.settings-transparency-value')).toHaveText('45%')
+    await expect
+      .poll(
+        async () =>
+          (await fixture.evaluate(() => window.cohort.bootstrap())).settings?.global
+            .surfaceTransparency,
+      )
+      .toBe(45)
+    await capture(fixture, '03c-settings-transparency-light')
+    await expect
+      .poll(() =>
+        fixture.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--surface-transparency')
+            .trim(),
+        ),
+      )
+      .toBe('45%')
+    await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+    await composer.fill('/')
+    await expect(slashMenu).toBeVisible()
+    const moreTransparentBg = await slashMenu.evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(moreTransparentBg).not.toBe(slashMetrics.menuBg)
+    await capture(fixture, '03d-slash-menu-45pct-light')
+    await composer.press('Escape')
+    await composer.fill('')
+
+    // Reset transparency back to default 25% for dark theme checks.
+    const settingsReset = await openSettings(fixture)
+    await settingsReset.getByRole('slider', { name: 'Transparency', exact: true }).fill('25')
+    await expect(settingsReset.locator('.settings-transparency-value')).toHaveText('25%')
+    await expect
+      .poll(
+        async () =>
+          (await fixture.evaluate(() => window.cohort.bootstrap())).settings?.global
+            .surfaceTransparency,
+      )
+      .toBe(25)
+    await settingsReset.getByRole('button', { name: 'Back to workspace', exact: true }).click()
 
     // 5. Dark theme HITL, slash menu, scrolled middle & bottom captures.
     await setAppearance(fixture, 'dark')

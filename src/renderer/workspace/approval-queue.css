@@ -30,8 +30,7 @@
   padding: 4px 10px;
   border: 1px solid var(--glass-border);
   border-radius: 10px;
-  background-color: var(--acrylic-composer-pill);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-composer-pill);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--glass-pill-shadow);
   color: var(--warning-text);
@@ -66,8 +65,7 @@
   min-width: 0;
   border: 1px solid color-mix(in srgb, var(--warning-border) 78%, var(--glass-border));
   border-radius: 14px;
-  background-color: var(--acrylic-composer);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-composer);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--composer-shadow);
   overflow: hidden;

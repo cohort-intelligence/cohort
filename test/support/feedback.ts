@@ -310,6 +310,7 @@ export async function feedbackWindow(
         } else if (
           command.type === 'save-appearance' ||
           command.type === 'save-transparency' ||
+          command.type === 'save-surface-transparency' ||
           command.type === 'save-update-check'
         ) {
           if (saveBlocked) await new Promise((resolve) => saveWaiters.push(resolve));
@@ -317,6 +318,8 @@ export async function feedbackWindow(
           if (command.type === 'save-appearance') snapshot.settings.global.appearance = command.appearance;
           else if (command.type === 'save-transparency')
             snapshot.settings.global.reduceTransparency = command.reduceTransparency;
+          else if (command.type === 'save-surface-transparency')
+            snapshot.settings.global.surfaceTransparency = command.surfaceTransparency;
           else snapshot.settings.global.checkForUpdatesOnStartup = command.checkForUpdatesOnStartup;
         } else if (command.type === 'refresh') {
         } else {

@@ -50,6 +50,7 @@
   --acrylic-composer: var(--raised);
   --acrylic-composer-pill: var(--user-bubble);
   --acrylic-glass-float: var(--raised);
+  --surface-transparency: 25%;
   --composer-muted: var(--muted);
   --composer-blur: none;
   --composer-shadow: inset 0 1px 0 var(--glass-highlight), var(--card-shadow);
@@ -58,7 +59,6 @@
   --glass-border: var(--border);
   --glass-border-strong: var(--border-strong);
   --glass-divider: var(--border);
-  --glass-sheen: none;
   --glass-inset: var(--input);
   --glass-footer: var(--input);
   --glass-hover: var(--hover);
@@ -147,32 +147,29 @@
 
 @supports (backdrop-filter: blur(1px)) {
   :root {
+    --glass-opacity: calc(100% - var(--surface-transparency, 25%));
+    --glass-float-opacity: max(20%, calc(100% - var(--surface-transparency, 25%) * 1.4));
+    --glass-pill-opacity: max(24%, calc(100% - var(--surface-transparency, 25%) * 1.25));
     --acrylic-sidebar: rgb(10 10 10 / 58%);
     --acrylic-navigation: rgb(18 18 18 / 88%);
     --acrylic-surface: rgb(30 30 30 / 90%);
-    --acrylic-composer: rgb(26 27 30 / 76%);
-    --acrylic-composer-pill: rgb(22 23 26 / 68%);
-    --acrylic-glass-float: rgb(24 25 28 / 72%);
-    --composer-muted: #d4d4d4;
-    --composer-blur: blur(24px) saturate(1.5);
+    --acrylic-composer: rgb(30 31 35 / var(--glass-opacity));
+    --acrylic-composer-pill: rgb(24 25 28 / var(--glass-pill-opacity));
+    --acrylic-glass-float: rgb(28 29 33 / var(--glass-float-opacity));
+    --composer-muted: #e0e0e0;
+    --composer-blur: blur(16px) saturate(1.4);
     --composer-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 -1px 0 rgb(255 255 255 / 4%),
-      0 2px 8px rgb(0 0 0 / 34%), 0 12px 30px rgb(0 0 0 / 46%), 0 24px 54px rgb(0 0 0 / 36%);
+      inset 0 1px 0 rgb(255 255 255 / 14%), 0 4px 16px rgb(0 0 0 / 32%),
+      0 14px 36px rgb(0 0 0 / 38%);
     --glass-floating-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(255 255 255 / 5%),
-      0 4px 12px rgb(0 0 0 / 38%), 0 16px 38px rgb(0 0 0 / 52%), 0 28px 64px rgb(0 0 0 / 42%);
-    --glass-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 4px 14px rgb(0 0 0 / 26%);
+      inset 0 1px 0 rgb(255 255 255 / 16%), 0 6px 20px rgb(0 0 0 / 36%),
+      0 18px 44px rgb(0 0 0 / 42%);
+    --glass-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 4px 12px rgb(0 0 0 / 24%);
     --glass-border: rgb(255 255 255 / 14%);
-    --glass-border-strong: rgb(255 255 255 / 28%);
+    --glass-border-strong: rgb(255 255 255 / 26%);
     --glass-divider: rgb(255 255 255 / 10%);
-    --glass-sheen: linear-gradient(
-      180deg,
-      rgb(255 255 255 / 9%) 0%,
-      rgb(255 255 255 / 2.5%) 42%,
-      rgb(255 255 255 / 0%) 100%
-    );
-    --glass-inset: rgb(255 255 255 / 4.5%);
-    --glass-footer: rgb(0 0 0 / 22%);
+    --glass-inset: rgb(255 255 255 / 5%);
+    --glass-footer: rgb(0 0 0 / 18%);
     --glass-hover: rgb(255 255 255 / 9%);
     --acrylic-modal: rgb(22 22 22 / 80%);
     --acrylic-popup: rgb(24 24 24 / 85%);
@@ -183,33 +180,44 @@
     --acrylic-sidebar: rgb(255 255 255 / 52%);
     --acrylic-navigation: rgb(249 249 249 / 92%);
     --acrylic-surface: rgb(255 255 255 / 90%);
-    --acrylic-composer: rgb(250 251 253 / 78%);
-    --acrylic-composer-pill: rgb(244 246 250 / 70%);
-    --acrylic-glass-float: rgb(250 251 253 / 72%);
-    --composer-muted: #454545;
-    --composer-blur: blur(24px) saturate(1.5);
+    --acrylic-composer: rgb(245 246 249 / var(--glass-opacity));
+    --acrylic-composer-pill: rgb(240 242 246 / var(--glass-pill-opacity));
+    --acrylic-glass-float: rgb(250 251 253 / var(--glass-float-opacity));
+    --composer-muted: #3d3d3d;
+    --composer-blur: blur(16px) saturate(1.4);
     --composer-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 96%), inset 0 0 0 1px rgb(255 255 255 / 62%),
-      0 2px 6px rgb(15 23 42 / 5%), 0 10px 28px rgb(15 23 42 / 9%), 0 22px 48px rgb(15 23 42 / 6%);
+      inset 0 1px 0 rgb(255 255 255 / 80%), 0 4px 16px rgb(15 23 42 / 7%),
+      0 14px 34px rgb(15 23 42 / 8%);
     --glass-floating-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 96%), inset 0 0 0 1px rgb(255 255 255 / 68%),
-      0 4px 12px rgb(15 23 42 / 7%), 0 16px 38px rgb(15 23 42 / 12%), 0 28px 60px rgb(15 23 42 / 8%);
-    --glass-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 4px 14px rgb(15 23 42 / 5%);
-    --glass-border: rgb(15 23 42 / 12%);
+      inset 0 1px 0 rgb(255 255 255 / 85%), 0 6px 20px rgb(15 23 42 / 9%),
+      0 18px 44px rgb(15 23 42 / 10%);
+    --glass-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 78%), 0 4px 12px rgb(15 23 42 / 5%);
+    --glass-border: rgb(15 23 42 / 11%);
     --glass-border-strong: rgb(15 23 42 / 24%);
-    --glass-divider: rgb(15 23 42 / 9%);
-    --glass-sheen: linear-gradient(
-      180deg,
-      rgb(255 255 255 / 82%) 0%,
-      rgb(245 247 251 / 38%) 52%,
-      rgb(236 240 246 / 54%) 100%
-    );
-    --glass-inset: rgb(255 255 255 / 62%);
-    --glass-footer: rgb(241 244 249 / 56%);
+    --glass-divider: rgb(15 23 42 / 8%);
+    --glass-inset: rgb(255 255 255 / 55%);
+    --glass-footer: rgb(236 239 245 / 45%);
     --glass-hover: rgb(15 23 42 / 6%);
     --acrylic-modal: rgb(255 255 255 / 80%);
     --acrylic-popup: rgb(252 252 252 / 85%);
   }
+}
+
+:root[data-surface-opaque='true'] {
+  --acrylic-composer: var(--raised);
+  --acrylic-composer-pill: var(--user-bubble);
+  --acrylic-glass-float: var(--raised);
+  --composer-muted: var(--muted);
+  --composer-blur: none;
+  --composer-shadow: inset 0 1px 0 var(--glass-highlight), var(--card-shadow);
+  --glass-floating-shadow: inset 0 1px 0 var(--glass-highlight), var(--popup-shadow);
+  --glass-pill-shadow: none;
+  --glass-border: var(--border);
+  --glass-border-strong: var(--border-strong);
+  --glass-divider: var(--border);
+  --glass-inset: var(--input);
+  --glass-footer: var(--input);
+  --glass-hover: var(--hover);
 }
 
 :root[data-reduce-transparency='true'] {
@@ -228,7 +236,6 @@
   --glass-border: var(--border);
   --glass-border-strong: var(--border-strong);
   --glass-divider: var(--border);
-  --glass-sheen: none;
   --glass-inset: var(--input);
   --glass-footer: var(--input);
   --glass-hover: var(--hover);
@@ -256,7 +263,6 @@
     --glass-border: var(--border);
     --glass-border-strong: var(--border-strong);
     --glass-divider: var(--border);
-    --glass-sheen: none;
     --glass-inset: var(--input);
     --glass-footer: var(--input);
     --glass-hover: var(--hover);

@@ -97,10 +97,13 @@ export function App({
     initialAppearance,
     snapshot?.settings?.global.appearance ?? initialAppearance.preference,
     snapshot?.settings?.global.reduceTransparency ?? initialAppearance.reduceTransparency,
+    snapshot?.settings?.global.surfaceTransparency ?? initialAppearance.surfaceTransparency,
     {
       appearance: (value) => command({ type: COMMAND.saveAppearance, appearance: value }),
       reduceTransparency: (value) =>
         command({ type: COMMAND.saveTransparency, reduceTransparency: value }),
+      surfaceTransparency: (value) =>
+        command({ type: COMMAND.saveSurfaceTransparency, surfaceTransparency: value }),
     },
     report,
   )

@@ -8,6 +8,13 @@ export const appearanceSchema = z.enum(APPEARANCE)
 export type AppearancePreference = z.infer<typeof appearanceSchema>
 export type ColorScheme = Exclude<AppearancePreference, 'system'>
 
+export const SURFACE_TRANSPARENCY = { min: 0, max: 70, default: 25 } as const
+export const surfaceTransparencySchema = z
+  .number()
+  .int()
+  .min(SURFACE_TRANSPARENCY.min)
+  .max(SURFACE_TRANSPARENCY.max)
+
 export const terminalFontFamilySchema = z
   .string()
   .trim()
@@ -29,6 +36,7 @@ export const globalSettingsSchema = z
     version: z.literal(1),
     appearance: appearanceSchema.default(APPEARANCE.system),
     reduceTransparency: z.boolean().default(false),
+    surfaceTransparency: surfaceTransparencySchema.default(SURFACE_TRANSPARENCY.default),
     checkForUpdatesOnStartup: z.boolean().default(true),
     terminalFontFamily: terminalFontFamilySchema.nullable().default(null),
     providers: z.array(providerSettingsSchema).max(1000).default([]),

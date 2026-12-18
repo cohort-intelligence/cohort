@@ -238,8 +238,8 @@ test('conversation code blocks highlight by language, copy exact code with statu
     })
     expect(layout.workAreaBottom).toBeLessThanOrEqual(layout.dockTop + 1)
     expect(Math.abs(layout.scrollBottom - layout.dockTop)).toBeLessThanOrEqual(1)
-    expect(layout.composerBlur).toBe('blur(24px) saturate(1.5)')
-    expect(layout.pillBlur).toBe('blur(24px) saturate(1.5)')
+    expect(layout.composerBlur).toBe('blur(16px) saturate(1.4)')
+    expect(layout.pillBlur).toBe('blur(16px) saturate(1.4)')
     expect(layout.composerBg).toContain('rgba(')
     expect(layout.pillBg).toContain('rgba(')
 

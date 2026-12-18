@@ -10,8 +10,7 @@
   z-index: 6;
   border: 1px solid var(--glass-border);
   border-radius: 14px;
-  background-color: var(--acrylic-glass-float);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-glass-float);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--glass-floating-shadow);
   overflow: hidden;
@@ -157,8 +156,7 @@
   padding: 7px 11px;
   border: 1px solid var(--glass-border);
   border-radius: 12px;
-  background-color: var(--acrylic-glass-float);
-  background-image: var(--glass-sheen);
+  background: var(--acrylic-glass-float);
   backdrop-filter: var(--composer-blur);
   box-shadow: var(--composer-shadow);
   color: var(--text);

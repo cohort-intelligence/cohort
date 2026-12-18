@@ -48,6 +48,7 @@ describe('appearance preference', () => {
       preference: APPEARANCE.dark,
       systemDark: false,
       reduceTransparency: false,
+      surfaceTransparency: 25,
     })
     expect(matchMedia).toHaveBeenCalledWith(SYSTEM_APPEARANCE_QUERY)
     expect(documentElement).toEqual({
@@ -55,6 +56,7 @@ describe('appearance preference', () => {
         appearance: APPEARANCE.dark,
         theme: APPEARANCE.dark,
         reduceTransparency: 'false',
+        surfaceOpaque: 'false',
       },
       style: { colorScheme: APPEARANCE.dark },
     })
@@ -64,6 +66,7 @@ describe('appearance preference', () => {
         appearance: APPEARANCE.system,
         theme: APPEARANCE.light,
         reduceTransparency: 'false',
+        surfaceOpaque: 'false',
       },
       style: { colorScheme: APPEARANCE.light },
     })
@@ -78,26 +81,45 @@ describe('appearance preference', () => {
       preference: APPEARANCE.system,
       systemDark: true,
       reduceTransparency: false,
+      surfaceTransparency: 25,
     })
   })
 
-  it('restores reduced transparency before React and preserves it when the theme changes', () => {
-    const documentElement = { dataset: {}, style: { colorScheme: '' } }
+  it('restores reduced transparency and surface transparency before React and preserves them when the theme changes', () => {
+    const props = new Map<string, string>()
+    const documentElement = {
+      dataset: {},
+      style: {
+        colorScheme: '',
+        setProperty: (name: string, value: string) => props.set(name, value),
+      },
+    }
     vi.stubGlobal('document', { documentElement })
     vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
-    expect(initializeAppearance(APPEARANCE.light, true)).toEqual({
+    expect(initializeAppearance(APPEARANCE.light, true, 45)).toEqual({
       preference: APPEARANCE.light,
       systemDark: false,
       reduceTransparency: true,
+      surfaceTransparency: 45,
     })
-    expect(documentElement.dataset).toMatchObject({ reduceTransparency: 'true' })
-    applyAppearance(APPEARANCE.dark, false, true)
+    expect(documentElement.dataset).toMatchObject({
+      reduceTransparency: 'true',
+      surfaceOpaque: 'false',
+    })
+    expect(props.get('--surface-transparency')).toBe('45%')
+    applyAppearance(APPEARANCE.dark, false, true, 0)
     expect(documentElement.dataset).toMatchObject({
       theme: APPEARANCE.dark,
       reduceTransparency: 'true',
+      surfaceOpaque: 'true',
     })
-    applyAppearance(APPEARANCE.dark, false, false)
-    expect(documentElement.dataset).toMatchObject({ reduceTransparency: 'false' })
+    expect(props.get('--surface-transparency')).toBe('0%')
+    applyAppearance(APPEARANCE.dark, false, false, 99)
+    expect(documentElement.dataset).toMatchObject({
+      reduceTransparency: 'false',
+      surfaceOpaque: 'false',
+    })
+    expect(props.get('--surface-transparency')).toBe('70%')
   })
 })
 

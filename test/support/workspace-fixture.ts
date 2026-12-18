@@ -631,12 +631,17 @@ export async function fixtureWindow(
         } else if (command.type === 'respond') {
           snapshot.approvals = snapshot.approvals.filter((item) => item.id !== command.approvalId);
         } else if (command.type === 'refresh') {
-        } else if (command.type === 'save-appearance' || command.type === 'save-transparency') {
+        } else if (
+          command.type === 'save-appearance' ||
+          command.type === 'save-transparency' ||
+          command.type === 'save-surface-transparency'
+        ) {
           if (saveBlocked) await new Promise((resolve) => saveWaiters.push(resolve));
           if (globalThis.appearanceError) throw new Error(globalThis.appearanceError);
-          snapshot.settings ??= { global: { version: 1, appearance: 'system', reduceTransparency: false, providers: [] }, globalPath: 'Fixture settings.yaml', globalError: null };
+          snapshot.settings ??= { global: { version: 1, appearance: 'system', reduceTransparency: false, surfaceTransparency: 25, providers: [] }, globalPath: 'Fixture settings.yaml', globalError: null };
           if (command.type === 'save-appearance') snapshot.settings.global.appearance = command.appearance;
-          else snapshot.settings.global.reduceTransparency = command.reduceTransparency;
+          else if (command.type === 'save-transparency') snapshot.settings.global.reduceTransparency = command.reduceTransparency;
+          else snapshot.settings.global.surfaceTransparency = command.surfaceTransparency;
         }
         return publish();
       },
