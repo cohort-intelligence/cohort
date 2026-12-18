@@ -11,7 +11,7 @@ import { toolGrantScopeSchema, toolModeSchema } from '../tool-settings'
 import { teamSchema } from '../team-model'
 import { createUserAgentSchema } from '../agent-setup'
 
-import { appearanceSchema, terminalFontFamilySchema } from '../settings'
+import { appearanceSchema, surfaceTransparencySchema, terminalFontFamilySchema } from '../settings'
 
 import {
   mcpPluginSchema,
@@ -161,6 +161,12 @@ export const commandSchema = z
       type: z.literal(COMMAND.saveTransparency),
       reduceTransparency: z.boolean(),
     }),
+    z
+      .object({
+        type: z.literal(COMMAND.saveSurfaceTransparency),
+        surfaceTransparency: surfaceTransparencySchema,
+      })
+      .strict(),
     z
       .object({ type: z.literal(COMMAND.saveUpdateCheck), checkForUpdatesOnStartup: z.boolean() })
       .strict(),

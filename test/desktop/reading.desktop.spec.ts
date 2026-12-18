@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
 import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
+import { colorChannels } from '../support/color-contrast'
 import { openSettings, setAppearance } from '../support/settings'
 import { selectRecentProject } from '../support/project-navigation'
 import { openWorkspaceTool } from '../support/workbench'
@@ -576,6 +579,327 @@ test('unread storage failures are explicit and do not remove conversation histor
     await expect(fixture.locator('.conversation')).toContainText(
       'History remains available even when read status cannot persist',
     )
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('scroll container stops at the composer top edge, fades conditionally above it, and keeps slash menu floating', async () => {
+  const captureDir = process.env.COHORT_REVIEW_SCREENSHOTS_DIR
+  const capture = async (target: typeof page, name: string) => {
+    if (!captureDir) return
+    await mkdir(captureDir, { recursive: true })
+    await target.screenshot({ path: join(captureDir, `${name}.png`) })
+  }
+
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Long conversation scroll boundary'
+  topic.messages = readingHistory('coordinator')
+
+  const fixture = await fixtureWindow(state)
+  try {
+    const media = await fixture.context().newCDPSession(fixture)
+    const setSystemReducedTransparency = (enabled: boolean) =>
+      media.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-transparency', value: enabled ? 'reduce' : 'no-preference' },
+          { name: 'prefers-contrast', value: 'no-preference' },
+          { name: 'forced-colors', value: 'none' },
+        ],
+      })
+    // The hosted macOS runner enables reduced transparency by default.
+    await setSystemReducedTransparency(false)
+    const area = fixture.locator('.conversation-scroll')
+    const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    const readLayout = () =>
+      fixture.evaluate(() => {
+        const scroll = document.querySelector('.conversation-scroll')!
+        const dock = document.querySelector('.conversation-dock')!
+        const box = document.querySelector('.composer')!
+        const scrollRect = scroll.getBoundingClientRect()
+        const dockRect = dock.getBoundingClientRect()
+        const boxRect = box.getBoundingClientRect()
+        const topFade = parseFloat(getComputedStyle(scroll, '::before').opacity)
+        const bottomFade = parseFloat(getComputedStyle(scroll, '::after').opacity)
+        return {
+          scrollBottom: Math.round(scrollRect.bottom),
+          scrollHeight: Math.round(scrollRect.height),
+          dockTop: Math.round(dockRect.top),
+          composerTop: Math.round(boxRect.top),
+          topFade,
+          bottomFade,
+          overflows: scroll.scrollHeight > scroll.clientHeight,
+        }
+      })
+
+    // 1. Light theme at latest: scrollbar ends at composer top edge; top fade visible, bottom fade hidden.
+    await setAppearance(fixture, 'light')
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1 && Math.abs(m.scrollBottom - m.dockTop) <= 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+          overflows: m.overflows,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 0, overflows: true })
+    await capture(fixture, '01-bottom-light')
+
+    // 2. Scrolled into middle of long conversation: bottom fade appears right above composer; top fade stays visible.
+    const middleScrollTop = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(middleScrollTop)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 1, bottomFade: 1 })
+    await capture(fixture, '02-scrolled-middle-light')
+
+    // 3. Scrolled to very top: top fade hides, bottom fade remains visible.
+    await area.evaluate((el) => {
+      el.scrollTop = 0
+    })
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 0, bottomFade: 1 })
+
+    // 4. Opening slash menu floats above the composer with frosted glass without shrinking the scroll container.
+    const beforeSlash = await readLayout()
+    await composer.fill('/')
+    const slashMenu = fixture.locator('.slash-menu')
+    await expect(slashMenu).toBeVisible()
+    const slashMetrics = await fixture.evaluate(() => {
+      const menu = document.querySelector('.slash-menu')!
+      const box = document.querySelector('.composer')!
+      const scroll = document.querySelector('.conversation-scroll')!
+      const menuRect = menu.getBoundingClientRect()
+      const boxRect = box.getBoundingClientRect()
+      const scrollRect = scroll.getBoundingClientRect()
+      const menuStyle = getComputedStyle(menu)
+      const boxStyle = getComputedStyle(box)
+      return {
+        scrollHeight: Math.round(scrollRect.height),
+        scrollBottom: Math.round(scrollRect.bottom),
+        menuBottom: Math.round(menuRect.bottom),
+        composerTop: Math.round(boxRect.top),
+        alignedInline:
+          Math.abs(Math.round(menuRect.left - boxRect.left)) <= 1 &&
+          Math.abs(Math.round(menuRect.right - boxRect.right)) <= 1,
+        menuBlur: menuStyle.backdropFilter,
+        menuBg: menuStyle.backgroundColor,
+        menuImage: menuStyle.backgroundImage,
+        composerBlur: boxStyle.backdropFilter,
+        composerBg: boxStyle.backgroundColor,
+        composerImage: boxStyle.backgroundImage,
+      }
+    })
+    expect(slashMetrics.scrollHeight).toBe(beforeSlash.scrollHeight)
+    expect(slashMetrics.scrollBottom).toBe(beforeSlash.scrollBottom)
+    expect(slashMetrics.menuBottom).toBeLessThan(slashMetrics.composerTop)
+    expect(slashMetrics.alignedInline).toBe(true)
+    expect(slashMetrics.menuBlur).toBe('blur(16px) saturate(1.4)')
+    expect(slashMetrics.composerBlur).toBe('blur(16px) saturate(1.4)')
+    expect(slashMetrics.menuBg).toContain('rgba(')
+    expect(slashMetrics.composerBg).toContain('rgba(')
+    expect(slashMetrics.menuImage).toBe('none')
+    expect(slashMetrics.composerImage).toBe('none')
+    await capture(fixture, '03-slash-menu-floating-light')
+    await composer.press('Escape')
+    await composer.fill('')
+
+    // 4b. HITL approval card uses gradient-free frosted glass and keeps the scroll container above the dock.
+    state.approvals = [
+      {
+        id: 'glass-hitl-question',
+        projectId: topic.projectId,
+        discussionId: topic.id,
+        runId: null,
+        memberId: topic.memberId,
+        kind: 'question',
+        title: 'Choose rollout strategy for conversation updates',
+        detail: '',
+        choices: [
+          'Enable frosted glass floating surfaces across chatbox, HITL, and slash menu',
+          'Keep compact opaque surfaces only',
+        ],
+        allowFreeform: true,
+      },
+    ]
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    const approvalCard = fixture.locator('.approval-card')
+    await expect(approvalCard).toBeVisible()
+    const hitlGlass = await fixture.evaluate(() => {
+      const card = document.querySelector('.approval-card')!
+      const scroll = document.querySelector('.conversation-scroll')!.getBoundingClientRect()
+      const dock = document.querySelector('.conversation-dock')!.getBoundingClientRect()
+      const style = getComputedStyle(card)
+      return {
+        blur: style.backdropFilter,
+        bg: style.backgroundColor,
+        image: style.backgroundImage,
+        scrollBottom: Math.round(scroll.bottom),
+        dockTop: Math.round(dock.top),
+      }
+    })
+    expect(hitlGlass.blur).toBe('blur(16px) saturate(1.4)')
+    expect(hitlGlass.bg).toContain('rgba(')
+    expect(hitlGlass.image).toBe('none')
+    expect(Math.abs(hitlGlass.scrollBottom - hitlGlass.dockTop)).toBeLessThanOrEqual(1)
+    await capture(fixture, '03b-hitl-glass-light')
+
+    // 4c. Settings transparency slider adjusts floating surface alpha live and persists.
+    const settings = await openSettings(fixture)
+    const slider = settings.getByRole('slider', { name: 'Transparency', exact: true })
+    await expect(slider).toHaveValue('25')
+    await slider.fill('45')
+    await expect(slider).toHaveValue('45')
+    await expect(settings.locator('.settings-transparency-value')).toHaveText('45%')
+    await expect
+      .poll(
+        async () =>
+          (await fixture.evaluate(() => window.cohort.bootstrap())).settings?.global
+            .surfaceTransparency,
+      )
+      .toBe(45)
+    await capture(fixture, '03c-settings-transparency-light')
+    await expect
+      .poll(() =>
+        fixture.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--surface-transparency')
+            .trim(),
+        ),
+      )
+      .toBe('45%')
+    await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+    await composer.fill('/')
+    await expect(slashMenu).toBeVisible()
+    const moreTransparentBg = await slashMenu.evaluate((el) => getComputedStyle(el).backgroundColor)
+    expect(moreTransparentBg).not.toBe(slashMetrics.menuBg)
+    await capture(fixture, '03d-slash-menu-45pct-light')
+    await setSystemReducedTransparency(true)
+    for (const surface of [slashMenu, fixture.locator('.composer'), approvalCard]) {
+      await expect(surface).toHaveCSS('backdrop-filter', 'none')
+      const background = await surface.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(colorChannels(background)[3] ?? 1).toBe(1)
+    }
+    await setSystemReducedTransparency(false)
+    await expect(slashMenu).toHaveCSS('backdrop-filter', slashMetrics.menuBlur)
+    await expect(slashMenu).toHaveCSS('background-color', moreTransparentBg)
+    await composer.press('Escape')
+    await composer.fill('')
+
+    // Reset transparency back to default 25% for dark theme checks.
+    const settingsReset = await openSettings(fixture)
+    await settingsReset.getByRole('slider', { name: 'Transparency', exact: true }).fill('25')
+    await expect(settingsReset.locator('.settings-transparency-value')).toHaveText('25%')
+    await expect
+      .poll(
+        async () =>
+          (await fixture.evaluate(() => window.cohort.bootstrap())).settings?.global
+            .surfaceTransparency,
+      )
+      .toBe(25)
+    await settingsReset.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+
+    // 5. Dark theme HITL, slash menu, scrolled middle & bottom captures.
+    await setAppearance(fixture, 'dark')
+    state.settings = (await fixture.evaluate(() => window.cohort.bootstrap())).settings
+    await expect(approvalCard).toBeVisible()
+    await capture(fixture, '04a-hitl-glass-dark')
+
+    state.approvals = []
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(approvalCard).toHaveCount(0)
+    await fixture.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    const darkMiddle = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(darkMiddle)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 1 })
+    await capture(fixture, '04-scrolled-middle-dark')
+
+    await composer.fill('/')
+    await expect(slashMenu).toBeVisible()
+    await capture(fixture, '04b-slash-menu-floating-dark')
+    await composer.press('Escape')
+    await composer.fill('')
+
+    await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ topFade: 1, bottomFade: 0 })
+    await capture(fixture, '05-bottom-dark')
+
+    // 6. Narrow window (900x620) preserves alignment and inline-aligned floating slash menu.
+    const nativeWindow = await application.browserWindow(fixture)
+    await nativeWindow.evaluate((window) => window.setSize(900, 620))
+    await nativeWindow.dispose()
+    await waitForMinimumViewport(fixture)
+    await fixture.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    const narrowMiddle = await area.evaluate((el) => {
+      const target = Math.floor((el.scrollHeight - el.clientHeight) / 2)
+      el.scrollTop = target
+      return target
+    })
+    await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(narrowMiddle)
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return {
+          aligned: m.scrollBottom <= m.composerTop + 1 && Math.abs(m.scrollBottom - m.dockTop) <= 1,
+          topFade: m.topFade,
+          bottomFade: m.bottomFade,
+        }
+      })
+      .toEqual({ aligned: true, topFade: 1, bottomFade: 1 })
+    await capture(fixture, '06-narrow-scrolled-dark')
+
+    // 7. Empty conversation has no overflow and no fades.
+    topic.messages = []
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await expect(fixture.locator('.conversation-empty')).toBeVisible()
+    await expect
+      .poll(async () => {
+        const m = await readLayout()
+        return { overflows: m.overflows, topFade: m.topFade, bottomFade: m.bottomFade }
+      })
+      .toEqual({ overflows: false, topFade: 0, bottomFade: 0 })
   } finally {
     await fixture.close()
   }

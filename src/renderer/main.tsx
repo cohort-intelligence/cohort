@@ -39,6 +39,7 @@ void window.cohort.bootstrap().then(
     const initialAppearance = initializeAppearance(
       snapshot.settings?.global.appearance,
       snapshot.settings?.global.reduceTransparency,
+      snapshot.settings?.global.surfaceTransparency,
     )
     root.render(
       <ErrorBoundary>

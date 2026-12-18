@@ -1,6 +1,7 @@
 import { ArrowLeft, Info, KeyRound, Monitor, Puzzle, Users } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Project } from '../../shared/contracts'
+import { SURFACE_TRANSPARENCY } from '../../shared/settings'
 import { navigateTabs } from '../components/navigateTabs'
 import { AppearanceSelector } from '../workspace/AppearanceSelector'
 import type { useAppearance } from '../workspace/useAppearance'
@@ -234,6 +235,63 @@ export function SettingsPage({
                   Saving appearance...
                 </p>
               )}
+            </div>
+            <div className="setting-item">
+              <h3>Floating surfaces</h3>
+              <p className="muted">
+                Adjust transparency for the chatbox, approval cards, and slash command menu.
+              </p>
+              <div className="settings-transparency-control">
+                <label htmlFor={`${id}-surface-transparency`}>Transparency</label>
+                <input
+                  id={`${id}-surface-transparency`}
+                  type="range"
+                  className="settings-transparency-slider"
+                  min={SURFACE_TRANSPARENCY.min}
+                  max={SURFACE_TRANSPARENCY.max}
+                  step={5}
+                  value={appearance.surfaceTransparency}
+                  aria-valuetext={
+                    appearance.reduceTransparency
+                      ? 'Disabled by Reduce transparency'
+                      : `${appearance.surfaceTransparency}%`
+                  }
+                  disabled={
+                    Boolean(globalError) || appearance.reduceTransparency || appearance.saving
+                  }
+                  style={
+                    {
+                      '--control-value': appearance.surfaceTransparency,
+                      '--attr-min': SURFACE_TRANSPARENCY.min,
+                      '--attr-max': SURFACE_TRANSPARENCY.max,
+                    } as CSSProperties
+                  }
+                  onChange={(event) =>
+                    appearance.previewSurfaceTransparency(Number(event.currentTarget.value))
+                  }
+                  onPointerUp={(event) =>
+                    void appearance.commitSurfaceTransparency(Number(event.currentTarget.value))
+                  }
+                  onKeyUp={(event) =>
+                    void appearance.commitSurfaceTransparency(Number(event.currentTarget.value))
+                  }
+                  onBlur={(event) =>
+                    void appearance.commitSurfaceTransparency(Number(event.currentTarget.value))
+                  }
+                />
+                <output
+                  htmlFor={`${id}-surface-transparency`}
+                  className="settings-transparency-value"
+                >
+                  {appearance.reduceTransparency ? 'Off' : `${appearance.surfaceTransparency}%`}
+                </output>
+              </div>
+              <div className="settings-transparency-preview" aria-hidden="true">
+                <span className="settings-transparency-backdrop">
+                  Coordinator · Review changes · /compact · /review · /permissions · Ready
+                </span>
+                <span className="settings-transparency-glass">Floating surface preview</span>
+              </div>
             </div>
             <TerminalFontSetting
               family={terminalFontFamily}

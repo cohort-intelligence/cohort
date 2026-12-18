@@ -14,6 +14,7 @@ describe('Settings models', () => {
       version: 1,
       appearance: 'system',
       reduceTransparency: false,
+      surfaceTransparency: 25,
       checkForUpdatesOnStartup: true,
       terminalFontFamily: null,
       providers: [],
@@ -69,6 +70,26 @@ describe('Settings models', () => {
         ).toBe(false)
     },
   )
+
+  it('validates surface transparency range in settings and commands', () => {
+    for (const surfaceTransparency of [0, 25, 45, 70]) {
+      expect(
+        globalSettingsSchema.parse({ version: 1, surfaceTransparency }).surfaceTransparency,
+      ).toBe(surfaceTransparency)
+      expect(
+        commandSchema.parse({ type: COMMAND.saveSurfaceTransparency, surfaceTransparency }),
+      ).toEqual({ type: COMMAND.saveSurfaceTransparency, surfaceTransparency })
+    }
+    for (const surfaceTransparency of [-1, 71, 25.5, '25', null]) {
+      expect(globalSettingsSchema.safeParse({ version: 1, surfaceTransparency }).success).toBe(
+        false,
+      )
+      expect(
+        commandSchema.safeParse({ type: COMMAND.saveSurfaceTransparency, surfaceTransparency })
+          .success,
+      ).toBe(false)
+    }
+  })
 
   it('validates the startup update check setting and rejects extra command fields', () => {
     for (const checkForUpdatesOnStartup of [false, true]) {

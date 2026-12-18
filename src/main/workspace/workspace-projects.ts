@@ -36,6 +36,7 @@ export type ProjectWorkspaceCommand = Extract<
     type:
       | typeof COMMAND.saveAppearance
       | typeof COMMAND.saveTransparency
+      | typeof COMMAND.saveSurfaceTransparency
       | typeof COMMAND.saveUpdateCheck
       | typeof COMMAND.saveTerminalFont
       | typeof COMMAND.reloadSettings
@@ -56,6 +57,7 @@ export type ProjectWorkspaceCommand = Extract<
 const projectWorkspaceCommands = new Set<WorkspaceCommand['type']>([
   COMMAND.saveAppearance,
   COMMAND.saveTransparency,
+  COMMAND.saveSurfaceTransparency,
   COMMAND.saveUpdateCheck,
   COMMAND.saveTerminalFont,
   COMMAND.reloadSettings,
@@ -223,6 +225,7 @@ export class WorkspaceProjects {
     switch (command.type) {
       case COMMAND.saveAppearance:
       case COMMAND.saveTransparency:
+      case COMMAND.saveSurfaceTransparency:
       case COMMAND.saveUpdateCheck:
       case COMMAND.saveTerminalFont: {
         const globalError = this.host.globalSettingsError()
@@ -233,6 +236,8 @@ export class WorkspaceProjects {
               return { ...settings, appearance: command.appearance }
             case COMMAND.saveTransparency:
               return { ...settings, reduceTransparency: command.reduceTransparency }
+            case COMMAND.saveSurfaceTransparency:
+              return { ...settings, surfaceTransparency: command.surfaceTransparency }
             case COMMAND.saveUpdateCheck:
               return { ...settings, checkForUpdatesOnStartup: command.checkForUpdatesOnStartup }
             case COMMAND.saveTerminalFont:

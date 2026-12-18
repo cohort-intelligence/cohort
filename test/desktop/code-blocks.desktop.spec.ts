@@ -219,31 +219,29 @@ test('conversation code blocks highlight by language, copy exact code with statu
       pyCode,
     ])
 
-    // 6. Light theme + narrow window + floating translucent composer verification.
-    const translucent = await fixture.evaluate(() => {
+    // 6. Light theme + narrow window + docked composer boundary verification.
+    const layout = await fixture.evaluate(() => {
       const workArea = document.querySelector('.work-area')!.getBoundingClientRect()
+      const scroll = document.querySelector('.conversation-scroll')!.getBoundingClientRect()
       const dock = document.querySelector('.conversation-dock')!.getBoundingClientRect()
       const composer = getComputedStyle(document.querySelector('.composer')!)
       const pill = getComputedStyle(document.querySelector('.composer-changes-pill')!)
-      const body = document.querySelector('.workspace-body')!
       return {
         workAreaBottom: Math.round(workArea.bottom),
-        dockBottom: Math.round(dock.bottom),
-        dockHeight: parseFloat(
-          getComputedStyle(body).getPropertyValue('--conversation-dock-height'),
-        ),
+        scrollBottom: Math.round(scroll.bottom),
+        dockTop: Math.round(dock.top),
         composerBg: composer.backgroundColor,
         composerBlur: composer.backdropFilter,
         pillBg: pill.backgroundColor,
         pillBlur: pill.backdropFilter,
       }
     })
-    expect(translucent.workAreaBottom).toBeGreaterThanOrEqual(translucent.dockBottom - 1)
-    expect(translucent.dockHeight).toBeGreaterThan(60)
-    expect(translucent.composerBlur).toBe('blur(20px) saturate(1.35)')
-    expect(translucent.pillBlur).toBe('blur(20px) saturate(1.35)')
-    expect(translucent.composerBg).toContain('rgba(')
-    expect(translucent.pillBg).toContain('rgba(')
+    expect(layout.workAreaBottom).toBeLessThanOrEqual(layout.dockTop + 1)
+    expect(Math.abs(layout.scrollBottom - layout.dockTop)).toBeLessThanOrEqual(1)
+    expect(layout.composerBlur).toBe('blur(16px) saturate(1.4)')
+    expect(layout.pillBlur).toBe('blur(16px) saturate(1.4)')
+    expect(layout.composerBg).toContain('rgba(')
+    expect(layout.pillBg).toContain('rgba(')
 
     await setAppearance(fixture, 'light')
     await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'light')
