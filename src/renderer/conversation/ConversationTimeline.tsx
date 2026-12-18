@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Activity, Message, Project, TeamMember } from '../../shared/contracts'
+import type { ToolCatalogEntry } from '../../shared/tool-settings'
 import {
   conversationTimeline,
   INPUT_MESSAGE_ID_SEPARATOR,
@@ -23,6 +24,7 @@ interface Props {
   messages: Message[]
   pendingMessage?: Message
   activities: Activity[]
+  toolCatalog?: readonly ToolCatalogEntry[]
   openExternal(href: string): void
   openAgent?(memberId: string): void
   configureAgent?(memberId: string, source?: HTMLElement): void
@@ -36,6 +38,7 @@ export function renderConversationTimeline({
   messages,
   pendingMessage,
   activities,
+  toolCatalog,
   openExternal,
   openAgent,
   configureAgent,
@@ -47,10 +50,19 @@ export function renderConversationTimeline({
   if (pendingMessage) visibleMessages.push(pendingMessage)
   const indices = new Map(visibleMessages.map((item, index) => [item.id, index]))
   const entries = conversationTimeline(visibleMessages, activities)
+  const providers = new Map(toolCatalog?.map(({ id, provider }) => [id, provider]))
   let previousMessage: Message | undefined
   return activitySections(entries).map((entry) => {
-    if (entry.kind === 'activities') {
-      return <ActivityGroup key={entry.items[0]?.id} activities={entry.items} memberName={name} />
+    if ('items' in entry) {
+      return (
+        <ActivityGroup
+          key={entry.items[0]?.id}
+          activities={entry.items}
+          memberName={name}
+          projectPath={project.path}
+          toolReads={entry.kind === 'tool-reads'}
+        />
+      )
     }
     if (entry.kind === 'activity') {
       const { agentCreation, agentUpdate } = entry.item
@@ -93,6 +105,8 @@ export function renderConversationTimeline({
           key={entry.item.id}
           activity={entry.item}
           memberName={name(entry.item.memberId)}
+          projectPath={project.path}
+          toolProvider={providers.get(entry.item.label)}
         />
       )
     }

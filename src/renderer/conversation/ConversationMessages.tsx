@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { ArrowRight, Users } from 'lucide-react'
 import type { Activity, Discussion, Message, Project, TeamMember } from '../../shared/contracts'
+import type { ToolCatalogEntry } from '../../shared/tool-settings'
 import { DISCUSSION_TITLE_SOURCE } from '../../shared/conversation-values'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { renderConversationTimeline } from './ConversationTimeline'
@@ -15,6 +16,7 @@ interface Props {
   messages: Message[]
   pendingMessage?: Message
   activities: Activity[]
+  toolCatalog?: readonly ToolCatalogEntry[]
   messageArea: RefObject<HTMLDivElement | null>
   rememberScroll(position: number): void
   openExternal(href: string): void
@@ -33,6 +35,7 @@ export function renderConversationMessages({
   messages,
   pendingMessage,
   activities,
+  toolCatalog,
   messageArea,
   rememberScroll,
   openExternal,
@@ -92,6 +95,7 @@ export function renderConversationMessages({
           messages,
           pendingMessage,
           activities,
+          toolCatalog,
           openExternal,
           openAgent,
           configureAgent,

@@ -385,7 +385,7 @@ test('conversation tool details track a call from arguments to result', async ()
     {
       ...activity,
       id: 'tool-detail-read',
-      label: 'read_file',
+      label: 'filesystem/read_text_file',
       detail: '',
       toolArguments: readArguments,
       toolResult: readResult,
@@ -395,7 +395,7 @@ test('conversation tool details track a call from arguments to result', async ()
     {
       ...activity,
       id: 'tool-detail-check',
-      label: 'run_check',
+      label: 'builtin/shell',
       detail: '',
       toolArguments: checkArguments,
       status: 'running',
@@ -408,13 +408,13 @@ test('conversation tool details track a call from arguments to result', async ()
     const check = fixture.locator('[data-timeline-id="tool-detail-check"]')
     await read.locator('summary').click()
     await check.locator('summary').press('Enter')
-    await expect(read.locator('dt')).toHaveText(['Arguments', 'Result'])
+    await expect(read.locator('summary')).toContainText('package.json')
+    await expect(read.locator('dt')).toHaveText(['Tool', 'Arguments', 'Result'])
     await expect(read.locator('pre')).toHaveText([readArguments, readResult])
-    await expect(read.locator('summary .lucide-check')).toBeVisible()
-    await expect(check.locator('dt')).toHaveText('Arguments')
+    await expect(read.locator('summary .lucide-file-text')).toBeVisible()
+    await expect(check.locator('dt')).toHaveText(['Tool', 'Arguments'])
     await expect(check.locator('pre')).toHaveText(checkArguments)
-    await expect(check.locator('.activity-state')).toHaveCount(0)
-    await expect(check.locator('summary')).toHaveAccessibleDescription('Tool running')
+    await expect(check.locator('.tool-activity-status')).toHaveText('Running')
     await fixture.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(check.locator('.activity-spinner')).toHaveCSS('animation-name', 'activity-spin')
     for (const { theme, width } of [
@@ -448,11 +448,11 @@ test('conversation tool details track a call from arguments to result', async ()
       updated,
     )
     await expect(check).toHaveAttribute('open', '')
-    await expect(check.locator('dt')).toHaveText(['Arguments', 'Result'])
+    await expect(check.locator('dt')).toHaveText(['Tool', 'Arguments', 'Result'])
     await expect(check.locator('pre')).toHaveText([checkArguments, checkResult])
     await expect(check.locator('pre').last()).toBeVisible()
     await expect(check.locator('.activity-spinner')).toHaveCount(0)
-    await expect(check.locator('summary .lucide-check')).toBeVisible()
+    await expect(check.locator('summary .lucide-terminal')).toBeVisible()
     await expect(check.locator('summary')).toHaveAccessibleDescription('Tool completed')
   } finally {
     await fixture.close()

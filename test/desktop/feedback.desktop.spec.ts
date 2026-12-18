@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test'
+import { expect, type Locator } from '@playwright/test'
+import type { Activity } from '../../src/shared/contracts'
 import { feedbackApproval, feedbackState, updateFeedback } from '../support/feedback'
 import { test } from '../support/feedback-test'
 import { setAppearance } from '../support/settings'
@@ -130,7 +131,7 @@ test('runtime and decision history stay lightweight inside the transcript while 
       projectId: 'project',
       discussionId: 'discussion',
       runId: null,
-      memberId: 'reviewer',
+      memberId: 'coordinator',
       kind: 'approval',
       label: 'Allowed: Run check',
       detail: 'Authorization only. Execution is recorded separately.',
@@ -164,7 +165,7 @@ test('runtime and decision history stay lightweight inside the transcript while 
   await expect(group.locator('[data-timeline-id="tool"]')).toBeVisible()
   await expect(transcript.locator('.timeline-time')).toHaveCount(0)
   await expect(transcript.locator('.approval-record')).toContainText(
-    'Reviewer / Allowed: Run check',
+    'Coordinator / Allowed: Run check',
   )
   await expect(transcript.locator('.project-activity')).toContainText('Reviewer is busy')
   await expect(transcript.locator('.project-activity')).not.toContainText('Elapsed')
@@ -226,6 +227,214 @@ test('runtime and decision history stay lightweight inside the transcript while 
       contentType: 'image/png',
     })
   }
+})
+
+async function expectToolSummaryAxis(summary: Locator, labelSelector: string) {
+  const offset = await summary.evaluate((element, selector) => {
+    const icon = element.querySelector('.activity-icon')
+    const label = element.querySelector(selector)
+    if (!icon || !label) throw new Error('Missing tool summary icon or label.')
+    const center = (node: Element) => {
+      const { top, height } = node.getBoundingClientRect()
+      return top + height / 2
+    }
+    // The empty inline block measures the first line's cap-height above its baseline.
+    const cap = document.createElement('span')
+    cap.style.cssText = 'display: inline-block; inline-size: 0; block-size: 1cap'
+    label.prepend(cap)
+    const difference = center(cap) - center(icon)
+    cap.remove()
+    return difference
+  }, labelSelector)
+  expect
+    .soft(Math.abs(offset), `${summary} ${labelSelector} center offset`)
+    .toBeLessThanOrEqual(0.5)
+}
+
+test('tool activity summaries disclose individual results in the transcript', async ({
+  openFeedback,
+  application,
+}, info) => {
+  const state = feedbackState()
+  state.discussions[0]!.messages = [
+    {
+      id: 'tool-prompt',
+      role: 'user',
+      memberId: null,
+      recipientId: 'coordinator',
+      content: 'Inspect the project, preview the config change, and check the linked issue.',
+      status: 'complete',
+      createdAt: 1,
+    },
+  ]
+  const records = [
+    {
+      id: 'file-read',
+      label: 'filesystem/read_text_file',
+      args: { path: 'src/config.ts', head: 24 },
+      result: 'export const pageSize = 20;',
+    },
+    {
+      id: 'file-search',
+      label: 'filesystem/search_files',
+      args: { path: 'src', pattern: '*.test.ts' },
+      result: 'src/config.test.ts\nsrc/routing.test.ts',
+    },
+    {
+      id: 'git-status',
+      label: 'git/git_status',
+      args: { repo_path: 'relay' },
+      result: 'On branch main. Working tree clean.',
+    },
+    {
+      id: 'file-edit',
+      label: 'filesystem/edit_file',
+      args: { path: 'src/config.ts', dryRun: true },
+      result: '-export const pageSize = 20;\n+export const pageSize = 25;',
+    },
+    {
+      id: 'shell-test',
+      label: 'builtin/shell',
+      args: { command: 'npm test' },
+      status: 'failed',
+      result: 'config.test.ts: expected 25, received 20\nExit code: 1',
+    },
+    {
+      id: 'mcp-ticket',
+      label: 'plugin_0123456789abcdef/get_issue',
+      args: { issueId: 'DEMO-42' },
+      result: 'DEMO-42: Update the default page size.',
+    },
+  ] satisfies Array<{
+    id: string
+    label: string
+    args: object
+    status?: Activity['status']
+    result: string
+  }>
+  state.activities = records.map((record, position) => ({
+    id: record.id,
+    projectId: 'project',
+    discussionId: 'discussion',
+    runId: 'tool-run',
+    memberId: 'coordinator',
+    label: record.label,
+    detail: '',
+    kind: 'tool',
+    status: 'status' in record ? (record.status ?? 'complete') : 'complete',
+    createdAt: position + 2,
+    toolArguments: JSON.stringify(record.args, null, 2),
+    toolResult: record.result,
+  }))
+  state.toolCatalog = [
+    {
+      id: 'plugin_0123456789abcdef/get_issue',
+      name: 'plugin_0123456789abcdef__get_issue',
+      provider: 'Issue Tracker',
+      defaultPermission: 'ask',
+      mcpPluginId: 'issue-tracker',
+    },
+  ]
+  const page = await openFeedback(state)
+  const nativeWindow = await application.browserWindow(page)
+  const resize = async (width: number, height: number) => {
+    await nativeWindow.evaluate((native, size) => native.setSize(...size), [width, height] as const)
+    await expect
+      .poll(() =>
+        page.evaluate((size) => innerWidth <= size.width && innerHeight <= size.height, {
+          width,
+          height,
+        }),
+      )
+      .toBe(true)
+  }
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(`${name}.png`), scale: 'css', animations: 'disabled' })
+  await resize(1120, 760)
+  await setAppearance(page, 'light')
+  const appearance = page.locator('html')
+  await expect(appearance).toHaveAttribute('data-theme', 'light')
+  const transcript = page.locator('.conversation')
+  const group = transcript.locator('.tool-read-group')
+  const groupSummary = group.locator(':scope > summary')
+  const file = transcript.locator('[data-timeline-id="file-read"]')
+  const fileSummary = file.locator(':scope > summary')
+  const edit = transcript.locator('[data-timeline-id="file-edit"] > summary')
+  const shell = transcript.locator('[data-timeline-id="shell-test"] > summary')
+  const ticket = transcript.locator('[data-timeline-id="mcp-ticket"]')
+  const ticketSummary = ticket.locator(':scope > summary')
+  const fileResult = file.getByText('export const pageSize = 20;', { exact: true })
+  await expect(groupSummary).toContainText('Read files · Searched files · Checked Git status')
+  await expect(group).not.toHaveAttribute('open')
+  await expect(edit).toContainText('Preview edit')
+  await expect(edit).toContainText('src/config.ts')
+  await expect(shell).toContainText('npm test')
+  await expect(shell).toContainText('Failed')
+  await expect(ticketSummary).toContainText('Issue Tracker')
+  await expect(ticketSummary).not.toContainText('plugin_0123456789abcdef')
+  await expectToolSummaryAxis(groupSummary, '.activity-group-label')
+  await expectToolSummaryAxis(shell, '.tool-activity-status')
+  await capture('01-overview')
+  await groupSummary.click()
+  await expect(fileSummary).toContainText('src/config.ts')
+  await expect(transcript.locator('[data-timeline-id="file-search"] > summary')).toContainText(
+    '*.test.ts in src',
+  )
+  await expect(fileResult).toBeHidden()
+  await expectToolSummaryAxis(fileSummary, '.tool-activity-action')
+  await expectToolSummaryAxis(fileSummary, '.tool-activity-target')
+  await capture('02-actions')
+  await fileSummary.press('Enter')
+  await expect(fileResult).toBeVisible()
+  await capture('03-file-detail')
+
+  const git = state.activities[2]!
+  git.status = 'running'
+  await updateFeedback(page, state)
+  await expect(transcript.locator('[data-timeline-id="git-status"] > summary')).toContainText(
+    'Running',
+  )
+  await expect(fileSummary).toBeFocused()
+  await expect(fileResult).toBeVisible()
+  git.status = 'complete'
+  await updateFeedback(page, state)
+  await expect(groupSummary).toBeVisible()
+  await expect(fileResult).toBeVisible()
+  await fileSummary.click()
+
+  await resize(900, 620)
+  const longPath =
+    'src/workspace/conversation/history/fixtures/archived/transcripts/appearance/configuration.ts'
+  state.activities[3]!.toolArguments = JSON.stringify({ path: longPath, dryRun: true })
+  await updateFeedback(page, state)
+  await setAppearance(page, 'dark')
+  await expect(appearance).toHaveAttribute('data-theme', 'dark')
+  const editAction = edit.locator('.tool-activity-action')
+  const editTarget = edit.locator('.tool-activity-target')
+  await expect(editTarget).toHaveText(longPath)
+  const [actionBox, targetBox] = await Promise.all([
+    editAction.boundingBox(),
+    editTarget.boundingBox(),
+  ])
+  if (!actionBox || !targetBox) throw new Error('Missing wrapped tool summary bounds.')
+  expect(targetBox.y).toBeGreaterThanOrEqual(actionBox.y + actionBox.height)
+  await expectToolSummaryAxis(edit, '.tool-activity-action')
+  await expectToolSummaryAxis(ticketSummary, '.tool-activity-actor')
+  await expect(edit).toBeInViewport()
+  await capture('alignment-narrow-dark')
+  await ticketSummary.click()
+  const ticketResult = ticket.getByText('DEMO-42: Update the default page size.', { exact: true })
+  await expect(ticketResult).toBeVisible()
+  await expect(ticket.getByText('plugin_0123456789abcdef/get_issue', { exact: true })).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true)
+  await capture('04-mcp-detail-narrow-dark')
+  state.toolCatalog = []
+  await updateFeedback(page, state)
+  await expect(ticketSummary).toContainText('MCP')
+  await expect(ticketResult).toBeVisible()
+  await nativeWindow.dispose()
 })
 
 test('HITL question choices render flat radio options with scrollable overflow, keyboard preservation, and IME-safe custom submit', async ({
