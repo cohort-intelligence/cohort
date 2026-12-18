@@ -1,19 +1,34 @@
+import { useMemo } from 'react'
 import {
+  BookOpen,
   Check,
   ChevronRight,
   CircleAlert,
   CircleSlash,
+  FilePenLine,
+  FileText,
+  FolderOpen,
+  GitBranch,
+  Globe,
   LoaderCircle,
+  Plug,
+  Search,
   ShieldCheck,
   ShieldX,
+  Terminal,
+  Wrench,
 } from 'lucide-react'
 import type { Activity } from '../../shared/contracts'
 import { ACTIVITY_KIND, ACTIVITY_STATUS } from '../../shared/runtime-values'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
+import { describeToolCall } from './tool-activity'
 
 interface Props {
   activity: Activity
   memberName: string
+  projectPath: string
+  toolProvider?: string
+  showActor?: boolean
   onExpand?(): void
 }
 
@@ -24,38 +39,77 @@ const statusIcons = {
   denied: CircleSlash,
 }
 
-const toolStatusDescriptions = {
-  running: 'Tool running',
-  complete: 'Tool completed',
-  failed: 'Tool failed',
-  denied: 'Tool denied',
+const toolStatuses = { running: 'Running', failed: 'Failed', denied: 'Denied' }
+const toolIcons = {
+  file: FileText,
+  folder: FolderOpen,
+  edit: FilePenLine,
+  search: Search,
+  git: GitBranch,
+  terminal: Terminal,
+  web: Globe,
+  skill: BookOpen,
+  tool: Wrench,
+  mcp: Plug,
 }
 
-export function ActivityItem({ activity, memberName, onExpand }: Props) {
+export function ActivityItem({
+  activity,
+  memberName,
+  projectPath,
+  toolProvider,
+  showActor = true,
+  onExpand,
+}: Props) {
   const approval = activity.kind === ACTIVITY_KIND.approval
   const tool = activity.kind === ACTIVITY_KIND.tool
-  const running = activity.status === ACTIVITY_STATUS.running
+  const { label, status, toolArguments } = activity
+  const running = status === ACTIVITY_STATUS.running
+  const complete = status === ACTIVITY_STATUS.complete
+  const presentation = useMemo(
+    () => (tool ? describeToolCall(label, toolArguments, projectPath, toolProvider) : undefined),
+    [label, projectPath, tool, toolArguments, toolProvider],
+  )
   const { ref, visible: showTime, onContextMenu } = useTimelineTimestamp<HTMLDetailsElement>()
   const Icon = approval
-    ? activity.status === ACTIVITY_STATUS.complete
+    ? complete
       ? ShieldCheck
       : ShieldX
-    : statusIcons[activity.status]
+    : complete && presentation
+      ? toolIcons[presentation.icon]
+      : statusIcons[status]
   return (
     <details
       ref={ref}
-      className={`activity-entry ${activity.status}${approval ? ' approval-record' : ''}`}
+      className={`activity-entry ${activity.status}${approval ? ' approval-record' : ''}${tool ? ' tool-activity-entry' : ''}`}
       data-timeline-id={activity.id}
       onContextMenu={onContextMenu}
       onToggle={(event) => {
         if (event.currentTarget.open) onExpand?.()
       }}
     >
-      <summary aria-description={tool ? toolStatusDescriptions[activity.status] : undefined}>
-        <Icon className={running ? 'activity-spinner' : undefined} size={14} aria-hidden="true" />
-        <span className="activity-entry-label">
-          {memberName} / {activity.label || 'Tool operation'}
-        </span>
+      <summary aria-description={tool && complete ? 'Tool completed' : undefined}>
+        <Icon
+          className={running ? 'activity-icon activity-spinner' : 'activity-icon'}
+          size={14}
+          aria-hidden="true"
+        />
+        {presentation ? (
+          <>
+            <span className="tool-activity-description">
+              <span className="tool-activity-action">{presentation.action}</span>
+              {presentation.target && (
+                <code className="tool-activity-target">{presentation.target}</code>
+              )}
+            </span>
+            {!complete && <span className="tool-activity-status">{toolStatuses[status]}</span>}
+            {showActor && <span className="tool-activity-actor">{memberName}</span>}
+          </>
+        ) : (
+          <span className="activity-entry-label">
+            {memberName} / {activity.label || 'Tool operation'}
+          </span>
+        )}
         {!approval && !tool && activity.status !== ACTIVITY_STATUS.complete && (
           <span className="activity-state">{activity.status}</span>
         )}
@@ -64,6 +118,11 @@ export function ActivityItem({ activity, memberName, onExpand }: Props) {
       </summary>
       {tool ? (
         <dl className="activity-tool-details">
+          <dt>Tool</dt>
+          <dd className="activity-tool-identity">
+            <code>{activity.label || 'Not available.'}</code>
+            <span>{memberName}</span>
+          </dd>
           <dt>Arguments</dt>
           <dd>
             <pre>{activity.toolArguments ?? 'Not available.'}</pre>

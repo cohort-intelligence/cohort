@@ -4,7 +4,9 @@ import { conversationTimeline } from '../../../src/shared/conversation-timeline'
 import {
   activitySections,
   activitySummary,
+  toolReadSummary,
 } from '../../../src/renderer/conversation/activity-groups'
+import { describeToolCall } from '../../../src/renderer/conversation/tool-activity'
 
 function activity(id: string, overrides: Partial<Activity> = {}): Activity {
   return {
@@ -73,7 +75,7 @@ describe('compact conversation activity', () => {
     ])
     expect(
       sections.flatMap((section) =>
-        section.kind === 'activities' ? section.items.map((item) => item.id) : [section.item.id],
+        'items' in section ? section.items.map((item) => item.id) : [section.item.id],
       ),
     ).toEqual([
       'read',
@@ -111,6 +113,78 @@ describe('compact conversation activity', () => {
     expect(activitySummary([activity('denial', { status: 'denied' })]).label).toBe(
       '1 step / includes denied operations',
     )
+  })
+
+  it('only batches adjacent recognized reads from the same Agent and run', () => {
+    const read = {
+      kind: 'tool',
+      runId: 'run',
+      label: 'filesystem/read_text_file',
+    } as const
+    const sections = activitySections(
+      conversationTimeline(
+        [],
+        [
+          activity('first', read),
+          activity('search', { ...read, label: 'filesystem/search_files' }),
+          activity('again', read),
+          activity('other-agent', { ...read, memberId: 'reviewer' }),
+          activity('other-run', { ...read, runId: 'another-run' }),
+          activity('command', { ...read, label: 'builtin/shell' }),
+          activity('unknown', { ...read, label: 'plugin_0123456789abcdef/read_text_file' }),
+        ],
+      ),
+    )
+    expect(
+      sections.map((section) =>
+        'items' in section ? section.items.map(({ id }) => id) : section.item.id,
+      ),
+    ).toEqual([['first', 'search', 'again'], ['other-agent'], ['other-run'], 'command', 'unknown'])
+    const first = sections[0]!
+    expect('items' in first && toolReadSummary(first.items)).toBe(
+      'Read files (2 calls) · Searched files',
+    )
+  })
+
+  it('uses the action and context of known calls without mistaking previews for writes', () => {
+    const root = 'C:\\work\\relay'
+    const args = JSON.stringify({ path: 'c:\\work\\relay\\src\\config.ts', dryRun: true })
+    expect(describeToolCall('filesystem/edit_file', args, root)).toMatchObject({
+      action: 'Preview edit',
+      target: 'src/config.ts',
+    })
+    expect(
+      describeToolCall(
+        'github/pull_request_read',
+        '{"owner":"example","repo":"demo","pullNumber":42,"method":"get_files"}',
+        root,
+      ),
+    ).toMatchObject({ action: 'View PR files', target: 'example/demo#42' })
+    expect(describeToolCall('filesystem/read_text_file', '{"path":"cut...', root)).toMatchObject({
+      action: 'Read file',
+      target: undefined,
+    })
+  })
+
+  it('keeps remote and command summaries bounded to known display fields', () => {
+    expect(
+      describeToolCall(
+        'fetch/fetch',
+        '{"url":"https://user@docs.example.test/guide?token=sample#part"}',
+        '',
+      ),
+    ).toMatchObject({ target: 'docs.example.test/guide' })
+    expect(
+      describeToolCall('builtin/shell', '{"command":"npm test && npm run build"}', ''),
+    ).toMatchObject({ action: 'Run command', target: undefined })
+    expect(
+      describeToolCall(
+        'plugin_0123456789abcdef/read_file',
+        '{"path":"not-a-file"}',
+        '',
+        'Issue Tracker',
+      ),
+    ).toEqual({ icon: 'mcp', action: 'Issue Tracker', target: 'read_file' })
   })
 
   it('retains the optional activity metadata while accepting stored legacy records', () => {

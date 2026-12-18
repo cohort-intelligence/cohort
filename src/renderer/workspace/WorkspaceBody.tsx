@@ -230,6 +230,7 @@ export function renderWorkspaceBody({
                 messages,
                 pendingMessage,
                 activities,
+                toolCatalog: snapshot.toolCatalog,
                 pluginCard: (activity) => (
                   <ConversationPluginCard
                     key={activity.id}

@@ -1,5 +1,6 @@
 import type { Activity } from '../../shared/contracts'
 import { HOST_TOOL } from '../../shared/host-tool-names'
+import { parseToolPreview } from './tool-activity'
 
 export interface ParsedAgentCall {
   kind: 'call' | 'meeting'
@@ -14,18 +15,6 @@ const TEAM_MEETING_LABELS = new Set<string>([HOST_TOOL.teamMeeting, `app/${HOST_
 function collapsePreview(value: string): string {
   const normalized = value.replace(/\s+/g, ' ').trim()
   return normalized.length > 140 ? `${normalized.slice(0, 139).trimEnd()}\u2026` : normalized
-}
-
-function tryParseJsonObject(raw: string | undefined): Record<string, unknown> | null {
-  if (!raw) return null
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null
-  } catch {
-    return null
-  }
 }
 
 function fallbackStringField(raw: string, field: string): string | undefined {
@@ -47,7 +36,7 @@ function fallbackMemberIds(raw: string): string[] {
 export function parseAgentCallActivity(activity: Activity): ParsedAgentCall | null {
   const label = activity.label.trim()
   if (CALL_AGENT_LABELS.has(label)) {
-    const parsed = tryParseJsonObject(activity.toolArguments)
+    const parsed = parseToolPreview(activity.toolArguments)
     const memberId =
       typeof parsed?.memberId === 'string'
         ? parsed.memberId
@@ -74,7 +63,7 @@ export function parseAgentCallActivity(activity: Activity): ParsedAgentCall | nu
     }
   }
   if (TEAM_MEETING_LABELS.has(label)) {
-    const parsed = tryParseJsonObject(activity.toolArguments)
+    const parsed = parseToolPreview(activity.toolArguments)
     const memberIds = Array.isArray(parsed?.memberIds)
       ? parsed.memberIds.filter(
           (item): item is string => typeof item === 'string' && item.length > 0,

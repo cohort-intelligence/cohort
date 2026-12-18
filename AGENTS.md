@@ -247,6 +247,9 @@ even if login, model discovery and chat work.
   streaming ends or the choice is saved. Each card opens independently: updates
   to other cards must not close one the user opened. Keep spacing between cards
   and adjacent replies consistent whether the card is collapsed or expanded.
+  Compact-row icons align with the first text line when targets wrap. The
+  [timeline architecture](docs/architecture.md#conversation-timeline) covers
+  event identity, grouping and disclosure.
 - **Feedback:** keep concise loading, disabled, empty, error and retry states. Failed
   operations retain drafts and selections; prevent duplicate submissions without
   disabling unrelated passive reads or silently replacing user choices.
@@ -289,6 +292,9 @@ not as a routine response to unrelated failures.
   Use real UI captures, not generated mockups, and keep images in session artifacts
   rather than the repository unless requested. Screenshots supplement, not replace,
   validation.
+- Transcript comparisons use matching fixtures and viewport sizes. Checks confirm
+  the applied theme after fixture updates and that affected details are visible
+  above the composer.
 - Use isolated application data, tool homes and synthetic credentials for native
   tests. Real-account/model/public-network smoke checks under `test/smoke/` are opt-in.
 - Playwright file arguments are regex filters. On Windows, use filename patterns

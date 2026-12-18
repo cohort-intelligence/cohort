@@ -21,6 +21,10 @@
   color: var(--text);
 }
 
+.activity-group > summary[hidden] {
+  display: none;
+}
+
 .activity-group > summary::-webkit-details-marker,
 .activity-entry > summary::-webkit-details-marker {
   display: none;
@@ -47,8 +51,106 @@
   margin-bottom: 7px;
 }
 
+.tool-read-group > summary,
+.tool-activity-entry > summary {
+  --tool-activity-line-height: 20px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 28px;
+  padding-block: 4px;
+  line-height: var(--tool-activity-line-height);
+}
+
+.tool-read-group > summary[aria-disabled='true'] {
+  cursor: default;
+}
+
+.tool-read-group .activity-group-label,
+.tool-activity-description {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tool-read-group .activity-group-label,
+.tool-activity-action {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.tool-read-inline,
+.tool-activity-entry,
+.activity-rows > .tool-activity-entry {
+  margin-bottom: 4px;
+}
+
+.tool-read-inline > .activity-rows {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tool-activity-entry > summary:hover .tool-activity-action,
+.tool-read-group > summary:not([aria-disabled='true']):hover .activity-group-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tool-activity-description {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 6px;
+}
+
+.tool-activity-target {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 5px;
+  border-radius: 4px;
+  background: var(--user-bubble);
+  color: var(--text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-activity-actor {
+  max-width: 25%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-activity-status {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.tool-read-group > summary > svg,
 .activity-entry > summary > svg {
   flex-shrink: 0;
+}
+
+.tool-read-group > summary > svg,
+.tool-activity-entry > summary > svg {
+  block-size: var(--tool-activity-line-height);
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  .tool-read-group .activity-group-label,
+  .tool-activity-action,
+  .tool-activity-target,
+  .tool-activity-status,
+  .tool-activity-actor,
+  .tool-activity-entry > summary > .timeline-time {
+    text-box: trim-both cap alphabetic;
+    padding-block: calc((var(--tool-activity-line-height) - 1cap) / 2);
+  }
 }
 
 .activity-entry-label {
@@ -89,6 +191,13 @@
 
 .activity-tool-details pre {
   margin: 0;
+}
+
+.activity-tool-identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
 }
 
 .activity-entry .timeline-time {
