@@ -15,6 +15,8 @@ and this project adheres to
 - Web links in chat are easier to spot with colored text and underlines.
   Agents are prompted to link GitHub PR references when their full HTTPS
   addresses are already available.
+- Chat tool calls show the action and target first. Related reads can share a
+  group, and expanding a call reveals its tool name, arguments, and result.
 
 ## [0.0.3] - 2026-12-18
 
