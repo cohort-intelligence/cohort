@@ -146,7 +146,8 @@ Describe your goal in a discussion to the **Coordinator**:
 
 Full HTTPS addresses and Markdown web links are underlined and use a distinct
 text color. Select a link, then confirm **Open link** to open it in your default
-browser.
+browser. Agents are prompted to link GitHub PR references when their full HTTPS
+addresses are already available.
 
 ### Image links in chat
 
