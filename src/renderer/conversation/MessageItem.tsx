@@ -55,6 +55,7 @@ export const MessageItem = memo(function MessageItem({
     () => ({
       a: ({ href, children, node }) => {
         if (
+          !href ||
           node?.children.some(
             (child) =>
               child.type === 'element' &&
@@ -65,11 +66,15 @@ export const MessageItem = memo(function MessageItem({
         )
           return <>{children}</>
         const link = (
-          <button className="text-link" onClick={() => href && openExternal(href)}>
+          <button
+            type="button"
+            className="text-link message-external-link"
+            onClick={() => openExternal(href)}
+          >
             {children}
           </button>
         )
-        const reference = href && imageReference(href)
+        const reference = imageReference(href)
         return reference ? (
           <ConversationImage
             reference={reference}
