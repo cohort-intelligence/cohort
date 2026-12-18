@@ -332,6 +332,23 @@ layers or selector changes. Workbench layout, files, terminals, syntax and
 overrides remain in their original rule order; Vite resolves these imports at
 build time.
 
+### Conversation timeline
+
+The [renderer](../src/renderer/conversation/ConversationTimeline.tsx) shows the
+selected project, discussion and Agent's
+[messages, reasoning and activities in recorded order](../src/shared/conversation-timeline.ts).
+Each tool call keeps its activity ID as arguments and results arrive. Stable row
+keys preserve focus and open disclosures across updates.
+
+- [Tool summaries](../src/renderer/conversation/tool-activity.ts) show the action
+  and available target using bounded, redacted previews. Unknown MCP tools show
+  the catalog service name (`MCP` when unavailable) and the actual tool name.
+- [Read groups](../src/renderer/conversation/activity-groups.ts) combine adjacent
+  allowlisted reads from the same Agent run. A group of multiple reads can
+  collapse once every call completes. Other calls stay visible as individual rows.
+- [Expanded rows](../src/renderer/conversation/ActivityItem.tsx) show the original
+  tool identity and available argument and result previews.
+
 ## Workspace workbench
 
 [Workbench state](../src/renderer/workbench/useWorkbench.ts) owns the built-in
