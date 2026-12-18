@@ -10,6 +10,12 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Changed
+
+- Web links in chat are easier to spot with colored text and underlines.
+  Agents are prompted to link GitHub PR references when their full HTTPS
+  addresses are already available.
+
 ## [0.0.3] - 2026-12-18
 
 ### Added
