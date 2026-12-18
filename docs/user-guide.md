@@ -142,6 +142,20 @@ Describe your goal in a discussion to the **Coordinator**:
   | `/stop`                            | Project + Instant  | Stops the active user-owned response                                                      |
   | `/<skill-slug> [instructions]`     | Project + Instant  | Explicitly invokes an assigned Skill (uses `/skill:<slug>` when disambiguation is needed) |
 
+### Image links in chat
+
+- PNG, JPEG, and WebP image links use centered thumbnails that fit within 65%
+  of the message column width and 35% of the visible chat history height, up to
+  480 by 270 pixels. Hover over a thumbnail to see its label. Link a local file
+  with Markdown or put its path on a line of its own. Local paths are resolved
+  inside the selected project workspace or the Instant discussion's scratch
+  folder. Remote HTTPS images load only when you click them; ordinary web links
+  still open in your browser.
+- Click an image to open one reusable Workbench preview. **Fit**, **Fit width**,
+  and **100%** let you inspect wide images and long screenshots without changing
+  the chat layout. Images above 20 megapixels or 20 MiB cannot be previewed;
+  Instant scratch files still use their 4 MiB limit.
+
 ## Workbench: Files, Terminal, and Git Diffs
 
 Open **Tools** in the workspace header to launch **Files**, **Terminal**, or

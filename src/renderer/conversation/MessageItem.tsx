@@ -1,12 +1,17 @@
 import { memo, useLayoutEffect, useMemo } from 'react'
 import { ChevronRight } from 'lucide-react'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Message } from '../../shared/contracts'
 import { MESSAGE_KIND, MESSAGE_STATUS } from '../../shared/conversation-values'
 import { AttachmentList } from './AttachmentList'
 import { MarkdownCodePre, MarkdownStreamingContext } from './CodeBlock'
+import { ConversationImage, imageReference } from './ConversationImage'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
+
+function markdownUrl(href: string): string {
+  return imageReference(href)?.kind === 'file' ? href : defaultUrlTransform(href)
+}
 
 interface Props {
   discussionId: string
@@ -48,11 +53,54 @@ export const MessageItem = memo(function MessageItem({
   } = useTimelineTimestamp<HTMLElement>()
   const markdownComponents = useMemo<Components>(
     () => ({
-      a: ({ href, children }) => (
-        <button className="text-link" onClick={() => href && openExternal(href)}>
-          {children}
-        </button>
-      ),
+      a: ({ href, children, node }) => {
+        if (
+          node?.children.some(
+            (child) =>
+              child.type === 'element' &&
+              child.tagName === 'img' &&
+              typeof child.properties.src === 'string' &&
+              imageReference(child.properties.src, true),
+          )
+        )
+          return <>{children}</>
+        const link = (
+          <button className="text-link" onClick={() => href && openExternal(href)}>
+            {children}
+          </button>
+        )
+        const reference = href && imageReference(href)
+        return reference ? (
+          <ConversationImage
+            reference={reference}
+            label={typeof children === 'string' && children !== href ? children : undefined}
+            fallback={link}
+          />
+        ) : (
+          link
+        )
+      },
+      img: ({ src, alt }) => {
+        const reference = src && imageReference(src, true)
+        return reference ? (
+          <ConversationImage reference={reference} label={alt} fallback={alt} />
+        ) : (
+          <img src={src} alt={alt} />
+        )
+      },
+      p: ({ children }) => {
+        const reference =
+          typeof children === 'string' && !/\s/.test(children) && imageReference(children)
+        return (
+          <p>
+            {reference && reference.kind === 'file' ? (
+              <ConversationImage reference={reference} fallback={children} />
+            ) : (
+              children
+            )}
+          </p>
+        )
+      },
       pre: MarkdownCodePre,
     }),
     [openExternal],
@@ -80,7 +128,11 @@ export const MessageItem = memo(function MessageItem({
   const content = (
     <div className="markdown">
       <MarkdownStreamingContext.Provider value={streaming}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={markdownComponents}
+          urlTransform={markdownUrl}
+        >
           {message.content ||
             (streaming
               ? compaction

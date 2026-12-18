@@ -245,6 +245,19 @@ export class SessionFileStore {
     sessionId: string,
     relativePath: string,
   ): Promise<{ path: string; absolutePath: string; content: string; bytes: number }> {
+    const { path, absolutePath, bytes } = await this.readBytes(sessionId, relativePath)
+    if (!isUtf8(bytes) || bytes.includes(0))
+      throw new ToolFailure(
+        `Session file "${path}" is binary and cannot be read as UTF-8 text.`,
+        'SESSION_FILE_BINARY',
+      )
+    return { path, absolutePath, content: bytes.toString('utf8'), bytes: bytes.length }
+  }
+
+  async readBytes(
+    sessionId: string,
+    relativePath: string,
+  ): Promise<{ path: string; absolutePath: string; bytes: Buffer }> {
     const { target, relativePath: normalized } = await this.resolveConfined(
       sessionId,
       relativePath,
@@ -300,18 +313,19 @@ export class SessionFileStore {
           `Session file "${normalized}" exceeds the ${Math.floor(this.limits.maxFileBytes / (1024 * 1024))} MiB file limit.`,
           'SESSION_FILE_TOO_LARGE',
         )
-      const bytes = await handle.readFile()
-      if (!isUtf8(bytes) || bytes.includes(0))
-        throw new ToolFailure(
-          `Session file "${normalized}" is binary and cannot be read as UTF-8 text.`,
-          'SESSION_FILE_BINARY',
-        )
-      return {
-        path: normalized,
-        absolutePath: target,
-        content: bytes.toString('utf8'),
-        bytes: bytes.length,
+      const buffer = Buffer.alloc(fdInfo.size + 1)
+      let length = 0
+      while (length < buffer.length) {
+        const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length)
+        if (!bytesRead) break
+        length += bytesRead
       }
+      if (length !== fdInfo.size)
+        throw new ToolFailure(
+          `Session file "${normalized}" changed while reading. Try again.`,
+          'SESSION_FILE_READ_CHANGED',
+        )
+      return { path: normalized, absolutePath: target, bytes: buffer.subarray(0, length) }
     } finally {
       await handle.close()
     }

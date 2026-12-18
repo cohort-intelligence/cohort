@@ -15,6 +15,7 @@ import {
   type WorkspaceCommand,
   type WorkspaceSnapshot,
 } from '../../shared/contracts'
+import type { ImagePreviewScope, ImageReference } from '../../shared/image-preview'
 import { nextTimelineSequence } from '../../shared/conversation-timeline'
 import {
   type WorkbenchContext,
@@ -58,6 +59,7 @@ import { OperationRegistry } from '../agents/operations'
 import { ProviderStore } from '../providers/store'
 import { SettingsStore } from '../storage/settings-store'
 import { AttachmentStore } from './attachment-store'
+import type { CreateThumbnail } from './image-preview'
 import { emptyState, WorkspaceStore } from './store'
 
 import { PluginLibrary } from '../plugins/plugin-library'
@@ -95,6 +97,7 @@ export class WorkspaceController {
   private readonly models: WorkspaceModels
   private readonly workbench: WorkspaceWorkbench
   private readonly passiveReads = new Set<Promise<unknown>>()
+  private readonly imagePreviewAbort = new AbortController()
   private readonly unsubscribeUpdates?: () => void
   private readonly settingsStore: SettingsStore
   private readonly pluginLibrary: PluginLibrary
@@ -256,11 +259,15 @@ export class WorkspaceController {
       },
     )
 
-    this.attachments = new WorkspaceAttachments(this.attachmentStore, {
-      requireOpen: () => this.requireOpen(),
-      discussion: (id) => this.discussion(id),
-      project: (id) => this.project(id),
-    })
+    this.attachments = new WorkspaceAttachments(
+      this.attachmentStore,
+      {
+        requireOpen: () => this.requireOpen(),
+        discussion: (id) => this.discussion(id),
+        project: (id) => this.project(id),
+      },
+      this.toolServices.sessionFiles,
+    )
 
     this.projects = new WorkspaceProjects(
       {
@@ -332,6 +339,23 @@ export class WorkspaceController {
 
   readAttachment(discussionId: string, attachmentId: string) {
     return this.attachments.readAttachment(discussionId, attachmentId)
+  }
+
+  readImagePreview(
+    scope: ImagePreviewScope,
+    reference: ImageReference,
+    includeOriginal: boolean,
+    createThumbnail: CreateThumbnail,
+  ) {
+    return this.trackPassiveRead(
+      this.attachments.readImagePreview(
+        scope,
+        reference,
+        includeOriginal,
+        createThumbnail,
+        this.imagePreviewAbort.signal,
+      ),
+    )
   }
 
   snapshot(): WorkspaceSnapshot {
@@ -862,6 +886,7 @@ export class WorkspaceController {
   shutdown(): Promise<void> {
     if (this.shutdownPromise) return this.shutdownPromise
     this.closing = true
+    this.imagePreviewAbort.abort()
     this.appUpdates?.stop()
     this.unsubscribeUpdates?.()
     const stoppingAccounts = this.models.stop()

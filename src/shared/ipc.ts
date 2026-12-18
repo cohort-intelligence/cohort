@@ -15,6 +15,7 @@ import {
   fileSelectionSchema,
   imageUploadSchema,
 } from './attachments'
+import { imagePreviewSchema, imagePreviewScopeSchema, imageReferenceSchema } from './image-preview'
 import {
   toolImportCatalogueSchema,
   toolImportPreviewSchema,
@@ -81,6 +82,7 @@ export const IPC = {
   chooseFiles: 'cohort:choose-files',
   importImages: 'cohort:import-images',
   readAttachment: 'cohort:read-attachment',
+  readImagePreview: 'cohort:read-image-preview',
   snapshot: 'cohort:snapshot',
   choosePluginDirectory: 'cohort:choose-plugin-directory',
   previewSkills: 'cohort:preview-skills',
@@ -148,6 +150,7 @@ export const ipcArguments = {
     z.array(imageUploadSchema).min(1).max(ATTACHMENT_LIMITS.count),
   ]),
   readAttachment: z.tuple([identifier, attachmentIdSchema]),
+  readImagePreview: z.tuple([imagePreviewScopeSchema, imageReferenceSchema, z.boolean()]),
 }
 
 interface IpcEndpointDefinition {
@@ -324,6 +327,11 @@ export const ipcEndpoints = {
     channel: IPC.readAttachment,
     args: ipcArguments.readAttachment,
     result: attachmentPreviewSchema,
+  },
+  readImagePreview: {
+    channel: IPC.readImagePreview,
+    args: ipcArguments.readImagePreview,
+    result: imagePreviewSchema,
   },
 } as const satisfies Record<keyof typeof ipcArguments, IpcEndpointDefinition>
 

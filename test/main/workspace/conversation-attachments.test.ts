@@ -7,6 +7,49 @@ import { WorkspaceController } from '../../../src/main/workspace/workspace-contr
 import { controllers, deferred, fixture, idle, invoke } from './controller-fixture'
 
 describe('conversation attachments', () => {
+  it('scopes image previews to the current source and rejects out-of-scope paths', async () => {
+    const f = await fixture()
+    const { scope } = await f.controller.workbenchContext(f.projectId)
+    const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
+    const outside = join(await temporaryDirectory(), 'outside.png')
+    await writeFile(outside, Buffer.alloc(24))
+    const createThumbnail = vi.fn()
+    await expect(
+      f.controller.readImagePreview(
+        request,
+        { kind: 'file', path: outside },
+        false,
+        createThumbnail,
+      ),
+    ).rejects.toThrow('outside this project')
+    await expect(
+      f.controller.readImagePreview(
+        { ...request, sourceId: 'stale-source' },
+        { kind: 'file', path: 'image.png' },
+        true,
+        createThumbnail,
+      ),
+    ).rejects.toThrow('source workspace changed')
+    expect(createThumbnail).not.toHaveBeenCalled()
+  })
+
+  it('rejects oversized dimensions before decoding a linked image', async () => {
+    const f = await fixture()
+    const { scope } = await f.controller.workbenchContext(f.projectId)
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200002000000020000806000000', 'hex')
+    await writeFile(join(f.root, 'oversize.png'), png)
+    const createThumbnail = vi.fn()
+    await expect(
+      f.controller.readImagePreview(
+        { discussionId: f.discussionId, sourceId: scope.sourceId },
+        { kind: 'file', path: 'oversize.png' },
+        false,
+        createThumbnail,
+      ),
+    ).rejects.toThrow('20 megapixels')
+    expect(createThumbnail).not.toHaveBeenCalled()
+  })
+
   it.each(['delegation', 'meeting'] as const)(
     'passes immutable external context to a teammate during %s',
     async (phase) => {

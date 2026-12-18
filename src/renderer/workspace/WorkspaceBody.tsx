@@ -5,6 +5,7 @@ import { COMMAND } from '../../shared/command-types'
 import { isModelConnected } from '../../shared/model-connections'
 import { workspaceContexts } from '../../shared/personal'
 import type { WorkbenchMode } from '../../shared/workbench'
+import { ConversationImages } from '../conversation/ConversationImage'
 import { renderConversationComposer } from '../conversation/ConversationComposer'
 import { renderConversationMessages } from '../conversation/ConversationMessages'
 import { ConversationUpdates } from '../conversation/ConversationUpdates'
@@ -221,59 +222,61 @@ export function renderWorkspaceBody({
           />
         ) : (
           <div className="conversation-history">
-            {renderConversationMessages({
-              project,
-              discussion,
-              member,
-              messages,
-              pendingMessage,
-              activities,
-              pluginCard: (activity) => (
-                <ConversationPluginCard
-                  key={activity.id}
-                  activity={activity}
-                  project={project}
-                  snapshot={snapshot}
-                  archived={discussion.archived}
-                  actions={{
-                    review: pluginPanel.review,
-                    repair: pluginPanel.repair,
-                    panelId: pluginPanel.id,
-                    panelActivityId: review?.activityId,
-                    updateSnapshot,
-                  }}
-                />
-              ),
-              runtimeActivity: (
-                <ProjectActivity
-                  project={project}
-                  runs={snapshot.agentRuns ?? []}
-                  approvals={activeApprovals}
-                  discussions={snapshot.discussions}
-                  open={(origin) => void revealWorkContext(origin)}
-                />
-              ),
-              usage: (
-                <UsageSummary
-                  executions={snapshot.executions}
-                  discussionId={discussion.id}
-                  members={project.team.members}
-                />
-              ),
-              messageArea,
-              rememberScroll: (position) => {
-                if (trackScroll()) rememberScroll(viewKey, position)
-              },
-              openExternal,
-              openAgent,
-              configureAgent,
-              changeDraft: discussion.archived
-                ? undefined
-                : (content) => {
-                    changeDraft(viewKey, draft.trim() ? `${draft}\n\n${content}` : content)
-                    composer.current?.focus()
-                  },
-            })}
+            <ConversationImages.Provider value={workbench.conversationImages}>
+              {renderConversationMessages({
+                project,
+                discussion,
+                member,
+                messages,
+                pendingMessage,
+                activities,
+                pluginCard: (activity) => (
+                  <ConversationPluginCard
+                    key={activity.id}
+                    activity={activity}
+                    project={project}
+                    snapshot={snapshot}
+                    archived={discussion.archived}
+                    actions={{
+                      review: pluginPanel.review,
+                      repair: pluginPanel.repair,
+                      panelId: pluginPanel.id,
+                      panelActivityId: review?.activityId,
+                      updateSnapshot,
+                    }}
+                  />
+                ),
+                runtimeActivity: (
+                  <ProjectActivity
+                    project={project}
+                    runs={snapshot.agentRuns ?? []}
+                    approvals={activeApprovals}
+                    discussions={snapshot.discussions}
+                    open={(origin) => void revealWorkContext(origin)}
+                  />
+                ),
+                usage: (
+                  <UsageSummary
+                    executions={snapshot.executions}
+                    discussionId={discussion.id}
+                    members={project.team.members}
+                  />
+                ),
+                messageArea,
+                rememberScroll: (position) => {
+                  if (trackScroll()) rememberScroll(viewKey, position)
+                },
+                openExternal,
+                openAgent,
+                configureAgent,
+                changeDraft: discussion.archived
+                  ? undefined
+                  : (content) => {
+                      changeDraft(viewKey, draft.trim() ? `${draft}\n\n${content}` : content)
+                      composer.current?.focus()
+                    },
+              })}
+            </ConversationImages.Provider>
             {!atLatest && <ConversationUpdates count={unread.current} jump={jumpToLatest} />}
           </div>
         )}

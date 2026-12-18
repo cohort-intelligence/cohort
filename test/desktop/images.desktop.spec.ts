@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { setAppearance } from '../support/settings'
+import { addWorkspaceTool, setWorkspaceWidth } from '../support/workbench'
 import {
   application,
   chooseComposerAttachment,
@@ -10,9 +14,199 @@ import {
   fixtureWindow,
   waitForMinimumViewport,
   setupWorkspaceSuite,
+  newTopic,
+  project,
 } from '../support/workspace-fixture'
 
 setupWorkspaceSuite()
+
+test('image links resize with both chat dimensions and reuse the right-side preview', async ({}, testInfo) => {
+  await newTopic('Image preview')
+  const base = await page.evaluate(() => window.cohort.bootstrap())
+  const currentProject = base.projects.find((item) => item.id === base.activeProjectId)!
+  const discussion = base.discussions.find((item) => item.title === 'Image preview')!
+  const scope = {
+    discussionId: discussion.id,
+    sourceId: currentProject.workspace?.id ?? currentProject.id,
+  }
+  const filename = 'launch overview.png'
+  const file = join(project, filename)
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 3840
+    canvas.height = 2160
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#182a34'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#6bd6ba'
+    context.fillRect(240, 240, 96, 1680)
+    context.fillStyle = '#f1f5f4'
+    context.font = 'bold 248px sans-serif'
+    context.fillText('Launch overview', 460, 750)
+    context.font = '112px monospace'
+    context.fillText('3840 x 2160  |  DESIGN REVIEW', 464, 1050)
+    context.fillStyle = '#39576a'
+    context.fillRect(464, 1290, 2750, 360)
+    context.fillStyle = '#6bd6ba'
+    context.fillRect(464, 1290, 1800, 360)
+    return canvas.toDataURL()
+  })
+  await writeFile(file, Buffer.from(dataUrl.split(',')[1]!, 'base64'))
+  const local = pathToFileURL(file).href
+  const preview = await page.evaluate(
+    ({ scope, local }) =>
+      window.cohort.readImagePreview(scope, { kind: 'file', path: local }, true),
+    { scope, local },
+  )
+  expect(preview).toMatchObject({ width: 3840, height: 2160, original: dataUrl })
+  expect(
+    await page.evaluate(
+      ({ scope, filename }) =>
+        window.cohort.readImagePreview(scope, { kind: 'file', path: filename }, false),
+      { scope, filename },
+    ),
+  ).toEqual({ width: 3840, height: 2160, thumbnail: preview.thumbnail })
+  const remote = 'https://example.com/artifact/launch.png'
+  const state = interactionState(base)
+  const topic = state.discussions[0]!
+  topic.messages = [
+    {
+      id: 'preview-image-message',
+      role: 'assistant',
+      memberId: topic.memberId,
+      content: `Here is the launch overview.\n\n![Local overview](${local})\n\n[Remote overview](${remote})\n\n[Design notes](https://example.com/notes)`,
+      createdAt: 1,
+      status: 'complete',
+    },
+  ]
+  const fixture = await fixtureWindow(state, [], undefined, {
+    imagePreviews: { [local]: preview, [remote]: preview },
+  })
+  try {
+    await setWorkspaceWidth(fixture, 1350)
+    await setAppearance(fixture, 'light')
+    const localImage = fixture.getByRole('button', { name: 'Preview Local overview', exact: true })
+    const remoteImage = fixture.getByRole('button', {
+      name: 'Preview Remote overview',
+      exact: true,
+    })
+    const tileLayout = (button: Element) => {
+      const thumbnail = button.getBoundingClientRect()
+      const message = button.closest('.markdown')!.getBoundingClientRect()
+      const history = button.closest('.conversation-scroll')!.getBoundingClientRect()
+      return {
+        width: thumbnail.width,
+        height: thumbnail.height,
+        widthShare: thumbnail.width / message.width,
+        heightShare: thumbnail.height / history.height,
+        centerOffset: Math.abs(
+          thumbnail.left + thumbnail.width / 2 - (message.left + message.width / 2),
+        ),
+      }
+    }
+    const remoteReads = () =>
+      fixture.evaluate(
+        (url) =>
+          Reflect.get(window.cohort, 'commands')().filter(
+            (command: { reference?: { url?: string } }) => command.reference?.url === url,
+          ),
+        remote,
+      )
+    const thumbnail = localImage.locator('img')
+    await expect(thumbnail).toBeVisible()
+    const tile = await localImage.evaluate(tileLayout)
+    expect(tile.heightShare).toBeCloseTo(0.35, 3)
+    expect(tile.centerOffset).toBeLessThan(1)
+    await expect
+      .poll(() =>
+        thumbnail.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]),
+      )
+      .toEqual([480, 270])
+    await expect(localImage).toHaveText('')
+    expect(await remoteImage.evaluate(tileLayout)).toMatchObject({
+      width: tile.width,
+      height: tile.height,
+      centerOffset: expect.closeTo(0, 0),
+    })
+    await expect(remoteImage).toHaveText('Load image')
+    await expect(fixture.getByRole('button', { name: 'Design notes', exact: true })).toBeVisible()
+    expect(await remoteReads()).toEqual([])
+    await fixture.screenshot({ path: testInfo.outputPath('01-height-limited-chat-light.png') })
+
+    const normalSize = fixture.viewportSize()!
+    await fixture.setViewportSize({ ...normalSize, height: 1100 })
+    expect(await localImage.evaluate(tileLayout)).toMatchObject({ width: 480, height: 270 })
+    await fixture.setViewportSize({ width: 900, height: 1100 })
+    const narrow = await localImage.evaluate(tileLayout)
+    expect(narrow.widthShare).toBeCloseTo(0.65, 3)
+    expect(narrow.heightShare).toBeLessThan(0.35)
+    expect(narrow.centerOffset).toBeLessThan(1)
+    await fixture.screenshot({ path: testInfo.outputPath('02-width-limited-chat-light.png') })
+    await fixture.setViewportSize(normalSize)
+
+    await addWorkspaceTool(fixture, 'Files')
+    const filter = fixture.getByRole('textbox', { name: 'Filter project files' })
+    await filter.fill('feature')
+    await localImage.press('Enter')
+    const pane = fixture.getByRole('region', { name: 'Image preview', exact: true })
+    const original = pane.getByRole('img', { name: 'Local overview' })
+    await expect(pane).toContainText('3840 × 2160 px')
+    await expect(pane.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect
+      .poll(() => original.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(3840)
+    await expect(filter).toBeHidden()
+    expect((await localImage.evaluate(tileLayout)).centerOffset).toBeLessThan(1)
+    await fixture.screenshot({ path: testInfo.outputPath('03-right-preview-fit-light.png') })
+
+    await setAppearance(fixture, 'dark')
+    await pane.getByRole('button', { name: '100%', exact: true }).click()
+    const viewport = pane.getByLabel('Image viewport')
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollWidth > element.clientWidth))
+      .toBe(true)
+    expect((await original.boundingBox())?.width).toBe(3840)
+    await fixture.screenshot({ path: testInfo.outputPath('04-right-preview-original-dark.png') })
+
+    const placeholder = await remoteImage.evaluate(tileLayout)
+    await remoteImage.click()
+    await expect(pane).toHaveCount(1)
+    await expect(pane.getByRole('img', { name: 'Remote overview' })).toBeVisible()
+    await expect(pane.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await remoteReads()).toHaveLength(1)
+    await expect(remoteImage.locator('img')).toBeVisible()
+    await expect(remoteImage).toHaveText('')
+    expect(await remoteImage.evaluate(tileLayout)).toMatchObject({
+      width: placeholder.width,
+      height: placeholder.height,
+    })
+    await fixture.setViewportSize({ width: 900, height: 620 })
+    await waitForMinimumViewport(fixture)
+    const back = fixture.getByRole('button', { name: 'Back to conversation', exact: true })
+    await expect(back).toBeVisible()
+    await expect(localImage).toBeHidden()
+    await fixture.screenshot({ path: testInfo.outputPath('05-remote-preview-compact-dark.png') })
+    await back.click()
+    await expect(remoteImage).toBeFocused()
+    await expect(pane).toHaveCount(0)
+    const compact = await remoteImage.evaluate(tileLayout)
+    expect(compact.heightShare).toBeCloseTo(0.35, 3)
+    expect(compact.height).toBeLessThan(tile.height)
+    expect(compact.centerOffset).toBeLessThan(1)
+    await fixture.screenshot({ path: testInfo.outputPath('06-short-chat-dark.png') })
+    await setWorkspaceWidth(fixture, 1350)
+    await addWorkspaceTool(fixture, 'Files')
+    await expect(filter).toHaveValue('feature')
+  } finally {
+    await fixture.close()
+  }
+})
 
 test('composer links are validated, scoped, retained on failure and opened only on request', async ({}, testInfo) => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))

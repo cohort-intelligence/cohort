@@ -53,6 +53,7 @@ import { useSettingsNavigation } from './settings/useSettingsNavigation'
 import { loadWorkbenchPreferences } from './workbench/preferences'
 import { useWorkbench } from './workbench/useWorkbench'
 import { ToolPicker, WorkbenchTools } from './workbench/WorkbenchTools'
+import { ImagePreviewHeader } from './workbench/ImagePreviewPane'
 
 export function App({
   initialAppearance,
@@ -131,15 +132,24 @@ export function App({
   const bindTeamDraft = useTeamDraftCache(snapshot)
   const layout = usePaneLayout()
   const agentPanelId = useId()
-  const workbench = useWorkbench({ project, initial: loadedWorkbench.state, report })
+  const view = useWorkspaceView(snapshot, project, ui)
+  const workbench = useWorkbench({
+    project,
+    discussionId: view.discussion?.id,
+    initial: loadedWorkbench.state,
+    report,
+  })
   const workbenchVisible =
-    Boolean((workbench.view.open && workbench.view.tabs.length) || workbench.pendingOpen) &&
-    !projectHomeOpen
+    Boolean(
+      workbench.imagePreview ||
+      (workbench.view.open && workbench.view.tabs.length) ||
+      workbench.pendingOpen,
+    ) && !projectHomeOpen
   const workbenchMode = !workbenchVisible
     ? undefined
     : workbench.dimensions.compact
       ? 'compact'
-      : workbench.view.expanded
+      : workbench.view.expanded && !workbench.imagePreview
         ? 'expanded'
         : 'split'
   const workbenchFullscreen = workbenchMode === 'compact' || workbenchMode === 'expanded'
@@ -189,7 +199,6 @@ export function App({
     [settings.show, settings.changeCategory],
   )
   const [pending, setPending] = useState(false)
-  const view = useWorkspaceView(snapshot, project, ui)
   const {
     projectDiscussions,
     discussion,
@@ -528,7 +537,14 @@ export function App({
             )
           }
           toolHeader={
-            workbenchVisible ? (
+            workbenchVisible && workbench.imagePreview ? (
+              <ImagePreviewHeader
+                image={workbench.imagePreview.image}
+                fullscreen={workbenchFullscreen}
+                close={focus.hideWorkbench}
+                openExternal={openExternal}
+              />
+            ) : workbenchVisible ? (
               <WorkbenchTools
                 workbench={workbench}
                 fullscreen={workbenchFullscreen}
