@@ -15,6 +15,7 @@
   --accent: #f4f4f4;
   --accent-hover: #d8d8d8;
   --on-accent: #111111;
+  --link-text: #9dc2e3;
   --user-text: #ececec;
   --user-bubble: #171717;
   --border-strong: #707070;
@@ -89,6 +90,7 @@
   --accent: #171717;
   --accent-hover: #3b3b3b;
   --on-accent: #ffffff;
+  --link-text: #2d6287;
   --user-text: #1b1b1b;
   --user-bubble: #f4f4f5;
   --border-strong: #858585;
@@ -304,6 +306,7 @@
     --accent: Highlight;
     --accent-hover: Highlight;
     --on-accent: HighlightText;
+    --link-text: LinkText;
     --user-text: CanvasText;
     --user-bubble: Canvas;
   }

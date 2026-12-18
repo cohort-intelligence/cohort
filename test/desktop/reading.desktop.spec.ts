@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
 import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
-import { colorChannels } from '../support/color-contrast'
+import { colorChannels, contrastRatio } from '../support/color-contrast'
 import { openSettings, setAppearance } from '../support/settings'
 import { selectRecentProject } from '../support/project-navigation'
 import { openWorkspaceTool } from '../support/workbench'
@@ -18,6 +18,90 @@ import {
 } from '../support/workspace-fixture'
 
 setupWorkspaceSuite()
+
+test('external conversation links are recognizable before hover and keep their destinations', async ({}, testInfo) => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Review the setup guide'
+  const prTitle = 'PR #42: Update the setup guide'
+  const prUrl = 'https://github.com/example-org/example-repo/pull/42'
+  const guideUrl =
+    'https://example.com/guides/configure-a-shared-development-workspace?section=review-and-merge-your-first-pull-request'
+  const mention = 'The shorthand PR#42 by itself is not a link.'
+  topic.messages = [
+    {
+      id: 'links-prompt',
+      role: 'user',
+      memberId: null,
+      recipientId: topic.memberId,
+      inputSource: 'user',
+      content: 'Which PR changed the setup guide, and where can I read the guide?',
+      status: 'complete',
+      createdAt: 1,
+    },
+    {
+      id: 'links-reply',
+      role: 'assistant',
+      memberId: topic.memberId,
+      content: `The change is in [${prTitle}](${prUrl}).\n\n${guideUrl}\n\n${mention}`,
+      status: 'complete',
+      createdAt: 2,
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    const reply = fixture.locator('[data-timeline-id="links-reply"] .markdown')
+    const labeled = reply.getByRole('button', { name: prTitle, exact: true })
+    const bare = reply.getByRole('button', { name: guideUrl, exact: true })
+    await expect(reply.getByText(mention, { exact: true })).toBeVisible()
+    await expect(reply.getByRole('button')).toHaveCount(2)
+    await expect(reply.locator('svg')).toHaveCount(0)
+
+    await fixture.emulateMedia({ forcedColors: 'none' })
+    for (const [theme, width, height, image] of [
+      ['light', 1160, 680, '01-conversation-links-light.png'],
+      ['dark', 900, 620, '02-conversation-links-dark-narrow.png'],
+    ] as const) {
+      await fixture.setViewportSize({ width, height })
+      await setAppearance(fixture, theme)
+      await expect(fixture.locator('html')).toHaveAttribute('data-theme', theme)
+      await fixture.mouse.move(10, 10)
+      const { link, text, surface } = await bare.evaluate((button) => ({
+        link: getComputedStyle(button).color,
+        text: getComputedStyle(button.closest('.markdown')!).color,
+        surface: getComputedStyle(button.closest('.workspace')!).backgroundColor,
+      }))
+      expect(link).not.toBe(text)
+      expect(contrastRatio(colorChannels(link), colorChannels(surface))).toBeGreaterThanOrEqual(4.5)
+      await expect(labeled).toHaveCSS('color', link)
+      for (const control of [labeled, bare]) {
+        await expect(control).toHaveCSS('text-decoration-line', 'underline')
+      }
+      expect(await reply.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
+        await reply.evaluate((element) => element.clientWidth),
+      )
+      await fixture.screenshot({ path: testInfo.outputPath(image), animations: 'disabled' })
+    }
+
+    await labeled.click()
+    await bare.press('Enter')
+    await expect(bare).toBeFocused()
+    await expect
+      .poll(() =>
+        fixture.evaluate(() =>
+          Reflect.get(window.cohort, 'commands')().filter(
+            (command: { type: string }) => command.type === 'open-url',
+          ),
+        ),
+      )
+      .toEqual([
+        { type: 'open-url', url: prUrl },
+        { type: 'open-url', url: guideUrl },
+      ])
+  } finally {
+    await fixture.close()
+  }
+})
 
 test('reasoning folds into a compact row and consecutive replies keep one nameplate', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
