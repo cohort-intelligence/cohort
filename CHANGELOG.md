@@ -10,13 +10,34 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+## [0.0.3] - 2026-12-18
+
 ### Added
 
-- Chat shows centered, responsive thumbnails for local and HTTPS image links.
-  Open a thumbnail to inspect the original image in Workbench.
+- Chat shows centered, responsive thumbnails for local and HTTPS links to PNG,
+  JPEG, and WebP images. Open a thumbnail to view the original in Workbench
+  with **Fit**, **Fit width**, or **100%**. Remote images load only on request.
+- Preview transparency changes for the composer, approval cards, and slash
+  command menu as you adjust the slider in
+  **Settings → Global → Appearance → Floating surfaces**.
+
+### Changed
+
+- Approval questions show choices directly instead of in a dropdown. Custom
+  answers are retained when switching options or retrying a failed submission.
+- Conversation history and its scrollbar stop above the composer. Edge fades
+  appear only where there is more to scroll, and the slash command menu opens
+  above the composer without shifting the history.
 
 ### Fixed
 
+- Commits and branch switches in the same working directory no longer stop
+  active Agent runs, invalidate pending approvals, or reset discussion context.
+- Refreshing **Git Diffs** also updates the branch picker, changed-file count,
+  and **Files** pane. Edits to unrelated files no longer interrupt the
+  selected diff preview.
+- The Workbench add-tool button stays beside the tabs, and expand and hide
+  controls stay right-aligned, even in narrow panes.
 - The desktop app, release titles, and downloadable installers now use the
   lowercase product name **cohort**.
 
@@ -73,6 +94,7 @@ and this project adheres to
   `team`, and `cross-review` schemes.
 - Licensed under the Apache License, Version 2.0.
 
-[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/cohort-intelligence/cohort/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/cohort-intelligence/cohort/releases/tag/v0.0.1
