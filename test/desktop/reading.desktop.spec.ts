@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
 import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
+import { colorChannels } from '../support/color-contrast'
 import { openSettings, setAppearance } from '../support/settings'
 import { selectRecentProject } from '../support/project-navigation'
 import { openWorkspaceTool } from '../support/workbench'
@@ -598,6 +599,17 @@ test('scroll container stops at the composer top edge, fades conditionally above
 
   const fixture = await fixtureWindow(state)
   try {
+    const media = await fixture.context().newCDPSession(fixture)
+    const setSystemReducedTransparency = (enabled: boolean) =>
+      media.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-transparency', value: enabled ? 'reduce' : 'no-preference' },
+          { name: 'prefers-contrast', value: 'no-preference' },
+          { name: 'forced-colors', value: 'none' },
+        ],
+      })
+    // The hosted macOS runner enables reduced transparency by default.
+    await setSystemReducedTransparency(false)
     const area = fixture.locator('.conversation-scroll')
     const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
     const readLayout = () =>
@@ -776,6 +788,15 @@ test('scroll container stops at the composer top edge, fades conditionally above
     const moreTransparentBg = await slashMenu.evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(moreTransparentBg).not.toBe(slashMetrics.menuBg)
     await capture(fixture, '03d-slash-menu-45pct-light')
+    await setSystemReducedTransparency(true)
+    for (const surface of [slashMenu, fixture.locator('.composer'), approvalCard]) {
+      await expect(surface).toHaveCSS('backdrop-filter', 'none')
+      const background = await surface.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(colorChannels(background)[3] ?? 1).toBe(1)
+    }
+    await setSystemReducedTransparency(false)
+    await expect(slashMenu).toHaveCSS('backdrop-filter', slashMetrics.menuBlur)
+    await expect(slashMenu).toHaveCSS('background-color', moreTransparentBg)
     await composer.press('Escape')
     await composer.fill('')
 
