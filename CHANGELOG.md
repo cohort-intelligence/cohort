@@ -10,6 +10,11 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Added
+
+- Chat shows centered, responsive thumbnails for local and HTTPS image links.
+  Open a thumbnail to inspect the original image in Workbench.
+
 ### Fixed
 
 - The desktop app, release titles, and downloadable installers now use the

@@ -262,28 +262,42 @@ export async function inspectProject(root: string): Promise<ProjectInspection> {
   }
 }
 
-export async function readProjectFile(root: string, path: string): Promise<FileView> {
+export async function readProjectBytes(
+  root: string,
+  path: string,
+  maxBytes: number,
+  tooLarge: string,
+): Promise<Buffer> {
   const absolute = await projectPath(root, path)
   const handle = await open(absolute, 'r')
   try {
     const info = await handle.stat()
     if (!info.isFile()) throw new Error('Select a file, not a directory.')
-    if (info.size > MAX_PREVIEW_BYTES) throw new Error('File previews are limited to 1 MiB.')
-    const buffer = Buffer.alloc(MAX_PREVIEW_BYTES + 1)
+    if (info.size > maxBytes) throw new Error(tooLarge)
+    const buffer = Buffer.alloc(maxBytes + 1)
     let length = 0
     while (length < buffer.length) {
       const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length)
       if (!bytesRead) break
       length += bytesRead
     }
-    if (length > MAX_PREVIEW_BYTES) throw new Error('File previews are limited to 1 MiB.')
-    const content = buffer.subarray(0, length)
-    if (content.includes(0)) throw new Error('Binary files cannot be previewed.')
-    if (!isUtf8(content)) throw new Error('This file is not valid UTF-8 and cannot be previewed.')
-    return { path, content: content.toString('utf8'), language: extname(path).slice(1) || 'text' }
+    if (length > maxBytes) throw new Error(tooLarge)
+    return buffer.subarray(0, length)
   } finally {
     await handle.close()
   }
+}
+
+export async function readProjectFile(root: string, path: string): Promise<FileView> {
+  const content = await readProjectBytes(
+    root,
+    path,
+    MAX_PREVIEW_BYTES,
+    'File previews are limited to 1 MiB.',
+  )
+  if (content.includes(0)) throw new Error('Binary files cannot be previewed.')
+  if (!isUtf8(content)) throw new Error('This file is not valid UTF-8 and cannot be previewed.')
+  return { path, content: content.toString('utf8'), language: extname(path).slice(1) || 'text' }
 }
 
 export async function readProjectDiff(

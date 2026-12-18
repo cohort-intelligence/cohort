@@ -240,4 +240,11 @@ export function registerDesktopIPC({
     return images
   })
   handleEndpoint('readAttachment', (args) => controller.readAttachment(...args))
+  handleEndpoint('readImagePreview', ([scope, reference, includeOriginal]) =>
+    controller.readImagePreview(scope, reference, includeOriginal, (original, width, height) => {
+      const image = nativeImage.createFromDataURL(original)
+      if (image.isEmpty()) throw new Error('This image could not be decoded.')
+      return image.resize({ width, height }).toDataURL()
+    }),
+  )
 }

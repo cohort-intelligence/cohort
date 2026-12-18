@@ -1,5 +1,7 @@
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
+
 export async function readResponseBody(
-  response: Response,
+  response: { body: ReadableStream<Uint8Array> | NodeReadableStream<Uint8Array> | null },
   limit: number,
   errors: { empty: string; tooLarge: string },
 ): Promise<Buffer> {

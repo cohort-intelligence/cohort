@@ -5,6 +5,7 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  container-type: size;
 }
 .conversation-scroll {
   flex: 1;
@@ -435,6 +436,33 @@
 }
 .markdown img {
   max-width: 100%;
+}
+.conversation-image {
+  display: grid;
+  inline-size: min(65%, 35cqb * 16 / 9, 480px);
+  margin-inline: auto;
+  gap: 4px;
+}
+.conversation-image > button {
+  position: relative;
+  inline-size: 100%;
+  min-inline-size: 0;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+}
+.conversation-image > button > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: scale-down;
+}
+.conversation-image-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--muted);
 }
 .composer-wrap {
   --composer-inline-padding: 36px;

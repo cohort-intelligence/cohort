@@ -4,6 +4,7 @@ import { WORKBENCH_LIMITS } from '../../shared/workbench'
 import { PaneResizeHandle } from '../workspace/PaneResizeHandle'
 import { FilesPane } from './FilesPane'
 import { GitDiffsPane } from './GitDiffsPane'
+import { ImagePreviewPane } from './ImagePreviewPane'
 import type { Workbench } from './useWorkbench'
 
 const TerminalHost = lazy(() =>
@@ -29,10 +30,11 @@ export function WorkbenchPanel({
   refresh(): Promise<boolean>
   report(message: string): void
 }) {
-  const { id, context, view } = workbench
+  const { id, context, view, imagePreview } = workbench
+  const toolsVisible = visible && !imagePreview
   const gitContext = context ?? workbench.displayContext
   const terminalVisible = (tabId: string, directoryKey: string): boolean =>
-    visible &&
+    toolsVisible &&
     directoryKey === workbench.directoryKey &&
     view.active === tabId &&
     view.tabs.some((tab) => tab.id === tabId && tab.kind === 'terminal')
@@ -48,7 +50,10 @@ export function WorkbenchPanel({
           resize={(width) => workbench.change((previous) => ({ ...previous, width }))}
         />
       )}
-      {!context && (
+      {visible && imagePreview && (
+        <ImagePreviewPane key={imagePreview.id} image={imagePreview.image} />
+      )}
+      {!context && !imagePreview && (
         <div className="workbench-empty-note" role={workbench.contextError ? 'alert' : 'status'}>
           {workbench.contextError ?? 'Resolving the selected workspace...'}
           {workbench.contextError && (
@@ -65,14 +70,14 @@ export function WorkbenchPanel({
             role="tabpanel"
             aria-labelledby={`${id}-tab-${tab.id}`}
             className="workbench-tool-panel"
-            hidden={!visible || view.active !== tab.id}
+            hidden={!toolsVisible || view.active !== tab.id}
           >
             {project && context && (
               <FilesPane
                 project={project}
                 context={context}
                 view={tab}
-                visible={visible && view.active === tab.id}
+                visible={toolsVisible && view.active === tab.id}
                 change={(update) =>
                   workbench.changeFiles(context.scope.directoryKey, tab.id, update)
                 }
@@ -91,14 +96,14 @@ export function WorkbenchPanel({
             role="tabpanel"
             aria-labelledby={`${id}-tab-${tab.id}`}
             className="workbench-tool-panel"
-            hidden={!visible || view.active !== tab.id}
+            hidden={!toolsVisible || view.active !== tab.id}
           >
             {gitContext && (
               <GitDiffsPane
                 project={project}
                 context={gitContext}
                 view={tab}
-                visible={visible && view.active === tab.id}
+                visible={toolsVisible && view.active === tab.id}
                 workspacePicker={workspacePicker}
                 change={(update) =>
                   workbench.changeGit(gitContext.scope.directoryKey, tab.id, update)
@@ -128,7 +133,7 @@ export function WorkbenchPanel({
             role="tabpanel"
             aria-labelledby={`${id}-tab-${tab.id}`}
             className="workbench-tool-panel"
-            hidden={!visible || view.active !== tab.id}
+            hidden={!toolsVisible || view.active !== tab.id}
           >
             <div
               className="workbench-empty-note"

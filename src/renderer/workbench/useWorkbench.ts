@@ -25,9 +25,11 @@ import {
 import { fileAncestors } from './file-tree'
 import { useElementWidth } from './useElementWidth'
 import { isPersonal } from '../../shared/personal'
+import type { ImageSelection } from '../conversation/ConversationImage'
 
 interface Options {
   project: Project | undefined
+  discussionId?: string
   initial: WorkbenchPreferences
   report(message: string): void
 }
@@ -37,7 +39,7 @@ export interface TerminalCloseRequest {
   intent: 'close' | 'restart'
 }
 
-export function useWorkbench({ project, initial, report }: Options) {
+export function useWorkbench({ project, discussionId, initial, report }: Options) {
   const id = useId()
   const [workspaceRef, available] = useElementWidth()
   const [preferences, setPreferences] = useState(initial)
@@ -70,6 +72,30 @@ export function useWorkbench({ project, initial, report }: Options) {
   const sourceKey = project
     ? `${project.id}\0${project.workspace?.id ?? project.id}\0${projectDirectory(project)}`
     : ''
+  const sourceId = project?.workspace?.id ?? project?.id
+  const imageScope = useMemo(
+    () => (discussionId && sourceKey && sourceId ? { discussionId, sourceId } : null),
+    [discussionId, sourceKey, sourceId],
+  )
+  const [selectedImage, setSelectedImage] = useState<{
+    scope: NonNullable<typeof imageScope>
+    id: string
+    image: ImageSelection
+  } | null>(null)
+  const imagePreview = selectedImage?.scope === imageScope ? selectedImage : null
+  const conversationImages = useMemo(
+    () =>
+      imageScope && {
+        scope: imageScope,
+        open(image: ImageSelection) {
+          setSelectedImage({ scope: imageScope, id: crypto.randomUUID(), image })
+        },
+      },
+    [imageScope],
+  )
+  useEffect(() => {
+    setSelectedImage((previous) => (previous?.scope === imageScope ? previous : null))
+  }, [imageScope])
   const context = resolved.key === sourceKey ? resolved.context : null
   const displayContext =
     context ??
@@ -319,6 +345,7 @@ export function useWorkbench({ project, initial, report }: Options) {
       reportRef.current('Open a folder or worktree to use Files and Git Diffs.')
       return
     }
+    setSelectedImage(null)
     if (project)
       setIntent({ key: sourceKey, id: crypto.randomUUID(), tool, ...(path ? { path } : {}) })
   }
@@ -383,6 +410,8 @@ export function useWorkbench({ project, initial, report }: Options) {
     contextError: resolved.key === sourceKey ? resolved.error : null,
     retryContext: () => setRetry((previous) => previous + 1),
     view,
+    imagePreview,
+    conversationImages,
     dimensions,
     sessions: Object.values(sessions),
     terminalErrors,
@@ -397,6 +426,10 @@ export function useWorkbench({ project, initial, report }: Options) {
     revealFiles: (path?: string) => open('files', path),
     revealGitDiffs: () => open('git-diffs'),
     hide: () => {
+      if (imagePreview) {
+        setSelectedImage(null)
+        if (!dimensions.compact) return
+      }
       setIntent(null)
       change((previous) => ({ ...previous, open: false }))
     },

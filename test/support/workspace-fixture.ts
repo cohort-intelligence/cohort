@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { gitArguments, gitEnvironment } from '../../src/main/projects/git-safety'
 import type { Attachment } from '../../src/shared/attachments'
+import type { ImagePreview } from '../../src/shared/image-preview'
 import { INPUT_MESSAGE_ID_SEPARATOR } from '../../src/shared/conversation-timeline'
 import {
   type Discussion,
@@ -339,6 +340,7 @@ export async function fixtureWindow(
     diff?: string
     retainSnapshot?: boolean
     attachments?: { attachment: Attachment; content: string }[]
+    imagePreviews?: Record<string, ImagePreview>
     fileContents?: Record<string, string>
     unavailableRecents?: string[]
     personalCreationError?: string
@@ -385,6 +387,7 @@ export async function fixtureWindow(
       JSON.parse(sessionStorage.getItem('renderer-fixture-attachments') ?? ${JSON.stringify(JSON.stringify(options.attachments ?? []))})
         .map((entry) => [entry.attachment.id, entry])
     );
+    const imagePreviews = ${JSON.stringify(options.imagePreviews ?? {})};
     let nextAttachmentId = 1;
     let selection = { paths: [], attachments: [] };
     const fileChoices = [];
@@ -456,6 +459,13 @@ export async function fixtureWindow(
         const entry = attachmentEntries.get(id);
         if (!entry) throw new Error('Fixture attachment is unavailable.');
         return entry;
+      },
+      readImagePreview: async (scope, reference, includeOriginal) => {
+        commands.push({ type: 'read-image', reference, includeOriginal });
+        const key = reference.kind === 'file' ? reference.path : reference.url;
+        if (!Object.hasOwn(imagePreviews, key)) throw new Error('Fixture image preview is unavailable.');
+        const { original, ...thumbnail } = imagePreviews[key];
+        return includeOriginal ? { ...thumbnail, original } : thumbnail;
       },
       setSendError: (value) => { sendError = value; },
       setPersonalCreationError: (value) => { personalCreationError = value; },

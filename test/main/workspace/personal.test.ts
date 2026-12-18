@@ -273,6 +273,39 @@ describe('Instant conversations without a workspace', () => {
     expect(f.controller.snapshot().projects).toEqual([])
   })
 
+  it('only previews local images from the active Instant discussion scratch folder', async () => {
+    const f = await personalFixture()
+    const first = await f.controller.command({
+      type: 'create-discussion',
+      projectId: PERSONAL_SPACE_ID,
+    })
+    const discussionId = first.discussions[0]!.id
+    const scratch = new StoragePaths(f.directory).sessionScratch(
+      toolSessionId(PERSONAL_SPACE_ID, discussionId),
+    )
+    await mkdir(scratch, { recursive: true })
+    const path = join(scratch, 'diagram.png')
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+    await writeFile(path, Buffer.from(png, 'base64'))
+    const scope = { discussionId, sourceId: PERSONAL_SPACE_ID }
+    const image = { kind: 'file', path } as const
+    await expect(
+      f.controller.readImagePreview(scope, image, true, (original) => original),
+    ).resolves.toMatchObject({ width: 1, height: 1, original: `data:image/png;base64,${png}` })
+
+    const second = await f.controller.command({ type: 'start-instant' })
+    const other = second.discussions.find((item) => item.id !== discussionId)!
+    await expect(
+      f.controller.readImagePreview(
+        { ...scope, discussionId: other.id },
+        image,
+        false,
+        (original) => original,
+      ),
+    ).rejects.toThrow('cannot contain')
+  })
+
   it('sends actual image blobs without a workspace and isolates attachments by personal chat', async () => {
     const f = await personalFixture()
     f.harness.models[0]!.supportsVision = true

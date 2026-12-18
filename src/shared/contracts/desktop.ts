@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { type Attachment, type FileSelection, type ImageUpload } from '../attachments'
+import type { ImagePreview, ImagePreviewScope, ImageReference } from '../image-preview'
 
 import {
   type PluginCheck,
@@ -77,5 +78,10 @@ export interface DesktopBridge {
     attachment: Attachment
     content: string
   }>
+  readImagePreview(
+    scope: ImagePreviewScope,
+    reference: ImageReference,
+    includeOriginal: boolean,
+  ): Promise<ImagePreview>
   subscribe(listener: (snapshot: WorkspaceSnapshot) => void): () => void
 }

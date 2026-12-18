@@ -97,6 +97,8 @@ const bridge: DesktopBridge = {
   importImages: (discussionId, files) => invokeEndpoint('importImages', discussionId, files),
   readAttachment: (discussionId, attachmentId) =>
     invokeEndpoint('readAttachment', discussionId, attachmentId),
+  readImagePreview: (scope, reference, includeOriginal) =>
+    invokeEndpoint('readImagePreview', scope, reference, includeOriginal),
   subscribe: (listener) => subscribeEvent('snapshot', listener),
 }
 
