@@ -623,24 +623,24 @@ dialog.source-workspace-dialog {
 .source-workspace-dialog .workspace-path {
   overflow-wrap: anywhere;
 }
-.source-workspace-tabs {
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  overflow-x: auto;
-  gap: 3px;
-  margin-top: 16px;
-  padding: 4px;
+.source-workspace-surface {
   background: var(--acrylic-glass-float);
   backdrop-filter: var(--composer-blur);
   border: 1px solid var(--glass-border);
   border-radius: 12px;
-  box-shadow: var(--glass-pill-shadow);
+}
+.source-workspace-tabs {
+  display: flex;
+  overflow-x: auto;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--glass-divider);
 }
 .source-workspace-tabs > button {
-  flex: none;
-  min-height: 28px;
-  padding: 4px 10px;
+  flex: 1 0 0;
+  min-inline-size: max-content;
+  min-height: 30px;
+  padding: 4px 12px;
   border-color: transparent;
   background: transparent;
   color: var(--muted);
@@ -652,9 +652,39 @@ dialog.source-workspace-dialog {
   color: var(--text);
 }
 .source-workspace-tabs > button[aria-selected='true'] {
-  border-color: var(--glass-border-strong);
+  border-color: var(--glass-border);
   background: var(--raised);
   color: var(--text);
+}
+.source-workspace-surface > [role='tabpanel'] {
+  padding: 16px;
+  min-width: 0;
+}
+.source-workspace-surface > [role='tabpanel'] > :last-child {
+  margin-bottom: 0;
+}
+.source-workspace-surface select {
+  width: 100%;
+}
+@supports (appearance: base-select) {
+  .source-workspace-surface select,
+  .source-workspace-surface select::picker(select) {
+    appearance: base-select;
+  }
+  .source-workspace-surface select {
+    align-items: center;
+    padding-inline: 12px 16px;
+  }
+  .source-workspace-surface select::picker-icon {
+    color: var(--muted);
+  }
+  .source-workspace-surface select::picker(select) {
+    max-height: min(280px, 50dvh);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--text);
+  }
 }
 @media (forced-colors: active) {
   .source-workspace-tabs > button[aria-selected='true'] {

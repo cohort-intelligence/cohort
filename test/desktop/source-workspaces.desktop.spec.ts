@@ -399,12 +399,18 @@ test('workspace tabs use acrylic in both themes and switch to a solid surface on
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       const dialog = await picker()
       const tabs = dialog.getByRole('tablist', { name: 'Workspace actions' })
+      const surface = dialog.locator('.source-workspace-surface')
+      await expect(surface.getByRole('tablist')).toBeVisible()
+      const panel = surface.getByRole('tabpanel', { name: 'Choose workspace' })
+      await expect(panel).toBeVisible()
+      for (const select of await panel.getByRole('combobox').all())
+        await expect(select).toHaveCSS('padding-inline-end', '16px')
       const readAlpha = async () => {
-        const color = await tabs.evaluate((element) => getComputedStyle(element).backgroundColor)
+        const color = await surface.evaluate((element) => getComputedStyle(element).backgroundColor)
         return colorChannels(color)[3] ?? 1
       }
       await expect.poll(readAlpha).toBeLessThan(1)
-      await expect(tabs).not.toHaveCSS('backdrop-filter', 'none')
+      await expect(surface).not.toHaveCSS('backdrop-filter', 'none')
       await expect.poll(() => tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await dialog.screenshot({ path: info.outputPath(`01-choose-workspace-${theme}.png`) })
       if (theme === 'dark') {
@@ -418,7 +424,7 @@ test('workspace tabs use acrylic in both themes and switch to a solid surface on
 
       await emulateTransparency('reduce')
       await expect.poll(readAlpha).toBe(1)
-      await expect(tabs).toHaveCSS('backdrop-filter', 'none')
+      await expect(surface).toHaveCSS('backdrop-filter', 'none')
       if (theme === 'dark')
         await dialog.screenshot({ path: info.outputPath('04-solid-fallback-dark.png') })
       await page.keyboard.press('Escape')

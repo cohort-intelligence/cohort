@@ -78,36 +78,36 @@ export function SourceWorkspaceDialog({
           </div>
         </>
       ) : (
-        <>
-          <div
-            className="source-workspace-tabs"
-            role="tablist"
-            aria-label="Workspace actions"
-            onKeyDown={navigateTabs}
-          >
-            {workspaceTabs.map(([value, label]) => (
-              <button
-                key={value}
-                id={`${tabId}-${value}-tab`}
-                type="button"
-                role="tab"
-                aria-selected={mode === value}
-                aria-controls={`${tabId}-${value}-panel`}
-                tabIndex={mode === value ? 0 : -1}
-                disabled={busy}
-                onClick={() => setMode(value)}
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit(true)
+          }}
+        >
+          <fieldset disabled={busy}>
+            <div className="source-workspace-surface">
+              <div
+                className="source-workspace-tabs"
+                role="tablist"
+                aria-label="Workspace actions"
+                onKeyDown={navigateTabs}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              submit(true)
-            }}
-          >
-            <fieldset disabled={busy}>
+                {workspaceTabs.map(([value, label]) => (
+                  <button
+                    key={value}
+                    id={`${tabId}-${value}-tab`}
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === value}
+                    aria-controls={`${tabId}-${value}-panel`}
+                    tabIndex={mode === value ? 0 : -1}
+                    disabled={busy}
+                    onClick={() => setMode(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               {workspaceTabs.map(([value]) => (
                 <div
                   key={value}
@@ -119,67 +119,67 @@ export function SourceWorkspaceDialog({
                   {mode === value && renderSourceWorkspaceFields({ project, form })}
                 </div>
               ))}
-              <div className="actions modal-actions">
-                {conflictCommand ? (
-                  <>
-                    <button type="button" autoFocus onClick={() => changeOpen(false)}>
-                      Close
-                    </button>
-                    <button type="button" className="primary" onClick={forceCheckout}>
-                      {busy ? 'Working...' : 'Force checkout'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" onClick={() => changeOpen(false)}>
-                      Cancel
-                    </button>
-                    {mode === 'select' &&
-                      path === project.path &&
-                      projectDirectory(project) !== project.path && (
-                        <button type="button" onClick={() => openWorktree(project.path)}>
-                          Open local folder without checkout
-                        </button>
-                      )}
-                    {mode === 'branch' && (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          if (event.currentTarget.form?.reportValidity()) submit(false)
-                        }}
-                      >
-                        Create branch
+            </div>
+            <div className="actions modal-actions">
+              {conflictCommand ? (
+                <>
+                  <button type="button" autoFocus onClick={() => changeOpen(false)}>
+                    Close
+                  </button>
+                  <button type="button" className="primary" onClick={forceCheckout}>
+                    {busy ? 'Working...' : 'Force checkout'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => changeOpen(false)}>
+                    Cancel
+                  </button>
+                  {mode === 'select' &&
+                    path === project.path &&
+                    projectDirectory(project) !== project.path && (
+                      <button type="button" onClick={() => openWorktree(project.path)}>
+                        Open local folder without checkout
                       </button>
                     )}
-                    {existingOccupied && mode === 'worktree' ? (
-                      <button
-                        type="button"
-                        className="primary"
-                        onClick={() => openWorktree(existingOccupied.path)}
-                      >
-                        Open existing worktree
-                      </button>
-                    ) : (
-                      <button type="submit" className="primary">
-                        {busy
-                          ? 'Working...'
-                          : mode === 'select'
-                            ? occupied && path === project.path
-                              ? 'Open existing worktree'
-                              : path === project.path
-                                ? 'Use local branch'
-                                : 'Use worktree'
-                            : mode === 'branch'
-                              ? 'Create and switch'
-                              : 'Create worktree'}
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            </fieldset>
-          </form>
-        </>
+                  {mode === 'branch' && (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        if (event.currentTarget.form?.reportValidity()) submit(false)
+                      }}
+                    >
+                      Create branch
+                    </button>
+                  )}
+                  {existingOccupied && mode === 'worktree' ? (
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() => openWorktree(existingOccupied.path)}
+                    >
+                      Open existing worktree
+                    </button>
+                  ) : (
+                    <button type="submit" className="primary">
+                      {busy
+                        ? 'Working...'
+                        : mode === 'select'
+                          ? occupied && path === project.path
+                            ? 'Open existing worktree'
+                            : path === project.path
+                              ? 'Use local branch'
+                              : 'Use worktree'
+                          : mode === 'branch'
+                            ? 'Create and switch'
+                            : 'Create worktree'}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </fieldset>
+        </form>
       )}
     </dialog>
   )
