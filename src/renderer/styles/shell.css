@@ -610,85 +610,110 @@ dialog.source-workspace-dialog {
   white-space: normal;
   margin: auto;
   font-size: 13px;
+  padding: 0;
+  overflow: hidden;
 }
 .source-workspace-dialog::backdrop {
   background: var(--modal-scrim);
 }
-.source-workspace-dialog fieldset {
-  border: 0;
-  padding: 0;
-  margin: 16px 0 0;
-  min-width: 0;
+.source-workspace-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: inherit;
 }
-.source-workspace-dialog .workspace-path {
-  overflow-wrap: anywhere;
-}
-.source-workspace-surface {
-  background: var(--acrylic-glass-float);
-  backdrop-filter: var(--composer-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: 12px;
-}
-.source-workspace-tabs {
-  display: flex;
-  overflow-x: auto;
-  gap: 4px;
-  padding: 6px;
+.source-workspace-header {
+  padding: 16px 22px 12px;
   border-bottom: 1px solid var(--glass-divider);
 }
-.source-workspace-tabs > button {
-  flex: 1 0 0;
-  min-inline-size: max-content;
-  min-height: 30px;
-  padding: 4px 12px;
-  border-color: transparent;
-  background: transparent;
+.source-workspace-header h2 {
+  margin: 0 0 4px;
+}
+.source-workspace-header .workspace-path {
+  margin: 0;
   color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-.source-workspace-tabs > button:hover:not(:disabled):not([aria-selected='true']) {
-  background: var(--glass-hover);
-  color: var(--text);
+.source-workspace-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 22px;
 }
-.source-workspace-tabs > button[aria-selected='true'] {
-  border-color: var(--glass-border);
-  background: var(--raised);
-  color: var(--text);
+.source-workspace-body h3 {
+  margin: 0 0 12px;
 }
-.source-workspace-surface > [role='tabpanel'] {
-  padding: 16px;
+.source-workspace-body fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
   min-width: 0;
 }
-.source-workspace-surface > [role='tabpanel'] > :last-child {
+.source-workspace-body > :last-child,
+.source-workspace-body fieldset > :last-child {
   margin-bottom: 0;
 }
-.source-workspace-surface select {
+.source-workspace-choices {
+  display: grid;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+}
+.source-workspace-choices > button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+  white-space: normal;
+}
+.source-workspace-choices > button:first-child {
+  border-start-start-radius: 9px;
+  border-start-end-radius: 9px;
+}
+.source-workspace-choices > button:last-child {
+  border-end-start-radius: 9px;
+  border-end-end-radius: 9px;
+}
+.source-workspace-choices > button + button {
+  border-top: 1px solid var(--glass-divider);
+}
+.source-workspace-choices > button:focus-visible {
+  outline-offset: -2px;
+}
+.source-workspace-choices > button > svg {
+  color: var(--muted);
+}
+.source-workspace-footer {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--glass-divider);
+}
+.source-workspace-back {
+  margin-inline-end: auto;
+}
+.source-workspace-body select {
   width: 100%;
 }
 @supports (appearance: base-select) {
-  .source-workspace-surface select,
-  .source-workspace-surface select::picker(select) {
+  .source-workspace-body select,
+  .source-workspace-body select::picker(select) {
     appearance: base-select;
   }
-  .source-workspace-surface select {
+  .source-workspace-body select {
     align-items: center;
     padding-inline: 12px 16px;
   }
-  .source-workspace-surface select::picker-icon {
+  .source-workspace-body select::picker-icon {
     color: var(--muted);
   }
-  .source-workspace-surface select::picker(select) {
+  .source-workspace-body select::picker(select) {
     max-height: min(280px, 50dvh);
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--raised);
     color: var(--text);
-  }
-}
-@media (forced-colors: active) {
-  .source-workspace-tabs > button[aria-selected='true'] {
-    border-color: Highlight;
   }
 }
 .separator {

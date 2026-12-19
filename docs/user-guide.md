@@ -249,9 +249,9 @@ worktrees), the **Choose source workspace** selector stays visible at the
 top-left of the workspace header across conversations, collapsed navigation, and
 Workbench views. Instant discussions never show this selector.
 
-The selector opens a dialog with **Choose workspace**, **New branch**, and
-**New worktree** tabs. Use Left/Right or Home/End to switch tabs from the
-keyboard.
+The selector opens a list of three actions: **Choose workspace**, **New
+branch**, and **New worktree**. Choose an action to open its form. **Back**
+returns to the list without clearing the form.
 
 - **Local folder:** Checks out an existing local branch in the project's
   original directory, preserving uncommitted edits when safe and protecting
