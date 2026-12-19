@@ -19,10 +19,10 @@ permissions, Finder `PATH`, and installed-app smoke checks), see
 
 ## Commands
 
-| Platform                | Package and install locally | Package artifact only (CI / no install) |
-| ----------------------- | --------------------------- | --------------------------------------- |
-| **Windows (`win-x64`)** | `npm run pack:win-x64`      | `npm run pack:win-x64 -- --no-install`  |
-| **macOS (`darwin`)**    | `npm run pack:mac`          | `npm run pack:mac -- --no-install`      |
+| Platform                | Package only (default) | Package and install locally         |
+| ----------------------- | ---------------------- | ----------------------------------- |
+| **Windows (`win-x64`)** | `npm run pack:win-x64` | `npm run pack:win-x64 -- --install` |
+| **macOS (`darwin`)**    | `npm run pack:mac`     | `npm run pack:mac -- --install`     |
 
 Each run executes the same serialized pipeline:
 
@@ -38,11 +38,12 @@ Each run executes the same serialized pipeline:
    across restart, and clean shutdown—no model prompts or account required).
 5. Produces the verified artifact (NSIS `.exe` on Windows, `.zip` + `.app` on
    macOS) and `snapshot.json` under `dist/releases/`.
-6. Unless `--no-install` is passed, cleanly quits recognized running cohort
-   instances, updates the per-user installation (`%LOCALAPPDATA%\Programs\cohort`
-   on Windows or `~/Applications/cohort.app` on macOS) with rollback backup,
-   re-runs the smoke test on the installed copy, and removes older verified
-   snapshots.
+6. Quits running copies from older verified snapshots. With `--install`, it
+   also quits recognized installed copies, updates the per-user installation
+   (`%LOCALAPPDATA%\Programs\cohort` on Windows or `~/Applications/cohort.app`
+   on macOS) with a rollback backup, and re-runs the smoke test on the installed
+   copy. By default, the installed app is untouched.
+7. Removes older verified snapshots for the target platform.
 
 ## Output layout and data isolation
 
@@ -61,7 +62,7 @@ dist/releases/
 - Packaging includes the current working tree (marking `-dirty` in `snapshot.json`
   when uncommitted changes exist) and never commits, tags, or pushes.
 - Pass `--version <semver>` (for example,
-  `npm run pack:win-x64 -- --no-install --version 0.2.0-feat-demo.202612071530.g7dac11`)
+  `npm run pack:win-x64 -- --version 0.2.0-feat-demo.202612071530.g7dac11`)
   to override the packaged app version via `electron-builder` without modifying
   [package.json](../package.json) or marking the snapshot dirty.
 - Installed copies use `%APPDATA%\Cohort\` (Windows) or

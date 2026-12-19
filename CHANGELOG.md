@@ -27,6 +27,8 @@ and this project adheres to
   addresses are already available.
 - Chat tool calls show the action and target first. Related reads can share a
   group, and expanding a call reveals its tool name, arguments, and result.
+- Desktop packaging no longer replaces the installed app by default. Append
+  `-- --install` to the Windows or macOS packaging command to also install it.
 
 ## [0.0.3] - 2026-12-18
 
