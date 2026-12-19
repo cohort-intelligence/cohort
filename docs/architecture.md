@@ -399,6 +399,17 @@ Missing Git has a centered install/retry state; hooks, signing and external
 diff/filter execution stay disabled. See [Git Diffs](user-guide.md#git-diffs)
 for user-facing behavior and limits.
 
+Git Diffs branch publication and pushes use the same scoped Git write lock.
+The main process resolves Git's default remote from effective configuration
+without contacting the remote. The renderer asks for a choice only without a
+default. Before sending, main revalidates the resolved or selected destination,
+branch and commit, then pushes one explicit ref from isolated Git metadata
+using the source object directory.
+The transport supports HTTPS, SSH and local bare repositories without running
+workspace-configured helper commands. Git uses the user's non-interactive
+credentials. Local tracking updates only after the remote update is confirmed;
+an interrupted send requires a remote status check before retrying.
+
 [TerminalManager](../src/main/terminal/terminal-manager.ts) owns sessions by trusted
 webContents ID, canonical directory and logical tab ID, not branch/HEAD, selected discussion or
 renderer-provided cwd/environment. Prepare creates metadata without executing

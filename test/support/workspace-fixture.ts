@@ -641,6 +641,7 @@ export async function fixtureWindow(
         } else if (command.type === 'respond') {
           snapshot.approvals = snapshot.approvals.filter((item) => item.id !== command.approvalId);
         } else if (command.type === 'refresh') {
+          if (gitRefreshFailure) throw new Error(gitRefreshFailure);
         } else if (
           command.type === 'save-appearance' ||
           command.type === 'save-transparency' ||

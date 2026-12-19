@@ -73,6 +73,7 @@ interface ParsedGitSnapshot {
 function parseGitSnapshotInternal(context: WorkbenchContext, output: string): ParsedGitSnapshot {
   let branch: string | null = null
   let head: string | null = null
+  let upstream: GitReadySnapshot['upstream']
   const staged: GitChange[] = []
   const changes: GitChange[] = []
   const stagedFingerprint: string[] = []
@@ -89,6 +90,18 @@ function parseGitSnapshotInternal(context: WorkbenchContext, output: string): Pa
     if (record.startsWith('# branch.head ')) {
       const value = record.slice(14)
       branch = value === '(detached)' ? null : value
+      continue
+    }
+    if (record.startsWith('# branch.upstream ')) {
+      upstream = { name: record.slice(18), ahead: null, behind: null }
+      continue
+    }
+    if (upstream && record.startsWith('# branch.ab ')) {
+      const counts = /^# branch\.ab \+(\d+) -(\d+)$/.exec(record)
+      const ahead = Number(counts?.[1])
+      const behind = Number(counts?.[2])
+      if (Number.isSafeInteger(ahead) && Number.isSafeInteger(behind))
+        upstream = { name: upstream.name, ahead, behind }
       continue
     }
     if (record.startsWith('# ')) continue
@@ -173,6 +186,7 @@ function parseGitSnapshotInternal(context: WorkbenchContext, output: string): Pa
       state: 'ready',
       branch,
       head,
+      ...(upstream ? { upstream } : {}),
       revision: createHash('sha256').update(output).digest('hex'),
       stagedRevision,
       staged,
@@ -199,7 +213,7 @@ function gitReadEnvironment(): NodeJS.ProcessEnv {
   return { ...gitEnvironment(), LC_ALL: 'C' }
 }
 
-async function verifyGitRoot(context: WorkbenchContext): Promise<void> {
+export async function verifyGitRoot(context: WorkbenchContext): Promise<void> {
   const root = await runGit(context.directory, ['rev-parse', '--show-toplevel'], {
     env: gitReadEnvironment(),
     safeArgs: baseGitArguments(),
@@ -218,6 +232,7 @@ async function readGitStatusOutput(
     'status',
     '--porcelain=v2',
     '--branch',
+    '--ahead-behind',
     '-z',
     '--untracked-files=all',
     ...(paths?.length ? ['--', ...paths] : []),
@@ -265,9 +280,17 @@ async function runGitMutation(
 ): Promise<string> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await runGit(directory, args, options)
+      return await runGit(directory, args, {
+        ...options,
+        env: { ...(options?.env ?? gitEnvironment()), LC_ALL: 'C' },
+      })
     } catch (error) {
-      if (attempt >= 3 || !isTransientIndexLock(error)) throw error
+      if (!isTransientIndexLock(error)) throw error
+      if (attempt >= 3)
+        throw new Error(
+          'Git is using the index (index.lock). Wait for the other Git operation to finish, then try again.',
+          { cause: error },
+        )
       await new Promise<void>((resolve) => setTimeout(resolve, 50))
     }
   }
@@ -465,6 +488,7 @@ export async function mutateGit(
   validate: () => void = () => {},
 ): Promise<void> {
   const mutation = gitMutationSchema.parse(input)
+  const expected = snapshotCache.get(cacheKey(context.directory, mutation.revision))
   const snapshot =
     mutation.action === 'commit'
       ? await currentStagedSnapshot(context, mutation.revision, mutation.stagedRevision)
@@ -502,11 +526,28 @@ export async function mutateGit(
     )
     return
   }
-  const group = mutation.action === 'stage' ? snapshot.changes : snapshot.staged
+  const groupName = mutation.action === 'stage' ? 'changes' : 'staged'
+  const group = snapshot[groupName]
+  const live = snapshotCache.get(cacheKey(context.directory, snapshot.revision))
+  const targets = new Set(mutation.paths)
+  if (
+    (!expected && snapshot.revision !== mutation.revision) ||
+    (expected && (expected.head !== snapshot.head || expected.branch !== snapshot.branch)) ||
+    (mutation.all &&
+      (targets.size !== group.length || group.some((change) => !targets.has(change.path))))
+  )
+    throw new Error(
+      'The selected Git changes changed. Refresh and review the list before trying again.',
+    )
   const paths = new Set<string>()
   for (const path of mutation.paths) {
     const change = group.find((item) => item.path === path)
-    if (!change) throw new Error('The selected files changed. Refresh before staging or unstaging.')
+    const key = entryKey(groupName, path)
+    if (
+      !change ||
+      (expected && expected.entries.get(key)?.fingerprint !== live?.entries.get(key)?.fingerprint)
+    )
+      throw new Error('The selected files changed. Refresh before staging or unstaging.')
     paths.add(change.path)
     if (change.status === 'R' && change.previousPath) paths.add(change.previousPath)
   }

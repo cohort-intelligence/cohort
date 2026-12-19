@@ -19,6 +19,7 @@ export function WorkbenchPanel({
   fullscreen,
   workspacePicker,
   refresh,
+  refreshGit,
   report,
 }: {
   project: Project | undefined
@@ -28,6 +29,7 @@ export function WorkbenchPanel({
   fullscreen: boolean
   workspacePicker?(branch: string | null | undefined): ReactNode
   refresh(): Promise<boolean>
+  refreshGit(): Promise<void>
   report(message: string): void
 }) {
   const { id, context, view, imagePreview } = workbench
@@ -108,7 +110,7 @@ export function WorkbenchPanel({
                 change={(update) =>
                   workbench.changeGit(gitContext.scope.directoryKey, tab.id, update)
                 }
-                refresh={refresh}
+                refresh={refreshGit}
                 retryContext={workbench.retryContext}
                 report={report}
                 terminal={() => workbench.open('terminal')}

@@ -5,16 +5,19 @@ import { promisify } from 'node:util'
 const execute = promisify(execFile)
 const gitNull = process.platform === 'win32' ? 'NUL' : devNull
 
-export function gitEnvironment(): NodeJS.ProcessEnv {
+export function gitEnvironment({ useUserConfig = false } = {}): NodeJS.ProcessEnv {
   const env = { ...process.env }
   for (const name of Object.keys(env)) {
-    if (name.startsWith('GIT_')) delete env[name]
+    if ((process.platform === 'win32' ? name.toUpperCase() : name).startsWith('GIT_'))
+      delete env[name]
   }
   return {
     ...env,
-    GIT_CONFIG_GLOBAL: gitNull,
-    GIT_CONFIG_SYSTEM: gitNull,
-    GIT_CONFIG_NOSYSTEM: '1',
+    ...(!useUserConfig && {
+      GIT_CONFIG_GLOBAL: gitNull,
+      GIT_CONFIG_SYSTEM: gitNull,
+      GIT_CONFIG_NOSYSTEM: '1',
+    }),
     GIT_TERMINAL_PROMPT: '0',
     GIT_OPTIONAL_LOCKS: '0',
   }

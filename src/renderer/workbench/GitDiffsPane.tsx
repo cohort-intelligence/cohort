@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import {
+  AlertCircle,
   Check,
   Copy,
   Download,
@@ -22,13 +23,30 @@ import {
   sameWorkbenchScope,
   type WorkbenchContext,
   type WorkbenchGitTab,
+  type WorkbenchScope,
 } from '../../shared/workbench'
+import { GitBranchActions } from './GitBranchActions'
 import { GitChangeList, groupLabels, statusLabels } from './GitChangeList'
 import { GitDiffPreview } from './GitDiffPreview'
 import './git-diffs.css'
 
 function isStaleScopeError(message: string): boolean {
   return /source workspace changed|working directory changed/i.test(message)
+}
+
+interface GitActionIssue {
+  message: string
+  recovery?: 'refresh' | 'terminal' | 'retry'
+  retry?: { mutation: GitMutation; scope: WorkbenchScope }
+}
+
+function refreshIssue(error: unknown, applied?: string | null): GitActionIssue {
+  const detail = errorMessage(error).replace(
+    /^Error invoking remote method 'cohort:command': Error: /,
+    '',
+  )
+  const message = `Refresh failed: ${detail}`
+  return { message: applied ? `${applied} ${message}` : message, recovery: 'refresh' }
 }
 
 export function GitDiffsPane({
@@ -49,7 +67,7 @@ export function GitDiffsPane({
   visible: boolean
   workspacePicker?(branch: string | null | undefined): ReactNode
   change(update: (previous: WorkbenchGitTab) => WorkbenchGitTab): void
-  refresh(): Promise<boolean>
+  refresh(): Promise<void>
   retryContext?(): void
   terminal(): void
   report(message: string): void
@@ -60,7 +78,7 @@ export function GitDiffsPane({
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [readError, setReadError] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<GitActionIssue | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
@@ -84,6 +102,7 @@ export function GitDiffsPane({
   }
   const [generation, reload] = useState(0)
   const message = useRef<HTMLTextAreaElement>(null)
+  const controlColumn = useRef<HTMLDivElement>(null)
   const current =
     snapshot &&
     snapshot.scope.projectId === context.scope.projectId &&
@@ -103,14 +122,27 @@ export function GitDiffsPane({
       ? diff
       : null
   const conflicted = ready?.changes.some((file) => file.conflicted) ?? false
+  const writesBlocked =
+    busy || !scopeCurrent || refreshing || Boolean(readError) || actionError?.recovery === 'refresh'
+  const waitingForBranchScope = Boolean(
+    ready &&
+    project?.workspace &&
+    (ready.branch !== project.workspace.branch || ready.head !== project.workspace.head),
+  )
 
-  const syncProject = (revision: string): void => {
+  const showRefreshError = (error: unknown): void => {
+    setActionError((previous) => previous ?? refreshIssue(error))
+  }
+
+  const syncProject = (revision: string, isCurrent: () => boolean): void => {
     if (syncingRef.current || syncedRevisionRef.current === revision) return
     syncedRevisionRef.current = revision
     syncingRef.current = true
     void refreshRef
       .current()
-      .catch(() => {})
+      .catch((error: unknown) => {
+        if (isCurrent()) showRefreshError(error)
+      })
       .finally(() => {
         syncingRef.current = false
       })
@@ -122,8 +154,9 @@ export function GitDiffsPane({
     setRefreshing(true)
     try {
       await refreshRef.current()
-    } catch {
-      // Still reload Git Diffs directly if project refresh fails.
+      setActionError((previous) => (previous?.recovery === 'refresh' ? null : previous))
+    } catch (error) {
+      setActionError(refreshIssue(error, actionError?.recovery === 'refresh' ? success : null))
     } finally {
       retryContextRef.current?.()
       reload((value) => value + 1)
@@ -195,7 +228,7 @@ export function GitDiffsPane({
               next.head !== (currentProject.workspace?.head ?? null) ||
               changedCount !== currentProject.changes.length)
           if ((previousRevision !== null && previousRevision !== next.revision) || diverged)
-            syncProject(next.revision)
+            syncProject(next.revision, isCurrent)
         }
         if (isCurrent()) setReadError(null)
       } catch (error) {
@@ -205,7 +238,9 @@ export function GitDiffsPane({
         if (isStaleScopeError(detail) && scopeRecoveryRef.current !== context.scope.sourceId) {
           scopeRecoveryRef.current = context.scope.sourceId
           retryContextRef.current?.()
-          void refreshRef.current().catch(() => {})
+          void refreshRef.current().catch((error: unknown) => {
+            if (isCurrent()) showRefreshError(error)
+          })
           return
         }
         setReadError(detail)
@@ -237,59 +272,86 @@ export function GitDiffsPane({
     generation,
   ])
 
-  const mutate = async (mutation: GitMutation): Promise<void> => {
-    if (busyRef.current) return
+  const startWrite = (): boolean => {
+    if (busyRef.current || writesBlocked) return false
     readEpoch.current++
     busyRef.current = true
     setBusy(true)
     setReadError(null)
     setActionError(null)
     setSuccess(null)
+    return true
+  }
+  const finishWrite = (): void => {
+    busyRef.current = false
+    setBusy(false)
+  }
+
+  const mutate = async (mutation: GitMutation): Promise<void> => {
+    if (!startWrite()) return
     try {
       await window.cohort.git.mutate(context.scope, mutation)
     } catch (error) {
-      setActionError(errorMessage(error))
-      busyRef.current = false
-      setBusy(false)
+      const message = errorMessage(error).replace(
+        /^Error invoking remote method 'cohort:git-mutate': Error: /,
+        '',
+      )
+      const recovery = message.includes('index.lock')
+        ? 'retry'
+        : /changed|refresh|changing/i.test(message)
+          ? 'refresh'
+          : 'terminal'
+      setActionError({
+        message,
+        recovery,
+        ...(recovery === 'retry' ? { retry: { mutation, scope: context.scope } } : {}),
+      })
+      finishWrite()
       reload((value) => value + 1)
       return
     }
+    let updated: string
     if (mutation.action === 'commit') {
       change((previous) => ({
         ...previous,
         message: previous.message === mutation.message ? '' : previous.message,
       }))
-      setSuccess('Committed staged changes locally.')
+      updated = 'Committed staged changes locally.'
     } else {
       const group = mutation.action === 'stage' ? 'staged' : 'changes'
       change((previous) =>
         previous.path && mutation.paths.includes(previous.path) ? { ...previous, group } : previous,
       )
+      const verb = mutation.action === 'stage' ? 'Staged' : 'Unstaged'
+      updated =
+        mutation.paths.length === 1
+          ? `${verb} ${mutation.paths[0]!.split('/').at(-1)}.`
+          : `${verb} ${mutation.paths.length} files.`
     }
+    setSuccess(updated)
     try {
-      if (!(await refresh()))
-        setActionError(
-          'Git was updated, but the project could not refresh. Refresh Git Diffs before the next operation.',
-        )
+      await refresh()
     } catch (error) {
-      setActionError(`Git was updated, but the project could not refresh: ${errorMessage(error)}`)
+      setActionError(refreshIssue(error, updated))
     } finally {
       lastRevisionRef.current = null
-      busyRef.current = false
-      setBusy(false)
+      finishWrite()
       reload((value) => value + 1)
     }
   }
 
   const commit = (): void => {
-    if (busyRef.current) return
+    if (busyRef.current || writesBlocked) return
     if (!view.message.trim()) {
-      setActionError('Enter a commit message before committing.')
+      setActionError({ message: 'Enter a commit message before committing.' })
       message.current?.focus()
     } else if (!ready?.staged.length) {
-      setActionError('Stage at least one change before committing.')
+      setActionError({ message: 'Stage at least one change before committing.' })
     } else if (conflicted) {
-      setActionError('Resolve the merge conflicts in Terminal or your editor before committing.')
+      setActionError({
+        message: 'Resolve the merge conflicts in Terminal or your editor before committing.',
+        recovery: 'terminal',
+      })
     } else
       void mutate({
         action: 'commit',
@@ -302,7 +364,33 @@ export function GitDiffsPane({
 
   return (
     <section className="git-diffs" aria-label="Git Diffs">
-      <div className="git-context-bar">
+      <GitBranchActions
+        snapshot={ready}
+        visible={visible}
+        disabled={writesBlocked || waitingForBranchScope}
+        start={startWrite}
+        finish={finishWrite}
+        refresh={() => void refreshAll()}
+        refreshControl={
+          <button
+            type="button"
+            className={`icon-button${refreshing ? ' refreshing' : ''}`}
+            aria-label="Refresh Git Diffs"
+            title="Refresh Git Diffs"
+            aria-busy={refreshing || undefined}
+            disabled={busy || refreshing}
+            onClick={() => void refreshAll()}
+          >
+            <RefreshCw size={15} />
+          </button>
+        }
+        terminal={terminal}
+        complete={(message, notice) => {
+          setSuccess(message)
+          setActionError(notice ? { message: notice, recovery: 'terminal' } : null)
+          reload((value) => value + 1)
+        }}
+      >
         {workspacePicker ? (
           workspacePicker(ready ? (ready.branch ?? 'Detached HEAD') : undefined)
         ) : (
@@ -311,29 +399,38 @@ export function GitDiffsPane({
             {ready ? (ready.branch ?? 'Detached HEAD') : 'Source control'}
           </span>
         )}
-        <button
-          type="button"
-          className={`icon-button${refreshing ? ' refreshing' : ''}`}
-          aria-label="Refresh Git Diffs"
-          title="Refresh Git Diffs"
-          aria-busy={refreshing || undefined}
-          disabled={busy || refreshing}
-          onClick={() => void refreshAll()}
-        >
-          <RefreshCw size={15} />
-        </button>
-      </div>
+      </GitBranchActions>
       {readError && (
         <p className="git-error error" role="alert">
           {readError}
         </p>
       )}
       {actionError && (
-        <p className="git-error error" role="alert">
-          {actionError}
-        </p>
+        <div className="git-action-issue git-error error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <p>{actionError.message}</p>
+          {actionError.recovery === 'retry' &&
+          actionError.retry &&
+          sameWorkbenchScope(actionError.retry.scope, context.scope) ? (
+            <button
+              type="button"
+              disabled={writesBlocked}
+              onClick={() => actionError.retry && void mutate(actionError.retry.mutation)}
+            >
+              Retry
+            </button>
+          ) : actionError.recovery === 'terminal' ? (
+            <button type="button" onClick={terminal}>
+              Open Terminal
+            </button>
+          ) : actionError.recovery ? (
+            <button type="button" disabled={busy || refreshing} onClick={() => void refreshAll()}>
+              Refresh
+            </button>
+          ) : null}
+        </div>
       )}
-      {success && (
+      {success && actionError?.recovery !== 'refresh' && (
         <p className="git-success" role="status">
           <Check size={14} />
           {success}
@@ -387,7 +484,7 @@ export function GitDiffsPane({
       ) : (
         ready && (
           <div className="git-diffs-content">
-            <div className="git-control-column" aria-busy={busy}>
+            <div ref={controlColumn} className="git-control-column" aria-busy={busy}>
               <form
                 className="git-commit-form"
                 onSubmit={(event) => {
@@ -427,11 +524,7 @@ export function GitDiffsPane({
                   type="submit"
                   className="primary git-commit-button"
                   disabled={
-                    busy ||
-                    !scopeCurrent ||
-                    !view.message.trim() ||
-                    !ready.staged.length ||
-                    conflicted
+                    writesBlocked || !view.message.trim() || !ready.staged.length || conflicted
                   }
                 >
                   <GitCommitHorizontal size={16} />
@@ -452,10 +545,17 @@ export function GitDiffsPane({
                   group={group}
                   files={ready[group]}
                   view={view}
-                  disabled={busy || !scopeCurrent || conflicted}
+                  disabled={writesBlocked || conflicted}
+                  visible={visible && scopeCurrent}
+                  scrollContainer={controlColumn}
                   select={(group, path) => change((previous) => ({ ...previous, group, path }))}
-                  mutate={(action, paths) => {
-                    void mutate({ action, paths, revision: ready.revision })
+                  mutate={(action, paths, all) => {
+                    void mutate({
+                      action,
+                      paths,
+                      revision: ready.revision,
+                      ...(all ? { all } : {}),
+                    })
                   }}
                 />
               ))}

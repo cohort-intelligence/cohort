@@ -203,10 +203,28 @@ discussion or connecting a Provider):
 ### Git Diffs
 
 - Groups changes into **Changes** (working tree) and **Staged Changes** (index)
-  with unified line-numbered diffs and per-file or group stage/unstage controls.
+  with unified line-numbered diffs. Right-click a file to stage or unstage it
+  without switching the current preview, or right-click a group heading to
+  stage or unstage the entire group. The `+` and `−` shortcuts still work.
 - Write a commit message and choose **Commit staged changes** (`Ctrl/Cmd+Enter`)
-  to commit only staged contents. There is no automatic stage-all, amend, or
-  push; repository hooks and commit signing are not run.
+  to commit only staged contents. There is no automatic stage-all, amend, or push.
+- Choose **Publish Branch** or **Push** in the Git Diffs header or the branch
+  right-click menu. If Git determines the remote, the button sends the branch
+  immediately. Git uses the branch's push remote, the push default, the branch's
+  remote, a sole remote, or `origin`, in that order. The remote picker opens
+  when Git has no default.
+- Publishing sets the upstream. Pushing to a separate push remote keeps the
+  existing upstream. Only committed changes are sent; neither action pulls,
+  force-pushes, or creates a PR.
+- Git Diffs shows why an action stopped and what to do next. If Git is busy
+  with another operation, wait for it to finish and choose **Retry**. If Git
+  applied a change but the view could not refresh, choose **Refresh** to
+  update the view without repeating the change. If Git did not confirm a push,
+  **Check remote** verifies its result before offering a retry.
+  Use Terminal to resolve divergent history, authenticate, or use remotes that
+  need custom push mappings, mirroring, transport, repository hooks (including
+  Git LFS), or signing.
+  Git Diffs does not run local hooks or sign commits or pushes.
 - Staging, unstaging, and committing work while an Agent is running without
   interrupting the run or closing Terminals. Status refreshes every 3 seconds
   while visible and on window focus.

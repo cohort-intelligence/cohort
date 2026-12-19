@@ -67,6 +67,8 @@ const bridge: DesktopBridge = {
     status: (scope) => invokeEndpoint('gitStatus', scope),
     diff: (scope, selection, revision) => invokeEndpoint('gitDiff', scope, selection, revision),
     mutate: (scope, mutation) => invokeEndpoint('gitMutate', scope, mutation),
+    remoteTargets: (scope, branch) => invokeEndpoint('gitRemoteTargets', scope, branch),
+    sendBranch: (scope, request) => invokeEndpoint('gitSendBranch', scope, request),
   },
   terminal: {
     listFontFamilies: async () => {

@@ -118,7 +118,7 @@ export function ToolPicker({
                   terminal: personal
                     ? 'Interactive shell in your home folder'
                     : 'Interactive project shell',
-                  'git-diffs': 'Review, stage and commit changes',
+                  'git-diffs': 'Review, stage, commit and push changes',
                 }[tool]
               }
             </small>

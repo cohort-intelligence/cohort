@@ -363,6 +363,12 @@ export function renderWorkspaceBody({
             ? command({ type: COMMAND.refresh, projectId: project.id })
             : Promise.resolve(false)
         }
+        refreshGit={async () => {
+          if (!project) throw new Error('No project is selected.')
+          updateSnapshot(
+            await window.cohort.command({ type: COMMAND.refresh, projectId: project.id }),
+          )
+        }}
         report={report}
       />
     </div>

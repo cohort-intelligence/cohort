@@ -48,6 +48,12 @@ import {
   gitSelectionSchema,
   gitSnapshotSchema,
 } from './git-diffs'
+import {
+  gitRemoteBranchSchema,
+  gitRemoteRequestSchema,
+  gitRemoteResultSchema,
+  gitRemotePlanSchema,
+} from './git-remote'
 
 export const IPC = {
   bootstrap: 'cohort:bootstrap',
@@ -68,6 +74,8 @@ export const IPC = {
   gitStatus: 'cohort:git-status',
   gitDiff: 'cohort:git-diff',
   gitMutate: 'cohort:git-mutate',
+  gitRemoteTargets: 'cohort:git-remote-targets',
+  gitSendBranch: 'cohort:git-send-branch',
   terminalAccessibility: 'cohort:terminal-accessibility',
   terminalPrepare: 'cohort:terminal-prepare',
   terminalStart: 'cohort:terminal-start',
@@ -131,6 +139,8 @@ export const ipcArguments = {
   gitStatus: z.tuple([workbenchScopeSchema]),
   gitDiff: z.tuple([workbenchScopeSchema, gitSelectionSchema, z.string().length(64)]),
   gitMutate: z.tuple([workbenchScopeSchema, gitMutationSchema]),
+  gitRemoteTargets: z.tuple([workbenchScopeSchema, gitRemoteBranchSchema]),
+  gitSendBranch: z.tuple([workbenchScopeSchema, gitRemoteRequestSchema]),
   terminalAccessibility: z.tuple([]),
   terminalPrepare: z.tuple([workbenchScopeSchema, workbenchTabIdSchema]),
   terminalStart: z.tuple([z.string().uuid(), terminalSizeSchema]),
@@ -271,6 +281,16 @@ export const ipcEndpoints = {
   gitStatus: { channel: IPC.gitStatus, args: ipcArguments.gitStatus, result: gitSnapshotSchema },
   gitDiff: { channel: IPC.gitDiff, args: ipcArguments.gitDiff, result: gitDiffSchema },
   gitMutate: { channel: IPC.gitMutate, args: ipcArguments.gitMutate, result: undefined },
+  gitRemoteTargets: {
+    channel: IPC.gitRemoteTargets,
+    args: ipcArguments.gitRemoteTargets,
+    result: gitRemotePlanSchema,
+  },
+  gitSendBranch: {
+    channel: IPC.gitSendBranch,
+    args: ipcArguments.gitSendBranch,
+    result: gitRemoteResultSchema,
+  },
   terminalAccessibility: {
     channel: IPC.terminalAccessibility,
     args: ipcArguments.terminalAccessibility,
