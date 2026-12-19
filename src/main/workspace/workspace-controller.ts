@@ -714,6 +714,10 @@ export class WorkspaceController {
     return this.workbench.gitSendBranch(...args)
   }
 
+  gitUpdateUpstream(...args: Parameters<WorkspaceWorkbench['gitUpdateUpstream']>) {
+    return this.workbench.gitUpdateUpstream(...args)
+  }
+
   hasActiveWork(): boolean {
     return (
       this.operations.size > 0 ||

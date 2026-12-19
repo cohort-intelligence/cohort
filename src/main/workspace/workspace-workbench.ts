@@ -16,11 +16,18 @@ import type {
   GitRemotePlan,
   GitRemoteRequest,
   GitRemoteResult,
+  GitUpstreamRequest,
+  GitUpstreamResult,
 } from '../../shared/git-remote'
 import { pathIdentity } from '../projects/source-workspaces'
 import { readProjectFile } from '../projects/project-files'
 import { mutateGit, readGitDiff, readGitSnapshot } from '../projects/git-diffs'
-import { readGitRemoteTargets, sendGitBranch } from '../projects/git-remote'
+import {
+  hasSeparateGitPush,
+  readGitRemoteTargets,
+  sendGitBranch,
+  updateGitUpstream,
+} from '../projects/git-remote'
 import type { WorkspaceSources } from './workspace-sources'
 
 interface WorkspaceWorkbenchHost {
@@ -113,6 +120,13 @@ export class WorkspaceWorkbench {
       (async () => {
         const context = await this.resolveWorkbenchScope(scope)
         const snapshot = await readGitSnapshot(context)
+        if (
+          snapshot.state === 'ready' &&
+          snapshot.branch &&
+          snapshot.upstream &&
+          (await hasSeparateGitPush(context.directory, snapshot.branch))
+        )
+          snapshot.separatePush = true
         await this.resolveWorkbenchScope(scope)
         return snapshot
       })(),
@@ -171,6 +185,31 @@ export class WorkspaceWorkbench {
         return this.sources.mutateGit(context.directory, () =>
           sendGitBranch(context, request, this.gitScopeValidation(project, scope)),
         )
+      })(),
+    )
+  }
+
+  gitUpdateUpstream(
+    scope: WorkbenchScope,
+    request: GitUpstreamRequest,
+  ): Promise<GitUpstreamResult> {
+    this.host.requireOpen()
+    this.host.repositoryProject(scope.projectId)
+    return this.host.track(
+      (async () => {
+        const context = await this.resolveWorkbenchScope(scope)
+        const project = this.host.project(scope.projectId)
+        const result = await this.sources.mutateGit(
+          context.directory,
+          () => updateGitUpstream(context, request, this.gitScopeValidation(project, scope)),
+          { fastForward: request.action === 'pull' },
+        )
+        if (result.status === 'done' && result.head !== request.head) {
+          await this.sources.scan(project)
+          this.host.publish()
+          if (project.scanError) return { ...result, refreshError: project.scanError }
+        }
+        return result
       })(),
     )
   }

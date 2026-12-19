@@ -53,6 +53,8 @@ import {
   gitRemoteRequestSchema,
   gitRemoteResultSchema,
   gitRemotePlanSchema,
+  gitUpstreamRequestSchema,
+  gitUpstreamResultSchema,
 } from './git-remote'
 
 export const IPC = {
@@ -76,6 +78,7 @@ export const IPC = {
   gitMutate: 'cohort:git-mutate',
   gitRemoteTargets: 'cohort:git-remote-targets',
   gitSendBranch: 'cohort:git-send-branch',
+  gitUpdateUpstream: 'cohort:git-update-upstream',
   terminalAccessibility: 'cohort:terminal-accessibility',
   terminalPrepare: 'cohort:terminal-prepare',
   terminalStart: 'cohort:terminal-start',
@@ -141,6 +144,7 @@ export const ipcArguments = {
   gitMutate: z.tuple([workbenchScopeSchema, gitMutationSchema]),
   gitRemoteTargets: z.tuple([workbenchScopeSchema, gitRemoteBranchSchema]),
   gitSendBranch: z.tuple([workbenchScopeSchema, gitRemoteRequestSchema]),
+  gitUpdateUpstream: z.tuple([workbenchScopeSchema, gitUpstreamRequestSchema]),
   terminalAccessibility: z.tuple([]),
   terminalPrepare: z.tuple([workbenchScopeSchema, workbenchTabIdSchema]),
   terminalStart: z.tuple([z.string().uuid(), terminalSizeSchema]),
@@ -290,6 +294,11 @@ export const ipcEndpoints = {
     channel: IPC.gitSendBranch,
     args: ipcArguments.gitSendBranch,
     result: gitRemoteResultSchema,
+  },
+  gitUpdateUpstream: {
+    channel: IPC.gitUpdateUpstream,
+    args: ipcArguments.gitUpdateUpstream,
+    result: gitUpstreamResultSchema,
   },
   terminalAccessibility: {
     channel: IPC.terminalAccessibility,

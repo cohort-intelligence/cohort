@@ -16,6 +16,9 @@ and this project adheres to
   or push directly when Git selects a remote, and choose a remote when it
   cannot. The panel offers recovery for locked indexes, rejected pushes, and
   unconfirmed remote updates.
+- The **Git Diffs** header keeps **Pull** and **Push** available and shows known commit counts.
+  Fetch updates the remote status without touching local files; Pull only
+  fast-forwards and stops before overwriting local changes.
 
 ### Changed
 

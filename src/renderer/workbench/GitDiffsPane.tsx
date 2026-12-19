@@ -165,6 +165,10 @@ export function GitDiffsPane({
   }
 
   useEffect(() => {
+    setSuccess(null)
+  }, [context.scope.projectId, context.scope.directoryKey, ready?.branch])
+
+  useEffect(() => {
     if (!visible) return
     let active = true
     let running = false
@@ -371,6 +375,8 @@ export function GitDiffsPane({
         start={startWrite}
         finish={finishWrite}
         refresh={() => void refreshAll()}
+        reload={() => reload((value) => value + 1)}
+        localRefreshNeeded={Boolean(readError) || actionError?.recovery === 'refresh'}
         refreshControl={
           <button
             type="button"
@@ -385,9 +391,13 @@ export function GitDiffsPane({
           </button>
         }
         terminal={terminal}
-        complete={(message, notice) => {
+        explain={(message, recovery) => {
+          setSuccess(null)
+          setActionError({ message, recovery })
+        }}
+        complete={(message, issue) => {
           setSuccess(message)
-          setActionError(notice ? { message: notice, recovery: 'terminal' } : null)
+          setActionError(issue ?? null)
           reload((value) => value + 1)
         }}
       >
@@ -395,7 +405,7 @@ export function GitDiffsPane({
           workspacePicker(ready ? (ready.branch ?? 'Detached HEAD') : undefined)
         ) : (
           <span className="git-branch-label" title={context.directory}>
-            <GitBranch size={14} />
+            <GitBranch size={14} aria-hidden="true" />
             {ready ? (ready.branch ?? 'Detached HEAD') : 'Source control'}
           </span>
         )}
@@ -448,13 +458,13 @@ export function GitDiffsPane({
                 ? 'Install Git to view changes'
                 : 'This folder is not managed by Git'}
           </h3>
-          <p>
-            {!current
-              ? 'Read changes from the selected working directory.'
-              : current.state === 'missing-git'
+          {current && (
+            <p>
+              {current.state === 'missing-git'
                 ? 'Git is not installed or is not available on the application PATH. Install Git, then restart cohort if needed.'
                 : 'Initialize Git in Terminal, or open an existing Git repository or worktree.'}
-          </p>
+            </p>
+          )}
           <div className="git-empty-actions">
             {current?.state === 'missing-git' ? (
               <button
@@ -498,9 +508,7 @@ export function GitDiffsPane({
                   id={`${id}-message`}
                   name="message"
                   rows={3}
-                  placeholder="Message (Ctrl/Cmd+Enter to commit)"
                   value={view.message}
-                  aria-describedby={`${id}-commit-help`}
                   maxLength={GIT_DIFF_LIMITS.message}
                   required
                   disabled={busy}
@@ -530,9 +538,6 @@ export function GitDiffsPane({
                   <GitCommitHorizontal size={16} />
                   {busy ? 'Updating Git…' : 'Commit staged changes'}
                 </button>
-                <p id={`${id}-commit-help`}>
-                  Staged files only · local commit. Hooks and signing are not run.
-                </p>
               </form>
               {conflicted && (
                 <p className="git-preview-notice" role="status">
@@ -614,14 +619,9 @@ export function GitDiffsPane({
                   <GitCompareArrows size={30} />
                   <h3>
                     {ready.staged.length || ready.changes.length
-                      ? 'Review your changes'
+                      ? 'No file selected'
                       : 'Working tree clean'}
                   </h3>
-                  <p>
-                    {ready.staged.length || ready.changes.length
-                      ? 'Select a file to compare its changes. Stage only what you want to commit.'
-                      : 'There are no staged or unstaged changes in this working directory.'}
-                  </p>
                 </div>
               )}
             </div>

@@ -6,6 +6,8 @@ import type {
   GitRemotePlan,
   GitRemoteRequest,
   GitRemoteResult,
+  GitUpstreamRequest,
+  GitUpstreamResult,
 } from './git-remote'
 export { GIT_DIFF_LIMITS, gitChangeGroupSchema, type GitChangeGroup } from './git-status'
 
@@ -42,6 +44,7 @@ export const gitSnapshotSchema = z.discriminatedUnion('state', [
         .strict()
         .or(z.object({ name: z.string(), ahead: z.null(), behind: z.null() }).strict())
         .optional(),
+      separatePush: z.literal(true).optional(),
       revision: z.string().length(64),
       stagedRevision: z.string().length(64).optional(),
       staged: z.array(gitChangeSchema).max(GIT_DIFF_LIMITS.files),
@@ -102,4 +105,8 @@ export interface GitBridge {
     scope: z.infer<typeof workbenchScopeSchema>,
     request: GitRemoteRequest,
   ): Promise<GitRemoteResult>
+  updateUpstream(
+    scope: z.infer<typeof workbenchScopeSchema>,
+    request: GitUpstreamRequest,
+  ): Promise<GitUpstreamResult>
 }

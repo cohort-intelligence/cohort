@@ -5,16 +5,20 @@ import { fileURLToPath } from 'node:url'
 import {
   MAX_GIT_REMOTES,
   type GitRemoteBranch,
+  type GitRemoteFailure,
   type GitRemotePlan,
   type GitRemoteRequest,
   type GitRemoteResult,
   type GitRemoteTarget,
+  type GitUpstreamRequest,
+  type GitUpstreamResult,
 } from '../../shared/git-remote'
 import type { WorkbenchContext } from '../../shared/workbench'
 import { verifyGitRoot } from './git-diffs'
-import { baseGitArguments, gitEnvironment } from './git-safety'
+import { baseGitArguments, gitArguments, gitEnvironment } from './git-safety'
 import { withGitTransport } from './git-transport'
 import { hasErrorCode, runGit } from './project-files'
+import { inspectWorkspace, pathIdentity } from './source-workspaces'
 
 const headRef = 'refs/heads/'
 const oid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
@@ -22,6 +26,8 @@ const changed =
   'The branch or remote destination changed. Refresh Git Diffs and review the target again.'
 const unsupported =
   'Use Terminal for this remote. Git Diffs supports one HTTPS, SSH or local bare repository push URL.'
+const upstreamUnsupported =
+  'Use Terminal for this upstream. Git Diffs needs a named remote with one HTTPS, SSH or local bare repository fetch URL.'
 const localHookPath = process.platform === 'win32' ? 'NUL' : devNull
 
 interface Destination {
@@ -42,12 +48,62 @@ type TargetPlan =
   | { status: 'choose'; targets: RemoteTarget[] }
   | Extract<GitRemotePlan, { status: 'unavailable' }>
 
+interface UpstreamTarget {
+  endpoint: Destination
+  ref: string
+  tracking: string
+}
+
 function localGit(directory: string, args: string[], useUserConfig = false): Promise<string> {
   return runGit(directory, args, {
     safeArgs: baseGitArguments(),
-    env: { ...gitEnvironment({ useUserConfig }), LC_ALL: 'C' },
+    env: { ...gitEnvironment({ useUserConfig }), LC_ALL: 'C', GIT_NO_LAZY_FETCH: '1' },
     maxBuffer: 256 * 1024,
   })
+}
+
+async function pushSettings(directory: string, branch: string) {
+  let output: string
+  try {
+    output = await localGit(
+      directory,
+      [
+        'config',
+        '--null',
+        '--get-regexp',
+        '^(branch\\..*\\.(pushremote|remote)|remote\\.pushdefault|push\\.default)$',
+      ],
+      true,
+    )
+  } catch (error) {
+    if (!hasErrorCode(error, 1)) throw error
+    output = ''
+  }
+  const values = new Map<string, string>()
+  for (const entry of output.split('\0').filter(Boolean)) {
+    const separator = entry.indexOf('\n')
+    values.set(separator < 0 ? entry : entry.slice(0, separator), entry.slice(separator + 1))
+  }
+  const branchRemote = values.get(`branch.${branch}.remote`)
+  return {
+    remote:
+      values.get(`branch.${branch}.pushremote`) ?? values.get('remote.pushdefault') ?? branchRemote,
+    branchRemote,
+    mode: values.get('push.default')?.toLowerCase(),
+  }
+}
+
+export async function hasSeparateGitPush(directory: string, branch: string): Promise<boolean> {
+  const { remote, branchRemote, mode } = await pushSettings(directory, branch)
+  if (remote !== branchRemote) return true
+  if (mode !== 'current') return false
+  const ref = `${headRef}${branch}`
+  const upstreamRef = await localGit(
+    directory,
+    ['for-each-ref', '--format=%(upstream:remoteref)', '--', ref],
+    true,
+  )
+  return upstreamRef.trimEnd() !== ref
 }
 
 async function config(
@@ -167,19 +223,19 @@ async function readTarget(
   }
 }
 
-async function targetPlan(
+async function checkedOutBranch(
   context: WorkbenchContext,
-  request: GitRemoteBranch,
-): Promise<TargetPlan> {
+  request: Pick<GitRemoteBranch, 'branch' | 'head'>,
+) {
   await verifyGitRoot(context)
   const directory = context.directory
   const branchRef = `${headRef}${request.branch}`
-  const [ref, head, checkedOut, upstreamRemote, upstreamRef] = (
+  const [ref, head, checkedOut, upstreamRemote, upstreamRef, tracking, upstreamName] = (
     await localGit(
       directory,
       [
         'for-each-ref',
-        '--format=%(refname)%00%(objectname)%00%(HEAD)%00%(upstream:remotename)%00%(upstream:remoteref)',
+        '--format=%(refname)%00%(objectname)%00%(HEAD)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)%00%(upstream:short)',
         '--',
         branchRef,
       ],
@@ -189,25 +245,29 @@ async function targetPlan(
     .trimEnd()
     .split('\0')
   if (ref !== branchRef || head !== request.head || checkedOut !== '*') throw new Error(changed)
+  return { branchRef, upstreamRemote, upstreamRef, tracking, upstreamName }
+}
+
+async function targetPlan(
+  context: WorkbenchContext,
+  request: GitRemoteBranch,
+): Promise<TargetPlan> {
+  const { branchRef, upstreamRemote, upstreamRef } = await checkedOutBranch(context, request)
+  const directory = context.directory
   if (request.action === 'publish' && (upstreamRemote || upstreamRef)) throw new Error(changed)
   if (request.action === 'push' && (!upstreamRemote || !upstreamRef?.startsWith(headRef)))
     throw new Error(
       'This branch has no pushable upstream. Check its tracking configuration in Terminal.',
     )
 
-  const [remotesText, pushRemote, pushDefault, branchRemote, pushMode] = await Promise.all([
+  const [remotesText, settings] = await Promise.all([
     localGit(directory, ['remote'], true),
-    config(directory, `branch.${request.branch}.pushRemote`),
-    config(directory, 'remote.pushDefault'),
-    config(directory, `branch.${request.branch}.remote`),
-    config(directory, 'push.default'),
+    pushSettings(directory, request.branch),
   ])
   const remotes = remotesText.trimEnd().split(/\r?\n/).filter(Boolean)
   // Git can choose the remote even when the branch does not yet have an upstream.
   const remote =
-    pushRemote ??
-    pushDefault ??
-    branchRemote ??
+    settings.remote ??
     (remotes.length === 1 ? remotes[0] : undefined) ??
     (remotes.includes('origin') ? 'origin' : undefined)
   if (remote !== undefined && !remotes.includes(remote))
@@ -215,7 +275,7 @@ async function targetPlan(
       status: 'unavailable',
       message: 'The configured Git push destination is not a named remote. Check it in Terminal.',
     }
-  const mode = pushMode?.toLowerCase()
+  const { mode } = settings
   if (
     (mode && !['simple', 'upstream', 'tracking', 'current'].includes(mode)) ||
     (request.action === 'push' &&
@@ -272,9 +332,12 @@ export async function readGitRemoteTargets(
   }
 }
 
-function failure(message: string, recovery: 'retry' | 'refresh' | 'terminal'): GitRemoteResult {
+function failure(message: string, recovery: GitRemoteFailure['recovery']): GitRemoteFailure {
   return { status: 'failed', message, recovery }
 }
+
+const authFailure =
+  /authentication failed|permission denied|could not read username|access denied|returned error: (401|403)/i
 
 function remoteFailure(text: string): GitRemoteResult | null {
   if (/non-fast-forward|fetch first|stale info/i.test(text))
@@ -282,11 +345,7 @@ function remoteFailure(text: string): GitRemoteResult | null {
       'The remote branch has changed. Sync it in Terminal before pushing again.',
       'terminal',
     )
-  if (
-    /authentication failed|permission denied|could not read username|access denied|returned error: (401|403)/i.test(
-      text,
-    )
-  )
+  if (authFailure.test(text))
     return failure(
       'Git could not authenticate or does not have permission to push. Check access in Terminal.',
       'terminal',
@@ -314,7 +373,7 @@ async function recordTracking(
   target: RemoteTarget,
   previousTracking: string,
   validate: () => void,
-): Promise<GitRemoteResult> {
+): Promise<Extract<GitRemoteResult, { status: 'done' }>> {
   try {
     const current = await selectedTarget(context, request)
     if (
@@ -344,7 +403,7 @@ async function recordTracking(
     return {
       status: 'done',
       notice:
-        'The remote was updated, but local tracking could not refresh. Check the upstream in Terminal before pushing again.',
+        'The remote has the commit, but local tracking could not refresh. Check the upstream in Terminal before pushing again.',
     }
   }
 }
@@ -441,7 +500,13 @@ export async function sendGitBranch(
             (result.interrupted ? null : remoteFailure(`${result.stdout}\n${result.stderr}`)) ??
             unknown()
           )
-        return recordTracking(context, request, target, previousTracking, validate)
+        const tracked = await recordTracking(context, request, target, previousTracking, validate)
+        return request.action === 'push' &&
+          result.stdout
+            .split('\n')
+            .some((line) => line.startsWith(`=\t${request.head}:${target.ref}\t`))
+          ? { ...tracked, upToDate: true }
+          : tracked
       },
     )
   } catch (error) {
@@ -453,6 +518,258 @@ export async function sendGitBranch(
       return failure(changed, 'refresh')
     return failure(
       'Git could not prepare the remote operation. Check the repository and remote configuration in Terminal.',
+      'terminal',
+    )
+  }
+}
+
+async function readUpstreamTarget(
+  context: WorkbenchContext,
+  request: GitUpstreamRequest,
+): Promise<UpstreamTarget | GitRemoteFailure> {
+  const { upstreamRemote, upstreamRef, tracking, upstreamName } = await checkedOutBranch(
+    context,
+    request,
+  )
+  if (upstreamName !== request.upstream) return failure(changed, 'refresh')
+  if (!upstreamRemote || upstreamRemote === '.' || !upstreamRef?.startsWith(headRef) || !tracking)
+    return failure(upstreamUnsupported, 'terminal')
+  const [urls, mapped] = await Promise.all([
+    localGit(context.directory, ['remote', 'get-url', '--all', '--', upstreamRemote], true),
+    trackingRef(context.directory, upstreamRemote, upstreamRef),
+  ])
+  const entries = urls.replace(/\r?\n$/, '').split(/\r?\n/)
+  const endpoint = entries.length === 1 ? destination(context.directory, entries[0]!) : null
+  if (!endpoint || mapped !== tracking) return failure(upstreamUnsupported, 'terminal')
+  return { endpoint, ref: upstreamRef, tracking }
+}
+
+function commandError(error: unknown): string {
+  return typeof error === 'object' &&
+    error !== null &&
+    'stderr' in error &&
+    typeof error.stderr === 'string'
+    ? error.stderr
+    : ''
+}
+
+async function fastForward(
+  context: WorkbenchContext,
+  request: GitUpstreamRequest,
+  next: string,
+  validate: () => void,
+): Promise<GitUpstreamResult> {
+  const { directory } = context
+  try {
+    await localGit(directory, ['merge-base', '--is-ancestor', next, request.head])
+    return { status: 'done', head: request.head }
+  } catch (error) {
+    if (!hasErrorCode(error, 1)) throw error
+  }
+  const [current, safeArgs] = await Promise.all([
+    inspectWorkspace(directory),
+    gitArguments(directory),
+  ])
+  if (
+    pathIdentity(current.path) !== pathIdentity(directory) ||
+    current.branch !== request.branch ||
+    current.head !== request.head
+  )
+    return failure(changed, 'refresh')
+  if (current.operation)
+    return failure(
+      `Finish or abort the current Git ${current.operation} in Terminal first.`,
+      'terminal',
+    )
+  validate()
+  try {
+    await runGit(
+      directory,
+      [
+        '-c',
+        `branch.${request.branch}.mergeOptions=`,
+        '-c',
+        'submodule.recurse=false',
+        '-c',
+        'maintenance.auto=false',
+        '-c',
+        'gc.auto=0',
+        'merge',
+        '--ff-only',
+        '--no-autostash',
+        '--no-overwrite-ignore',
+        '--no-stat',
+        '--no-edit',
+        '--no-verify-signatures',
+        '--',
+        next,
+      ],
+      {
+        safeArgs,
+        env: { ...gitEnvironment(), LC_ALL: 'C', GIT_NO_LAZY_FETCH: '1' },
+        maxBuffer: 256 * 1024,
+      },
+    )
+  } catch (error) {
+    const detail = commandError(error)
+    if (/cannot fast-forward|not possible to fast-forward/i.test(detail))
+      return failure(
+        'The local and remote branches have diverged. Resolve them in Terminal.',
+        'terminal',
+      )
+    if (/would be overwritten/i.test(detail))
+      return failure(
+        'Pull would overwrite local files. Commit, stash, or move those changes before pulling.',
+        'terminal',
+      )
+    if (detail.includes('index.lock') && detail.includes('File exists'))
+      return failure(
+        'Git is using the index (index.lock). Wait for it to finish, then try again.',
+        'retry',
+      )
+    return failure(
+      'Git could not finish the fast-forward. Inspect the worktree in Terminal.',
+      'terminal',
+    )
+  }
+  try {
+    await checkedOutBranch(context, { branch: request.branch, head: next })
+  } catch {
+    return failure(
+      'Git finished the fast-forward, but the branch could not be verified. Refresh Git Diffs.',
+      'refresh',
+    )
+  }
+  return { status: 'done', head: next }
+}
+
+export async function updateGitUpstream(
+  context: WorkbenchContext,
+  request: GitUpstreamRequest,
+  validate: () => void,
+): Promise<GitUpstreamResult> {
+  const { directory } = context
+  try {
+    const target = await readUpstreamTarget(context, request)
+    if ('status' in target) return target
+    const [objects, shallow, trackingState] = await Promise.all([
+      localGit(directory, ['rev-parse', '--path-format=absolute', '--git-path', 'objects']),
+      localGit(directory, ['rev-parse', '--is-shallow-repository']),
+      localGit(directory, [
+        'for-each-ref',
+        '--count=1',
+        '--format=%(refname)%00%(objectname)%00%(symref)',
+        '--',
+        target.tracking,
+      ]),
+    ])
+    if (shallow.trim() === 'true')
+      return failure('Use Terminal to fetch or pull in this shallow repository.', 'terminal')
+    const [trackedRef, trackingHead, symref] = trackingState.trimEnd().split('\0')
+    const previous = trackedRef === target.tracking ? trackingHead : '0'.repeat(request.head.length)
+    if (!previous || !oid.test(previous) || symref)
+      return failure(
+        'Git could not use this remote-tracking ref. Check it in Terminal.',
+        'terminal',
+      )
+    if (
+      target.endpoint.local &&
+      (
+        await localGit(directory, [
+          `--git-dir=${target.endpoint.url}`,
+          'rev-parse',
+          '--is-bare-repository',
+        ])
+      ).trim() !== 'true'
+    )
+      return failure('Use Terminal to fetch from this local non-bare repository.', 'terminal')
+    const fetched = await withGitTransport(
+      target.endpoint.url,
+      objects.replace(/\r?\n$/, ''),
+      request.head,
+      async (run, alias) => {
+        validate()
+        const ref = 'refs/cohort/upstream'
+        const result = await run([
+          'fetch',
+          '--no-tags',
+          '--no-prune',
+          '--no-recurse-submodules',
+          '--no-write-fetch-head',
+          '--no-auto-gc',
+          '--',
+          alias,
+          `${target.ref}:${ref}`,
+        ])
+        if (result.code !== 0 || result.interrupted) {
+          if (authFailure.test(result.stderr))
+            return failure(
+              'Git could not authenticate to the upstream. Check access in Terminal.',
+              'terminal',
+            )
+          if (/couldn.t find remote ref/i.test(result.stderr))
+            return failure(
+              'The upstream branch no longer exists on the remote. Check tracking in Terminal.',
+              'terminal',
+            )
+          return failure(
+            'Git could not fetch the upstream. Check the connection and try again.',
+            'retry',
+          )
+        }
+        const resolved = await run(['rev-parse', '--verify', `${ref}^{commit}`])
+        const head = resolved.stdout.trim()
+        if (resolved.code !== 0 || resolved.interrupted || !oid.test(head))
+          return failure(
+            'Git did not return a valid upstream commit. Check the remote in Terminal.',
+            'terminal',
+          )
+        return { status: 'done' as const, head }
+      },
+    )
+    if (fetched.status === 'failed') return fetched
+    const current = await readUpstreamTarget(context, request)
+    if (
+      'status' in current ||
+      current.endpoint.url !== target.endpoint.url ||
+      current.ref !== target.ref ||
+      current.tracking !== target.tracking
+    )
+      return failure(changed, 'refresh')
+    validate()
+    try {
+      await localGit(directory, [
+        'update-ref',
+        '--no-deref',
+        '-m',
+        'cohort: fetch upstream',
+        target.tracking,
+        fetched.head,
+        previous,
+      ])
+    } catch (error) {
+      if (/cannot lock ref/i.test(commandError(error)))
+        return failure(
+          'Git could not update local tracking. Refresh Git Diffs and try again.',
+          'refresh',
+        )
+      return failure(
+        'Git could not write the remote-tracking ref. Check the repository in Terminal.',
+        'terminal',
+      )
+    }
+    validate()
+    return request.action === 'pull'
+      ? await fastForward(context, request, fetched.head, validate)
+      : { status: 'done', head: request.head }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message === changed || /source workspace|working directory/.test(error.message))
+    )
+      return failure(changed, 'refresh')
+    return failure(
+      'Git could not prepare the upstream operation. Check the repository and remote configuration in Terminal.',
       'terminal',
     )
   }

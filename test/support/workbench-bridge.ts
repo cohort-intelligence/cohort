@@ -105,6 +105,9 @@ export const workbenchFixturePrelude = `
       }
       return result;
     },
+    updateUpstream: async () => {
+      throw new Error('No fixture upstream result is configured.');
+    },
   };
   const terminalSessions = new Map();
   const terminalListeners = new Set();

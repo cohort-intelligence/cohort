@@ -1,10 +1,15 @@
-import { chmod, mkdir, realpath, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readGitSnapshot } from '../../../src/main/projects/git-diffs'
-import { readGitRemoteTargets, sendGitBranch } from '../../../src/main/projects/git-remote'
+import {
+  hasSeparateGitPush,
+  readGitRemoteTargets,
+  sendGitBranch,
+  updateGitUpstream,
+} from '../../../src/main/projects/git-remote'
 import * as transport from '../../../src/main/projects/git-transport'
-import type { GitRemoteBranch } from '../../../src/shared/git-remote'
+import type { GitRemoteBranch, GitUpstreamRequest } from '../../../src/shared/git-remote'
 import type { WorkbenchContext } from '../../../src/shared/workbench'
 import { makeRepository, temporaryDirectory, testGit } from '../../support/project'
 
@@ -50,6 +55,114 @@ async function fixture(linked = false) {
   }
   return { context, git, bare, ref, inspectRemote, branch, request, root, home }
 }
+
+async function upstreamFixture(linked = false) {
+  const setup = await fixture(linked)
+  const { bare, git, context } = setup
+  const upstream = 'delivery/review-server'
+  const remoteRef = 'refs/heads/review-server'
+  await git('push', '--set-upstream', 'delivery', `HEAD:${remoteRef}`)
+  const original = await git('rev-parse', 'HEAD')
+  const advance = async () => {
+    await git('switch', '-c', 'server-side', original)
+    await writeFile(join(context.directory, 'feature.ts'), 'incoming change\n')
+    await git('commit', '-am', 'Incoming commit')
+    const head = await git('rev-parse', 'HEAD')
+    await git('push', bare, `${head}:${remoteRef}`)
+    await git('switch', 'feature/review')
+    return head
+  }
+  const update = async (action: GitUpstreamRequest['action']) =>
+    updateGitUpstream(
+      context,
+      { action, branch: 'feature/review', head: await git('rev-parse', 'HEAD'), upstream },
+      () => {},
+    )
+  return { ...setup, original, upstream, advance, update }
+}
+
+describe('scoped Git upstream updates', () => {
+  it('fetches the upstream without touching the checkout, then fast-forwards only the selected worktree', async () => {
+    const { git, context, original, root, upstream, advance, update } = await upstreamFixture(true)
+    const remoteHead = await advance()
+    const pushOnly = join(await temporaryDirectory(), 'fork.git')
+    await git('init', '--bare', '--quiet', pushOnly)
+    await git('remote', 'set-url', '--push', 'delivery', pushOnly)
+    await git('remote', 'add', 'fork', pushOnly)
+    await git('config', 'branch.feature/review.pushRemote', 'fork')
+    await git('config', 'branch.feature/review.mergeOptions', '--squash')
+    await git('config', 'merge.ff', 'false')
+    const draft = join(context.directory, 'draft.txt')
+    await writeFile(draft, 'Keep this file local.\n')
+    expect(await hasSeparateGitPush(context.directory, 'feature/review')).toBe(true)
+
+    await expect(update('fetch')).resolves.toEqual({ status: 'done', head: original })
+    expect(await git('rev-parse', 'HEAD')).toBe(original)
+    expect(await readFile(join(context.directory, 'feature.ts'), 'utf8')).toBe(
+      'export const status = "open"\n',
+    )
+    expect(await readGitSnapshot(context)).toMatchObject({
+      upstream: { name: upstream, ahead: 0, behind: 1 },
+    })
+    await expect(update('pull')).resolves.toEqual({ status: 'done', head: remoteHead })
+    expect(await git('rev-parse', 'HEAD')).toBe(remoteHead)
+    expect(await readFile(join(context.directory, 'feature.ts'), 'utf8')).toBe('incoming change\n')
+    expect(await readFile(draft, 'utf8')).toBe('Keep this file local.\n')
+    expect(await testGit(root, 'rev-parse', 'HEAD')).toBe(original)
+    expect(await git(`--git-dir=${pushOnly}`, 'for-each-ref', '--format=%(refname)')).toBe('')
+    expect(await readGitSnapshot(context)).toMatchObject({
+      upstream: { name: upstream, ahead: 0, behind: 0 },
+    })
+  })
+
+  it('protects staged and unstaged edits and never auto-stashes or merges diverged history', async () => {
+    const { context, git, original, upstream, advance, update } = await upstreamFixture()
+    const remoteHead = await advance()
+    await git('config', 'merge.autostash', 'true')
+    const localFile = join(context.directory, 'feature.ts')
+    await writeFile(localFile, 'local staged version\n')
+    await git('add', '--', 'feature.ts')
+    await writeFile(localFile, 'local working version\n')
+    await expect(update('pull')).resolves.toMatchObject({
+      status: 'failed',
+      recovery: 'terminal',
+      message: expect.stringContaining('would overwrite local files'),
+    })
+    expect(await git('rev-parse', 'HEAD')).toBe(original)
+    expect(await git('show', ':feature.ts')).toBe('local staged version')
+    expect(await readFile(localFile, 'utf8')).toBe('local working version\n')
+    expect(await git('stash', 'list')).toBe('')
+    expect(await git('rev-parse', upstream)).toBe(remoteHead)
+
+    await git('commit', '-m', 'Local-only commit')
+    const localHead = await git('rev-parse', 'HEAD')
+    await expect(update('pull')).resolves.toMatchObject({
+      status: 'failed',
+      recovery: 'terminal',
+      message: expect.stringContaining('branches have diverged'),
+    })
+    expect(await git('rev-parse', 'HEAD')).toBe(localHead)
+    expect(await readFile(localFile, 'utf8')).toBe('local working version\n')
+    expect(await git('status', '--porcelain')).toBe('M feature.ts')
+  })
+
+  it('does not apply downloaded commits if the upstream changed while fetching', async () => {
+    const { git, original, upstream, advance, update } = await upstreamFixture()
+    await advance()
+    const realTransport = transport.withGitTransport
+    vi.spyOn(transport, 'withGitTransport').mockImplementation(async (...args) => {
+      const result = await realTransport(...args)
+      await git('remote', 'set-url', 'delivery', 'changed.git')
+      return result
+    })
+    await expect(update('pull')).resolves.toMatchObject({
+      status: 'failed',
+      recovery: 'refresh',
+    })
+    expect(await git('rev-parse', 'HEAD')).toBe(original)
+    expect(await git('rev-parse', upstream)).toBe(original)
+  })
+})
 
 describe('scoped Git branch publication', () => {
   it('uses Git remote precedence for an unpublished branch and asks only without a default', async () => {
@@ -156,6 +269,10 @@ describe('scoped Git branch publication', () => {
     const sent = await request('push')
     await expect(sendGitBranch(context, sent, () => {})).resolves.toEqual({ status: 'done' })
     expect(await inspectRemote('rev-parse', ref)).toBe(sent.head)
+    await expect(sendGitBranch(context, sent, () => {})).resolves.toEqual({
+      status: 'done',
+      upToDate: true,
+    })
 
     await git('switch', '-c', 'server-side', sent.head)
     await git('commit', '--allow-empty', '-m', 'Remote-only commit')

@@ -1,12 +1,14 @@
-import { AlertCircle, Upload } from 'lucide-react'
+import { AlertCircle, Download, RefreshCw, Upload } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessage } from '../../shared/contracts/errors'
 import type { GitReadySnapshot } from '../../shared/git-diffs'
 import type {
   GitRemoteBranch,
+  GitRemoteFailure,
   GitRemoteRequest,
   GitRemoteResult,
   GitRemoteTarget,
+  GitUpstreamRequest,
 } from '../../shared/git-remote'
 import { sameWorkbenchScope, type WorkbenchScope } from '../../shared/workbench'
 import { useAnchoredContextMenu } from '../components/ContextMenu'
@@ -29,6 +31,21 @@ type RemoteState =
   | RunStep
   | { step: 'choose'; intent: RemoteIntent; targets: GitRemoteTarget[] }
   | { step: 'issue'; intent: RemoteIntent; target?: GitRemoteTarget; result: RemoteFailure }
+
+interface UpstreamWork {
+  intent: RemoteIntent
+  action: GitUpstreamRequest['action']
+  upstream: string
+}
+
+type UpstreamState = UpstreamWork & { failure?: GitRemoteFailure }
+type BranchAction = { kind: 'send' | 'pull' | 'refresh'; label: string }
+
+const branchIcons = {
+  send: Upload,
+  pull: Download,
+  refresh: RefreshCw,
+}
 
 function actionLabel(branch: GitRemoteBranch): string {
   return branch.action === 'publish' ? 'Publish Branch' : 'Push'
@@ -159,8 +176,11 @@ export function GitBranchActions({
   start,
   finish,
   refresh,
+  reload,
   refreshControl,
+  localRefreshNeeded,
   terminal,
+  explain,
   complete,
   children,
 }: {
@@ -170,13 +190,24 @@ export function GitBranchActions({
   start(): boolean
   finish(): void
   refresh(): void
+  reload(): void
   refreshControl: ReactNode
+  localRefreshNeeded: boolean
   terminal(): void
-  complete(message: string, notice?: string): void
+  explain(message: string, recovery?: 'terminal'): void
+  complete(
+    message: string | null,
+    issue?: { message: string; recovery: 'terminal' | 'refresh' },
+  ): void
   children: ReactNode
 }) {
   const [state, setState] = useState<RemoteState | null>(null)
+  const [upstreamState, setUpstreamState] = useState<UpstreamState | null>(null)
+  const [waiting, setWaiting] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const fetchButton = useRef<HTMLButtonElement>(null)
+  const recoveryButton = useRef<HTMLButtonElement>(null)
+  const keyboardFetch = useRef(false)
   const mounted = useRef(false)
   useLayoutEffect(() => {
     mounted.current = true
@@ -184,35 +215,69 @@ export function GitBranchActions({
       mounted.current = false
     }
   }, [])
-  const action = snapshot?.upstream ? 'push' : 'publish'
+  const track = snapshot?.upstream
+  const action = track ? 'push' : 'publish'
   const intent: RemoteIntent | null =
     snapshot?.branch && snapshot.head
       ? { branch: { branch: snapshot.branch, head: snapshot.head, action }, scope: snapshot.scope }
       : null
-  const latest = useRef({ intent, visible })
-  latest.current = { intent, visible }
+  const latest = useRef({ intent, upstream: track?.name, visible })
+  latest.current = { intent, upstream: track?.name, visible }
   const active = state && sameIntent(intent, state.intent) ? state : null
   const issue = active?.step === 'issue' ? active : null
   const result = issue?.result
   const check = result?.status === 'unconfirmed' ? { previousHead: result.previousHead } : undefined
   const recovery = result?.status === 'failed' ? result.recovery : null
-  const blocked = disabled || Boolean(check) || recovery === 'refresh'
-  const track = snapshot?.upstream
-  const reason =
-    snapshot &&
-    (!snapshot.branch ? 'Detached HEAD' : !snapshot.head ? 'Commit before publishing' : null)
-  const label = intent ? actionLabel(intent.branch) : null
-  const entry = intent && label ? { id: `${intent.scope.sourceId}:${action}`, label } : null
+  const upstream =
+    upstreamState &&
+    sameIntent(intent, upstreamState.intent) &&
+    track?.name === upstreamState.upstream
+      ? upstreamState
+      : null
+  const upstreamIssue = upstream?.failure
+  const needsRecovery =
+    Boolean(check) || recovery === 'refresh' || upstreamIssue?.recovery === 'refresh'
+  const blocked = disabled || needsRecovery
+  const ahead = track?.ahead ?? 0
+  const behind = track?.behind ?? 0
+  const separatePush = snapshot?.separatePush === true
+  const branchActions: BranchAction[] = [
+    { kind: 'pull', label: behind ? `Pull ${behind}` : 'Pull' },
+    {
+      kind: 'send',
+      label:
+        !track && snapshot?.branch
+          ? 'Publish Branch'
+          : ahead && !separatePush
+            ? `Push ${ahead}`
+            : 'Push',
+    },
+  ]
+  const menuActions: BranchAction[] = [
+    ...branchActions,
+    ...(track ? [{ kind: 'refresh' as const, label: 'Refresh Git Diffs' }] : []),
+  ]
+  const entry = snapshot ? { id: `${snapshot.scope.sourceId}:${action}` } : null
   const menu = useAnchoredContextMenu({
     items: entry ? [entry] : [],
     disabled: blocked,
     hidden: !visible || active?.step === 'choose',
   })
 
+  useLayoutEffect(() => {
+    if (disabled) return
+    setWaiting(false)
+    if (!keyboardFetch.current) return
+    keyboardFetch.current = false
+    if (visible && document.activeElement === document.body)
+      fetchButton.current?.focus({ preventScroll: true })
+  }, [disabled, visible])
+
   const run = async (work: RunStep): Promise<void> => {
     const { intent } = work
     const isCurrent = (): boolean => mounted.current && sameIntent(latest.current.intent, intent)
     if (!latest.current.visible || !isCurrent() || !start()) return
+    setUpstreamState(null)
     setState(work)
     let sending: SendStep | undefined
     try {
@@ -259,8 +324,10 @@ export function GitBranchActions({
       if (response.status === 'done') {
         setState(null)
         complete(
-          `${intent.branch.action === 'publish' ? 'Published' : 'Pushed'} to ${targetLabel(target)}.`,
-          response.notice,
+          response.upToDate
+            ? `No outgoing commits to ${targetLabel(target)}.`
+            : `${intent.branch.action === 'publish' ? 'Published' : 'Pushed'} to ${targetLabel(target)}.`,
+          response.notice ? { message: response.notice, recovery: 'terminal' } : undefined,
         )
       } else setState({ step: 'issue', intent, target, result: response })
     } catch (error) {
@@ -291,9 +358,6 @@ export function GitBranchActions({
       finish()
     }
   }
-  const publishOrPush = (): void => {
-    if (!blocked && intent) void run({ step: 'resolve', intent })
-  }
   const recover = (): void => {
     if (recovery === 'refresh') {
       setState(null)
@@ -307,9 +371,106 @@ export function GitBranchActions({
       })
   }
 
-  const caption = track
-    ? `${track.name}${track.ahead ? ` · ↑${track.ahead}` : ''}${track.behind ? ` · ↓${track.behind}` : ''}`
-    : reason
+  const runUpstream = async (work: UpstreamWork): Promise<void> => {
+    const isCurrent = (): boolean =>
+      mounted.current &&
+      sameIntent(latest.current.intent, work.intent) &&
+      latest.current.upstream === work.upstream
+    if (!latest.current.visible || !isCurrent() || !start()) return
+    setState(null)
+    setUpstreamState(work)
+    try {
+      const { branch, head } = work.intent.branch
+      const result = await window.cohort.git.updateUpstream(work.intent.scope, {
+        action: work.action,
+        branch,
+        head,
+        upstream: work.upstream,
+      })
+      if (!isCurrent()) return
+      if (result.status === 'failed') {
+        setUpstreamState({ ...work, failure: result })
+        reload()
+        return
+      }
+      setUpstreamState(null)
+      const message =
+        work.action === 'fetch'
+          ? null
+          : result.head === head
+            ? `No incoming commits from ${work.upstream}.`
+            : `Pulled from ${work.upstream}.`
+      const refreshError = result.refreshError && `Refresh failed: ${result.refreshError}`
+      complete(
+        message,
+        refreshError
+          ? { message: message ? `${message} ${refreshError}` : refreshError, recovery: 'refresh' }
+          : undefined,
+      )
+    } catch (error) {
+      if (!isCurrent()) return
+      const message = errorMessage(error).replace(
+        /^Error invoking remote method 'cohort:git-update-upstream': Error: /,
+        '',
+      )
+      const recovery = /wait for (active work|the current Git)/i.test(message)
+        ? 'retry'
+        : /source workspace|working directory/i.test(message)
+          ? 'refresh'
+          : 'terminal'
+      setUpstreamState({ ...work, failure: { status: 'failed', message, recovery } })
+      reload()
+    } finally {
+      if (!isCurrent() && mounted.current) setUpstreamState(null)
+      finish()
+    }
+  }
+
+  const updateUpstream = (action: GitUpstreamRequest['action']): void => {
+    if (!blocked && intent && track) void runUpstream({ intent, action, upstream: track.name })
+  }
+  const refreshLocal = (): void => {
+    setUpstreamState(null)
+    if (recovery === 'refresh') setState(null)
+    refresh()
+  }
+  const perform = (kind: BranchAction['kind']): void => {
+    if (kind === 'refresh') {
+      refreshLocal()
+      return
+    }
+    if (needsRecovery && !disabled) {
+      recoveryButton.current?.focus({ preventScroll: true })
+      return
+    }
+    if (disabled) {
+      setWaiting(true)
+      return
+    }
+    if (!intent) {
+      explain(
+        !snapshot?.branch
+          ? 'Switch to a branch before pulling or pushing.'
+          : kind === 'pull'
+            ? 'Create a commit before pulling.'
+            : 'Create a commit before publishing.',
+      )
+      return
+    }
+    if (kind === 'send') void run({ step: 'resolve', intent })
+    else if (track) updateUpstream('pull')
+    else {
+      if (issue) setState(null)
+      explain(
+        'This branch has no upstream to pull from. Publish it or set an upstream in Terminal.',
+        'terminal',
+      )
+    }
+  }
+
+  const sending = active?.step === 'resolve' || active?.step === 'send'
+  const fetching = upstream?.action === 'fetch' && !upstreamIssue
+  const pulling = upstream?.action === 'pull' && !upstreamIssue
   return (
     <>
       <div className="git-context-bar">
@@ -321,53 +482,124 @@ export function GitBranchActions({
             if (entry) menu.openFromContextMenu(event, entry)
           }}
           onKeyDown={(event) => {
+            const anchor =
+              event.target instanceof HTMLButtonElement
+                ? event.target
+                : (trigger.current ?? fetchButton.current)
             if (
               !entry ||
-              !trigger.current ||
+              !anchor ||
               (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))
             )
               return
             event.preventDefault()
-            menu.openFromButton(trigger.current, entry, true)
+            menu.openFromButton(anchor, entry, true)
           }}
         >
           {children}
         </div>
-        {caption && (
-          <small className="git-upstream" title={caption}>
-            {caption}
-          </small>
-        )}
-        {label && (
-          <button
-            type="button"
-            className="git-remote-trigger"
-            ref={trigger}
-            disabled={blocked}
-            onClick={publishOrPush}
-          >
-            <Upload size={14} aria-hidden="true" />
-            {label}
-          </button>
-        )}
-        {refreshControl}
-        {menu.renderMenu(
-          () => 'Branch actions',
-          ({ label }) => (
+        <div className="git-remote-actions">
+          {intent && track && !localRefreshNeeded ? (
             <button
               type="button"
-              role="menuitem"
+              className={`icon-button${fetching ? ' refreshing' : ''}`}
+              ref={fetchButton}
+              aria-label="Fetch remote status"
+              title={`Fetch ${track.name}`}
+              aria-busy={fetching || undefined}
+              disabled={blocked}
               onClick={(event) => {
-                menu.closeMenu(true, Boolean(event.detail))
-                publishOrPush()
+                if (event.detail === 0) keyboardFetch.current = true
+                updateUpstream('fetch')
               }}
             >
-              <Upload size={14} /> {label}
+              <RefreshCw size={15} aria-hidden="true" />
             </button>
-          ),
+          ) : (
+            refreshControl
+          )}
+          {snapshot &&
+            branchActions.map(({ kind, label }) => {
+              const Icon = branchIcons[kind]
+              const isPull = kind === 'pull'
+              const title = isPull
+                ? track && `Pull from ${track.name} (fast-forward only)`
+                : track &&
+                  (separatePush ? 'Push to the configured destination' : `Push to ${track.name}`)
+              return (
+                <button
+                  type="button"
+                  className="git-remote-trigger"
+                  key={kind}
+                  ref={isPull ? undefined : trigger}
+                  title={title}
+                  aria-busy={(isPull ? pulling : sending) || undefined}
+                  onClick={() => perform(kind)}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {label}
+                </button>
+              )
+            })}
+        </div>
+        {menu.renderMenu(
+          () => 'Branch actions',
+          () =>
+            menuActions.map(({ kind, label }) => {
+              const Icon = branchIcons[kind]
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => {
+                    menu.closeMenu(true, Boolean(event.detail))
+                    perform(kind)
+                  }}
+                >
+                  <Icon size={14} aria-hidden="true" /> {label}
+                </button>
+              )
+            }),
         )}
       </div>
-      {(active?.step === 'resolve' || active?.step === 'send') && (
+      {waiting && disabled && !sending && !pulling && !fetching && (
+        <p className="git-progress muted" role="status">
+          {localRefreshNeeded
+            ? 'Refresh Git Diffs before trying again.'
+            : 'Wait for Git Diffs to finish updating.'}
+        </p>
+      )}
+      {upstream && !upstreamIssue && (
+        <p className="git-progress muted" role="status">
+          {upstream.action === 'fetch' ? 'Fetching' : 'Pulling from'} {upstream.upstream}…
+        </p>
+      )}
+      {upstream && upstreamIssue && (
+        <div className="git-action-issue git-error error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <p>{upstreamIssue.message}</p>
+          {upstreamIssue.recovery === 'terminal' ? (
+            <button type="button" onClick={terminal}>
+              Open Terminal
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={disabled}
+              ref={upstreamIssue.recovery === 'refresh' ? recoveryButton : undefined}
+              onClick={
+                upstreamIssue.recovery === 'retry'
+                  ? () => updateUpstream(upstream.action)
+                  : refreshLocal
+              }
+            >
+              {upstreamIssue.recovery === 'retry' ? 'Retry' : 'Refresh'}
+            </button>
+          )}
+        </div>
+      )}
+      {sending && (
         <p className="git-progress muted" role="status">
           {active.step === 'resolve'
             ? 'Reading Git push destination…'
@@ -387,7 +619,12 @@ export function GitBranchActions({
             </button>
           )}
           {(check || recovery === 'refresh' || recovery === 'retry') && (
-            <button type="button" disabled={disabled} onClick={recover}>
+            <button
+              type="button"
+              disabled={disabled}
+              ref={check || recovery === 'refresh' ? recoveryButton : undefined}
+              onClick={recover}
+            >
               {check ? 'Check remote' : recovery === 'refresh' ? 'Refresh' : 'Retry'}
             </button>
           )}
