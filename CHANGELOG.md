@@ -34,6 +34,9 @@ and this project adheres to
   In **New branch**, the starting commit text now matches the field labels.
 - Embedded HTTPS images render inline in chat without a separate preview control.
   Regular links to remote images stay links.
+- Chat tool and Skill titles use smaller, regular-weight text. A single
+  successful step no longer shows a separate completion summary, and file reads
+  show **Read file** with a path when available.
 
 ### Fixed
 

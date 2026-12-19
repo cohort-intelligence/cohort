@@ -277,10 +277,11 @@ the form in place. All three actions stay available while you fill in the form.
 ### Activity cards and approvals
 
 - Tool calls appear as compact activity rows. Known tools show the action and
-  its target, such as a file, search pattern, or pull request. Adjacent successful
-  reads from the same Agent run can share a summary. Changes, running or
-  unsuccessful calls, and unrecognized MCP tools stay visible as individual
-  rows. MCP rows show the service name when available.
+  its target when available, such as `Read file` with a file path. A single
+  successful step shows its own row without an extra completion summary.
+  Adjacent successful reads from the same Agent run can share a summary.
+  Changes, running or unsuccessful calls, and unrecognized MCP tools stay
+  visible as individual rows. MCP rows show the service name when available.
 - Expand a summary or activity row by mouse or keyboard to see individual calls
   or their tool names, argument previews, and results. Reasoning still collapses
   on completion and can be expanded independently.

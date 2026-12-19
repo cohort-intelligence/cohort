@@ -93,14 +93,10 @@ describe('compact conversation activity', () => {
   it('summarizes completed step counts without displaying elapsed duration timers', () => {
     expect(
       activitySummary([
-        activity('first'),
+        activity('first', { completedAt: undefined }),
         activity('second', { createdAt: 4_000, completedAt: 66_000 }),
       ]),
     ).toEqual({ running: false, label: 'Completed 2 steps' })
-    expect(activitySummary([activity('legacy', { completedAt: undefined })])).toEqual({
-      running: false,
-      label: 'Completed 1 step',
-    })
   })
 
   it('shows running, failed and denied work without claiming successful completion', () => {
@@ -127,7 +123,7 @@ describe('compact conversation activity', () => {
         [
           activity('first', read),
           activity('search', { ...read, label: 'filesystem/search_files' }),
-          activity('again', read),
+          activity('again', { ...read, label: 'filesystem__read_text_file' }),
           activity('other-agent', { ...read, memberId: 'reviewer' }),
           activity('other-run', { ...read, runId: 'another-run' }),
           activity('command', { ...read, label: 'builtin/shell' }),
@@ -160,11 +156,26 @@ describe('compact conversation activity', () => {
         root,
       ),
     ).toMatchObject({ action: 'View PR files', target: 'example/demo#42' })
-    expect(describeToolCall('filesystem/read_text_file', '{"path":"cut...', root)).toMatchObject({
-      action: 'Read file',
-      target: undefined,
-    })
   })
+
+  it.each(['filesystem/read_text_file', 'filesystem__read_text_file', 'filesystem/read_file'])(
+    'gives %s a readable title with or without a file target',
+    (label) => {
+      const root = '/work/relay'
+      expect(describeToolCall(label, '{"path":"/work/relay/README.md"}', root)).toEqual({
+        icon: 'file',
+        action: 'Read file',
+        target: 'README.md',
+      })
+      for (const preview of [undefined, '{"path":"cut...']) {
+        expect(describeToolCall(label, preview, root)).toEqual({
+          icon: 'file',
+          action: 'Read file',
+          target: undefined,
+        })
+      }
+    },
+  )
 
   it('keeps remote and command summaries bounded to known display fields', () => {
     expect(

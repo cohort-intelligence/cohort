@@ -200,7 +200,8 @@ describe('conversation response visibility', () => {
     )
     expect(html).not.toContain('timeline-time')
     expect(html).not.toContain('2026-11-13')
-    expect(html).not.toMatch(/Completed 1 step.*in \d+s/)
+    expect(html).not.toContain('Completed 1 step')
+    expect(html).toContain('data-timeline-id="tool"')
   })
 
   it('collapses inter-agent handoffs and reports with sender-to-recipient titles and compact previews in Coordinator view', () => {
