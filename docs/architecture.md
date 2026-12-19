@@ -386,25 +386,30 @@ grammars in a bounded worker and renders only text/safe token spans.
 
 [Git Diffs](../src/main/projects/git-diffs.ts) separates HEAD/index/worktree
 changes using bounded porcelain-v2 snapshots and the existing Git safety helper.
+The [status parser](../src/main/projects/git-status-parser.ts) builds snapshots
+and selection fingerprints without running Git; Git Diffs owns their cache.
 Literal NUL-delimited paths and commit messages use stdin. Selected-path
 stage/unstage and staged-only local commits serialize with concurrent Git and
 branch operations without blocking on active Agent runs or requiring live
 Terminals to close; active Agent runs and discussion history stay uninterrupted
 across branch and HEAD changes, while UI branch switches still wait
 for active Agent source access. Git status/diff reads are passive for
-active-work prompts but remain tracked and drained at shutdown; writes retain
-active-work protection. The renderer invalidates pre-mutation
+active-work prompts but remain tracked and drained at shutdown. The
+[Workbench](../src/main/workspace/workspace-workbench.ts) uses the same
+before-and-after scope check for status, diff and remote-target reads; writes
+retain active-work protection. The renderer invalidates pre-mutation
 queries, polls only visible panes and reuses the unified-diff renderer.
 Missing Git has a centered install/retry state; hooks, signing and external
 diff/filter execution stay disabled. See [Git Diffs](user-guide.md#git-diffs)
 for user-facing behavior and limits.
 
 Git Diffs branch publication and pushes use the same scoped Git write lock.
-The main process resolves Git's default remote from effective configuration
-without contacting the remote. The renderer asks for a choice only without a
-default. Before sending, main revalidates the resolved or selected destination,
-branch and commit, then pushes one explicit ref from isolated Git metadata
-using the source object directory.
+[Remote repository planning](../src/main/projects/git-remote-repository.ts)
+resolves push and upstream targets from effective local configuration without
+contacting the remote. The renderer asks for a choice only without a default.
+[Remote execution](../src/main/projects/git-remote.ts) revalidates the resolved
+or selected destination, branch and commit, then pushes one explicit ref from
+isolated Git metadata using the source object directory.
 The transport supports HTTPS, SSH and local bare repositories without running
 workspace-configured helper commands. Git uses the user's non-interactive
 credentials. Local tracking updates only after the remote update is confirmed;

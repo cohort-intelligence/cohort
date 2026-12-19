@@ -22,12 +22,8 @@ import type {
 import { pathIdentity } from '../projects/source-workspaces'
 import { readProjectFile } from '../projects/project-files'
 import { mutateGit, readGitDiff, readGitSnapshot } from '../projects/git-diffs'
-import {
-  hasSeparateGitPush,
-  readGitRemoteTargets,
-  sendGitBranch,
-  updateGitUpstream,
-} from '../projects/git-remote'
+import { sendGitBranch, updateGitUpstream } from '../projects/git-remote'
+import { hasSeparateGitPush, readGitRemoteTargets } from '../projects/git-remote-repository'
 import type { WorkspaceSources } from './workspace-sources'
 
 interface WorkspaceWorkbenchHost {
@@ -114,36 +110,21 @@ export class WorkspaceWorkbench {
   }
 
   gitStatus(scope: WorkbenchScope): Promise<GitSnapshot> {
-    this.host.requireOpen()
-    this.host.repositoryProject(scope.projectId)
-    return this.host.trackPassiveRead(
-      (async () => {
-        const context = await this.resolveWorkbenchScope(scope)
-        const snapshot = await readGitSnapshot(context)
-        if (
-          snapshot.state === 'ready' &&
-          snapshot.branch &&
-          snapshot.upstream &&
-          (await hasSeparateGitPush(context.directory, snapshot.branch))
-        )
-          snapshot.separatePush = true
-        await this.resolveWorkbenchScope(scope)
-        return snapshot
-      })(),
-    )
+    return this.readScopedGit(scope, async (context) => {
+      const snapshot = await readGitSnapshot(context)
+      if (
+        snapshot.state === 'ready' &&
+        snapshot.branch &&
+        snapshot.upstream &&
+        (await hasSeparateGitPush(context.directory, snapshot.branch))
+      )
+        snapshot.separatePush = true
+      return snapshot
+    })
   }
 
   gitDiff(scope: WorkbenchScope, selection: GitSelection, revision: string): Promise<GitDiff> {
-    this.host.requireOpen()
-    this.host.repositoryProject(scope.projectId)
-    return this.host.trackPassiveRead(
-      (async () => {
-        const context = await this.resolveWorkbenchScope(scope)
-        const diff = await readGitDiff(context, selection, revision)
-        await this.resolveWorkbenchScope(scope)
-        return diff
-      })(),
-    )
+    return this.readScopedGit(scope, (context) => readGitDiff(context, selection, revision))
   }
 
   mutateGit(scope: WorkbenchScope, mutation: GitMutation): Promise<void> {
@@ -163,16 +144,7 @@ export class WorkspaceWorkbench {
   }
 
   gitRemoteTargets(scope: WorkbenchScope, branch: GitRemoteBranch): Promise<GitRemotePlan> {
-    this.host.requireOpen()
-    this.host.repositoryProject(scope.projectId)
-    return this.host.trackPassiveRead(
-      (async () => {
-        const context = await this.resolveWorkbenchScope(scope)
-        const targets = await readGitRemoteTargets(context, branch)
-        await this.resolveWorkbenchScope(scope)
-        return targets
-      })(),
-    )
+    return this.readScopedGit(scope, (context) => readGitRemoteTargets(context, branch))
   }
 
   gitSendBranch(scope: WorkbenchScope, request: GitRemoteRequest): Promise<GitRemoteResult> {
@@ -209,6 +181,22 @@ export class WorkspaceWorkbench {
           this.host.publish()
           if (project.scanError) return { ...result, refreshError: project.scanError }
         }
+        return result
+      })(),
+    )
+  }
+
+  private readScopedGit<T>(
+    scope: WorkbenchScope,
+    read: (context: WorkbenchContext) => Promise<T>,
+  ): Promise<T> {
+    this.host.requireOpen()
+    this.host.repositoryProject(scope.projectId)
+    return this.host.trackPassiveRead(
+      (async () => {
+        const context = await this.resolveWorkbenchScope(scope)
+        const result = await read(context)
+        await this.resolveWorkbenchScope(scope)
         return result
       })(),
     )

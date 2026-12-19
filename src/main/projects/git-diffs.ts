@@ -1,8 +1,5 @@
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { realpath } from 'node:fs/promises'
 import { devNull } from 'node:os'
-import { isAbsolute, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import {
   GIT_DIFF_LIMITS,
@@ -15,30 +12,23 @@ import {
   type GitSnapshot,
 } from '../../shared/git-diffs'
 import type { WorkbenchContext } from '../../shared/workbench'
-import { baseGitArguments, gitArguments, gitEnvironment } from './git-safety'
-import { hasErrorCode, isWithin, runGit } from './project-files'
-import { inspectWorkspace, pathIdentity } from './source-workspaces'
+import { gitArguments, gitEnvironment } from './git-safety'
+import { gitStatusEntryKey, parseGitStatus, type GitStatusEntry } from './git-status-parser'
+import { hasErrorCode, runGit } from './project-files'
+import { inspectWorkspace, pathIdentity, verifyGitWorktreeRoot } from './source-workspaces'
 
 const execute = promisify(execFile)
 const MAX_CACHED_SNAPSHOTS = 32
-
-interface CachedSnapshotEntry {
-  change: GitChange
-  fingerprint: string
-  statusPaths: string[]
-}
+const snapshotChanged =
+  'Git changes or the staged snapshot changed. Refresh and review them before trying again.'
 
 interface CachedSnapshot {
   branch: string | null
   head: string | null
-  entries: Map<string, CachedSnapshotEntry>
+  entries: Map<string, GitStatusEntry>
 }
 
 const snapshotCache = new Map<string, CachedSnapshot>()
-
-function entryKey(group: GitSelection['group'], path: string): string {
-  return `${group}\0${path}`
-}
 
 function cacheKey(directory: string, revision: string): string {
   return `${pathIdentity(directory)}\0${revision}`
@@ -54,152 +44,6 @@ function rememberSnapshot(directory: string, revision: string, entry: CachedSnap
   }
 }
 
-function assertPath(root: string, path: string): void {
-  if (
-    !path ||
-    path.includes('\0') ||
-    isAbsolute(path) ||
-    !isWithin(root, resolve(root, path)) ||
-    path.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')
-  )
-    throw new Error('Choose a changed file inside the selected Git working directory.')
-}
-
-interface ParsedGitSnapshot {
-  snapshot: GitReadySnapshot
-  entries: Map<string, CachedSnapshotEntry>
-}
-
-function parseGitSnapshotInternal(context: WorkbenchContext, output: string): ParsedGitSnapshot {
-  let branch: string | null = null
-  let head: string | null = null
-  let upstream: GitReadySnapshot['upstream']
-  const staged: GitChange[] = []
-  const changes: GitChange[] = []
-  const stagedFingerprint: string[] = []
-  const entries = new Map<string, CachedSnapshotEntry>()
-  const records = output.split('\0')
-  for (let index = 0; index < records.length; index++) {
-    const record = records[index]
-    if (!record) continue
-    if (record.startsWith('# branch.oid ')) {
-      const value = record.slice(13)
-      head = value === '(initial)' ? null : value
-      continue
-    }
-    if (record.startsWith('# branch.head ')) {
-      const value = record.slice(14)
-      branch = value === '(detached)' ? null : value
-      continue
-    }
-    if (record.startsWith('# branch.upstream ')) {
-      upstream = { name: record.slice(18), ahead: null, behind: null }
-      continue
-    }
-    if (upstream && record.startsWith('# branch.ab ')) {
-      const counts = /^# branch\.ab \+(\d+) -(\d+)$/.exec(record)
-      const ahead = Number(counts?.[1])
-      const behind = Number(counts?.[2])
-      if (Number.isSafeInteger(ahead) && Number.isSafeInteger(behind))
-        upstream = { name: upstream.name, ahead, behind }
-      continue
-    }
-    if (record.startsWith('# ')) continue
-    if (record.startsWith('? ')) {
-      const path = record.slice(2)
-      assertPath(context.directory, path)
-      const change: GitChange = { path, previousPath: null, status: '?', conflicted: false }
-      changes.push(change)
-      entries.set(entryKey('changes', path), {
-        change,
-        fingerprint: record,
-        statusPaths: [path],
-      })
-      continue
-    }
-    const fields = record.split(' ')
-    const type = fields[0]
-    const code = fields[1]
-    const offset = type === '1' ? 8 : type === '2' ? 9 : type === 'u' ? 10 : 0
-    if (!offset || !code || !/^[.MADRCUT]{2}$/.test(code) || fields.length <= offset)
-      throw new Error('Git returned an unsupported status entry. Refresh and try again.')
-    const path = fields.slice(offset).join(' ')
-    const previousPath = type === '2' ? records[++index] : null
-    assertPath(context.directory, path)
-    if (type === '2' && !previousPath) throw new Error('Git returned an incomplete rename entry.')
-    if (previousPath) assertPath(context.directory, previousPath)
-    const statusPaths = previousPath ? [path, previousPath] : [path]
-    if (type === 'u') {
-      stagedFingerprint.push(record)
-      const change: GitChange = { path, previousPath: null, status: 'U', conflicted: true }
-      changes.push(change)
-      entries.set(entryKey('changes', path), {
-        change,
-        fingerprint: record,
-        statusPaths,
-      })
-      continue
-    }
-    if (code[0] !== '.') {
-      const origin = code[0] === 'R' || code[0] === 'C' ? (previousPath ?? null) : null
-      const fingerprint = `${type}\t${code[0]}\t${fields[4] ?? ''}\t${fields[7] ?? ''}\t${path}\t${origin ?? ''}`
-      stagedFingerprint.push(fingerprint)
-      const change: GitChange = {
-        path,
-        previousPath: origin,
-        status: code[0]!,
-        conflicted: false,
-      }
-      staged.push(change)
-      entries.set(entryKey('staged', path), {
-        change,
-        fingerprint,
-        statusPaths,
-      })
-    }
-    if (code[1] !== '.') {
-      const origin = code[1] === 'R' || code[1] === 'C' ? (previousPath ?? null) : null
-      const change: GitChange = {
-        path,
-        previousPath: origin,
-        status: code[1]!,
-        conflicted: false,
-      }
-      changes.push(change)
-      entries.set(entryKey('changes', path), {
-        change,
-        fingerprint: `${code[1]}\t${fields[4] ?? ''}\t${fields[5] ?? ''}\t${fields[7] ?? ''}\t${path}\t${origin ?? ''}`,
-        statusPaths,
-      })
-    }
-  }
-  if (staged.length > GIT_DIFF_LIMITS.files || changes.length > GIT_DIFF_LIMITS.files)
-    throw new Error(
-      'Git Diffs supports up to 5,000 files per group. Narrow the changes using Git in Terminal.',
-    )
-  const stagedRevision = createHash('sha256')
-    .update(`${branch ?? ''}\0${head ?? ''}\0${stagedFingerprint.join('\0')}`)
-    .digest('hex')
-  return {
-    snapshot: {
-      ...context,
-      state: 'ready',
-      branch,
-      head,
-      ...(upstream ? { upstream } : {}),
-      revision: createHash('sha256').update(output).digest('hex'),
-      stagedRevision,
-      staged,
-      changes,
-    },
-    entries,
-  }
-}
-
-export function parseGitSnapshot(context: WorkbenchContext, output: string): GitReadySnapshot {
-  return parseGitSnapshotInternal(context, output).snapshot
-}
-
 function standardError(error: unknown): string {
   return typeof error === 'object' &&
     error !== null &&
@@ -207,19 +51,6 @@ function standardError(error: unknown): string {
     typeof error.stderr === 'string'
     ? error.stderr
     : ''
-}
-
-function gitReadEnvironment(): NodeJS.ProcessEnv {
-  return { ...gitEnvironment(), LC_ALL: 'C' }
-}
-
-export async function verifyGitRoot(context: WorkbenchContext): Promise<void> {
-  const root = await runGit(context.directory, ['rev-parse', '--show-toplevel'], {
-    env: gitReadEnvironment(),
-    safeArgs: baseGitArguments(),
-  })
-  if (pathIdentity(await realpath(root.trim())) !== pathIdentity(context.directory))
-    throw new Error('The Git working directory changed. Refresh the selected source workspace.')
 }
 
 async function readGitStatusOutput(
@@ -239,7 +70,7 @@ async function readGitStatusOutput(
   ]
   return runGit(context.directory, args, {
     maxBuffer: 8 * 1024 * 1024,
-    env: gitReadEnvironment(),
+    env: { ...gitEnvironment(), LC_ALL: 'C' },
     safeArgs,
   })
 }
@@ -249,10 +80,10 @@ export async function readGitSnapshot(
   safeArgs?: string[],
 ): Promise<GitSnapshot> {
   try {
-    await verifyGitRoot(context)
+    await verifyGitWorktreeRoot(context.directory)
     const args = safeArgs ?? (await gitArguments(context.directory))
     const output = await readGitStatusOutput(context, args)
-    const parsed = parseGitSnapshotInternal(context, output)
+    const parsed = parseGitStatus(context, output)
     rememberSnapshot(context.directory, parsed.snapshot.revision, {
       branch: parsed.snapshot.branch,
       head: parsed.snapshot.head,
@@ -311,30 +142,13 @@ async function readySnapshot(
 async function currentSnapshot(
   context: WorkbenchContext,
   revision: string,
-  safeArgs?: string[],
-): Promise<GitReadySnapshot> {
-  const snapshot = await readySnapshot(context, safeArgs)
-  if (snapshot.revision !== revision)
-    throw new Error(
-      'Git changes or the staged snapshot changed. Refresh and review them before trying again.',
-    )
-  return snapshot
-}
-
-async function currentStagedSnapshot(
-  context: WorkbenchContext,
-  revision: string,
-  stagedRevision?: string,
-  safeArgs?: string[],
+  { safeArgs, stagedRevision }: { safeArgs?: string[]; stagedRevision?: string } = {},
 ): Promise<GitReadySnapshot> {
   const snapshot = await readySnapshot(context, safeArgs)
   const matches = stagedRevision
     ? snapshot.stagedRevision === stagedRevision
     : snapshot.revision === revision
-  if (!matches)
-    throw new Error(
-      'Git changes or the staged snapshot changed. Refresh and review them before trying again.',
-    )
+  if (!matches) throw new Error(snapshotChanged)
   return snapshot
 }
 
@@ -350,18 +164,13 @@ async function verifySelectionEntry(
   safeArgs: string[],
 ): Promise<GitChange> {
   const output = await readGitStatusOutput(context, safeArgs, expected.statusPaths)
-  const parsed = parseGitSnapshotInternal(context, output)
+  const parsed = parseGitStatus(context, output)
   if (parsed.snapshot.branch !== expected.branch || parsed.snapshot.head !== expected.head)
-    throw new Error(
-      'Git changes or the staged snapshot changed. Refresh and review them before trying again.',
-    )
-  const current = parsed.entries.get(entryKey(selection.group, selection.path))
+    throw new Error(snapshotChanged)
+  const current = parsed.entries.get(gitStatusEntryKey(selection.group, selection.path))
   if (!current)
     throw new Error('This file is no longer in the selected Git group. Refresh the list.')
-  if (current.fingerprint !== expected.fingerprint)
-    throw new Error(
-      'Git changes or the staged snapshot changed. Refresh and review them before trying again.',
-    )
+  if (current.fingerprint !== expected.fingerprint) throw new Error(snapshotChanged)
   return current.change
 }
 
@@ -378,10 +187,10 @@ export async function readGitDiff(
     | undefined
 
   if (cached) {
-    const cachedEntry = cached.entries.get(entryKey(selection.group, selection.path))
+    const cachedEntry = cached.entries.get(gitStatusEntryKey(selection.group, selection.path))
     if (!cachedEntry)
       throw new Error('This file is no longer in the selected Git group. Refresh the list.')
-    await verifyGitRoot(context)
+    await verifyGitWorktreeRoot(context.directory)
     safeArgs = await gitArguments(context.directory)
     expectedEntry = {
       branch: cached.branch,
@@ -392,7 +201,7 @@ export async function readGitDiff(
     change = await verifySelectionEntry(context, selection, expectedEntry, safeArgs)
   } else {
     safeArgs = await gitArguments(context.directory)
-    const snapshot = await currentSnapshot(context, revision, safeArgs)
+    const snapshot = await currentSnapshot(context, revision, { safeArgs })
     const matched = snapshot[selection.group].find((item) => item.path === selection.path)
     if (!matched)
       throw new Error('This file is no longer in the selected Git group. Refresh the list.')
@@ -441,7 +250,7 @@ export async function readGitDiff(
     limited = true
   }
   if (expectedEntry) await verifySelectionEntry(context, selection, expectedEntry, safeArgs)
-  else await currentSnapshot(context, revision, safeArgs)
+  else await currentSnapshot(context, revision, { safeArgs })
   return {
     scope: context.scope,
     selection,
@@ -491,7 +300,9 @@ export async function mutateGit(
   const expected = snapshotCache.get(cacheKey(context.directory, mutation.revision))
   const snapshot =
     mutation.action === 'commit'
-      ? await currentStagedSnapshot(context, mutation.revision, mutation.stagedRevision)
+      ? await currentSnapshot(context, mutation.revision, {
+          stagedRevision: mutation.stagedRevision,
+        })
       : await readySnapshot(context)
   const inspection = await inspectWorkspace(context.directory)
   if (inspection.operation)
@@ -509,7 +320,7 @@ export async function mutateGit(
   if (mutation.action === 'commit') {
     if (!snapshot.staged.length) throw new Error('Stage at least one change before committing.')
     const env = await commitIdentity(context.directory)
-    await currentStagedSnapshot(context, mutation.revision, mutation.stagedRevision)
+    await currentSnapshot(context, mutation.revision, { stagedRevision: mutation.stagedRevision })
     validate()
     await runGitMutation(
       context.directory,
@@ -542,7 +353,7 @@ export async function mutateGit(
   const paths = new Set<string>()
   for (const path of mutation.paths) {
     const change = group.find((item) => item.path === path)
-    const key = entryKey(groupName, path)
+    const key = gitStatusEntryKey(groupName, path)
     if (
       !change ||
       (expected && expected.entries.get(key)?.fingerprint !== live?.entries.get(key)?.fingerprint)
