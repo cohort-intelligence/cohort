@@ -27,6 +27,10 @@ export const workbenchFixturePrelude = `
   let readSourceDiff = async () => ${JSON.stringify('+Synthetic fixture diff\n-Synthetic removed line')};
   const gitOperations = [];
   let gitFailure = null;
+  let gitRefreshFailure = null;
+  let gitRemotePlan = { status: 'choose', targets: [] };
+  let gitRemoteResults = [];
+  const gitRemoteOperations = [];
   let gitBlockNextDiff = false;
   let gitDiffReject = null;
   let gitMutationBlocked = false;
@@ -80,6 +84,29 @@ export const workbenchFixturePrelude = `
         state[to] = state[to].filter((file) => !mutation.paths.includes(file.path)).concat(moved);
       }
       state.version++;
+    },
+    remoteTargets: async (scope) => {
+      gitState(scope);
+      return gitRemotePlan;
+    },
+    sendBranch: async (scope, request) => {
+      const { state } = gitState(scope);
+      gitRemoteOperations.push(request);
+      const result = gitRemoteResults.shift();
+      if (!result) throw new Error('No fixture remote result is configured.');
+      if (result.status === 'done') {
+        const target = gitRemotePlan.status === 'resolved' ? gitRemotePlan.target :
+          gitRemotePlan.targets?.find((target) => target.id === request.targetId);
+        if (!target || target.id !== request.targetId) throw new Error('Missing fixture remote target.');
+        const name = target.remote + '/' + target.branch;
+        if (request.action === 'publish' || state.upstream?.name === name)
+          state.upstream = { name, ahead: 0, behind: 0 };
+        state.version++;
+      }
+      return result;
+    },
+    updateUpstream: async () => {
+      throw new Error('No fixture upstream result is configured.');
     },
   };
   const terminalSessions = new Map();
@@ -174,7 +201,13 @@ export const workbenchFixtureMethods = `
   readWorkbenchFile: fixtureScopedFile,
   git: fixtureGitBridge,
   gitOperations: () => gitOperations,
+  gitRemoteOperations: () => gitRemoteOperations,
   setGitFailure: (message) => { gitFailure = message; },
+  setGitRefreshFailure: (message) => { gitRefreshFailure = message; },
+  setGitRemoteResults: (plan, results) => {
+    gitRemotePlan = plan;
+    gitRemoteResults = results;
+  },
   blockNextGitDiff: () => { gitBlockNextDiff = true; },
   pendingGitDiff: () => gitDiffReject !== null,
   failPendingGitDiff: () => {

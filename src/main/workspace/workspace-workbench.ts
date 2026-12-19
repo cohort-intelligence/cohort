@@ -11,9 +11,23 @@ import {
   type WorkbenchScope,
 } from '../../shared/workbench'
 import type { GitDiff, GitMutation, GitSelection, GitSnapshot } from '../../shared/git-diffs'
+import type {
+  GitRemoteBranch,
+  GitRemotePlan,
+  GitRemoteRequest,
+  GitRemoteResult,
+  GitUpstreamRequest,
+  GitUpstreamResult,
+} from '../../shared/git-remote'
 import { pathIdentity } from '../projects/source-workspaces'
 import { readProjectFile } from '../projects/project-files'
 import { mutateGit, readGitDiff, readGitSnapshot } from '../projects/git-diffs'
+import {
+  hasSeparateGitPush,
+  readGitRemoteTargets,
+  sendGitBranch,
+  updateGitUpstream,
+} from '../projects/git-remote'
 import type { WorkspaceSources } from './workspace-sources'
 
 interface WorkspaceWorkbenchHost {
@@ -106,6 +120,13 @@ export class WorkspaceWorkbench {
       (async () => {
         const context = await this.resolveWorkbenchScope(scope)
         const snapshot = await readGitSnapshot(context)
+        if (
+          snapshot.state === 'ready' &&
+          snapshot.branch &&
+          snapshot.upstream &&
+          (await hasSeparateGitPush(context.directory, snapshot.branch))
+        )
+          snapshot.separatePush = true
         await this.resolveWorkbenchScope(scope)
         return snapshot
       })(),
@@ -132,21 +153,77 @@ export class WorkspaceWorkbench {
       (async () => {
         const context = await this.resolveWorkbenchScope(scope)
         const project = this.host.project(scope.projectId)
-        const directory = projectDirectory(project)
-        const validate = (): void => {
-          this.host.requireOpen()
-          if (
-            projectDirectory(project) !== directory ||
-            (project.workspace?.id ?? project.id) !== scope.sourceId
-          )
-            throw new Error('The selected source workspace changed. Review Git Diffs again.')
-        }
         await this.sources.mutateGit(context.directory, () =>
-          mutateGit(context, mutation, validate),
+          mutateGit(context, mutation, this.gitScopeValidation(project, scope)),
         )
         await this.sources.scan(project)
         this.host.publish()
       })(),
     )
+  }
+
+  gitRemoteTargets(scope: WorkbenchScope, branch: GitRemoteBranch): Promise<GitRemotePlan> {
+    this.host.requireOpen()
+    this.host.repositoryProject(scope.projectId)
+    return this.host.trackPassiveRead(
+      (async () => {
+        const context = await this.resolveWorkbenchScope(scope)
+        const targets = await readGitRemoteTargets(context, branch)
+        await this.resolveWorkbenchScope(scope)
+        return targets
+      })(),
+    )
+  }
+
+  gitSendBranch(scope: WorkbenchScope, request: GitRemoteRequest): Promise<GitRemoteResult> {
+    this.host.requireOpen()
+    this.host.repositoryProject(scope.projectId)
+    return this.host.track(
+      (async () => {
+        const context = await this.resolveWorkbenchScope(scope)
+        const project = this.host.project(scope.projectId)
+        return this.sources.mutateGit(context.directory, () =>
+          sendGitBranch(context, request, this.gitScopeValidation(project, scope)),
+        )
+      })(),
+    )
+  }
+
+  gitUpdateUpstream(
+    scope: WorkbenchScope,
+    request: GitUpstreamRequest,
+  ): Promise<GitUpstreamResult> {
+    this.host.requireOpen()
+    this.host.repositoryProject(scope.projectId)
+    return this.host.track(
+      (async () => {
+        const context = await this.resolveWorkbenchScope(scope)
+        const project = this.host.project(scope.projectId)
+        const result = await this.sources.mutateGit(
+          context.directory,
+          () => updateGitUpstream(context, request, this.gitScopeValidation(project, scope)),
+          { fastForward: request.action === 'pull' },
+        )
+        if (result.status === 'done' && result.head !== request.head) {
+          await this.sources.scan(project)
+          this.host.publish()
+          if (project.scanError) return { ...result, refreshError: project.scanError }
+        }
+        return result
+      })(),
+    )
+  }
+
+  private gitScopeValidation(project: Project, scope: WorkbenchScope): () => void {
+    const directory = projectDirectory(project)
+    return () => {
+      this.host.requireOpen()
+      const current = this.host.project(scope.projectId)
+      if (
+        projectDirectory(current) !== directory ||
+        (current.workspace?.id ?? current.id) !== scope.sourceId
+      )
+        throw new Error('The selected source workspace changed. Review Git Diffs again.')
+    }
   }
 }

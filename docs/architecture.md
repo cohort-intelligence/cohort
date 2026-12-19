@@ -399,6 +399,27 @@ Missing Git has a centered install/retry state; hooks, signing and external
 diff/filter execution stay disabled. See [Git Diffs](user-guide.md#git-diffs)
 for user-facing behavior and limits.
 
+Git Diffs branch publication and pushes use the same scoped Git write lock.
+The main process resolves Git's default remote from effective configuration
+without contacting the remote. The renderer asks for a choice only without a
+default. Before sending, main revalidates the resolved or selected destination,
+branch and commit, then pushes one explicit ref from isolated Git metadata
+using the source object directory.
+The transport supports HTTPS, SSH and local bare repositories without running
+workspace-configured helper commands. Git uses the user's non-interactive
+credentials. Local tracking updates only after the remote update is confirmed;
+an interrupted send requires a remote status check before retrying.
+
+Fetch and pull use the same isolated transport to download the current branch's
+configured upstream. Only its remote-tracking ref moves during fetch, using an
+expected-old-value ref update after revalidating the source and routing. Pull
+holds the worktree mutation guard, then fast-forwards to the fetched commit
+without running hooks or filters, auto-stashing, rebasing or overwriting local
+edits. A changed HEAD triggers a project scan and source version refresh.
+The branch header keeps Pull and Push in stable positions. Last-known upstream
+counts annotate their buttons without gating either operation. A separate push
+target stays available without displaying an upstream-based push count.
+
 [TerminalManager](../src/main/terminal/terminal-manager.ts) owns sessions by trusted
 webContents ID, canonical directory and logical tab ID, not branch/HEAD, selected discussion or
 renderer-provided cwd/environment. Prepare creates metadata without executing

@@ -10,6 +10,16 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Added
+
+- Right-click files and groups in **Git Diffs** to stage or unstage them. Publish
+  or push directly when Git selects a remote, and choose a remote when it
+  cannot. The panel offers recovery for locked indexes, rejected pushes, and
+  unconfirmed remote updates.
+- The **Git Diffs** header keeps **Pull** and **Push** available and shows known commit counts.
+  Fetch updates the remote status without touching local files; Pull only
+  fast-forwards and stops before overwriting local changes.
+
 ### Changed
 
 - Web links in chat are easier to spot with colored text and underlines.

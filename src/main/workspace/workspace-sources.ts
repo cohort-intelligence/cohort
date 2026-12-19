@@ -146,7 +146,11 @@ export class WorkspaceSources {
     project.workspace = this.workspaceContext(workspace, project.workspace)
   }
 
-  private async sourceMutation<T>(path: string, work: () => Promise<T>): Promise<T> {
+  private async sourceMutation<T>(
+    path: string,
+    work: () => Promise<T>,
+    action = 'switching branches',
+  ): Promise<T> {
     const key = pathIdentity(path)
     if (
       this.sourceMutations.has(key) ||
@@ -158,7 +162,7 @@ export class WorkspaceSources {
           (operation.sourceAccess || operation.sourceReaders > 0),
       )
     ) {
-      throw new Error(`Stop or wait for active work using ${path} before switching branches.`)
+      throw new Error(`Stop or wait for active work using ${path} before ${action}.`)
     }
 
     this.sourceMutations.add(key)
@@ -169,7 +173,12 @@ export class WorkspaceSources {
     }
   }
 
-  async mutateGit<T>(path: string, work: () => Promise<T>): Promise<T> {
+  async mutateGit<T>(
+    path: string,
+    work: () => Promise<T>,
+    options: { fastForward?: boolean } = {},
+  ): Promise<T> {
+    if (options.fastForward) return this.sourceMutation(path, work, 'pulling changes')
     const key = pathIdentity(path)
     if (this.sourceMutations.has(key) || this.gitMutations.has(key)) {
       throw new Error(

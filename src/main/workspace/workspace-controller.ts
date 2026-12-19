@@ -706,6 +706,18 @@ export class WorkspaceController {
     return this.workbench.mutateGit(scope, mutation)
   }
 
+  gitRemoteTargets(...args: Parameters<WorkspaceWorkbench['gitRemoteTargets']>) {
+    return this.workbench.gitRemoteTargets(...args)
+  }
+
+  gitSendBranch(...args: Parameters<WorkspaceWorkbench['gitSendBranch']>) {
+    return this.workbench.gitSendBranch(...args)
+  }
+
+  gitUpdateUpstream(...args: Parameters<WorkspaceWorkbench['gitUpdateUpstream']>) {
+    return this.workbench.gitUpdateUpstream(...args)
+  }
+
   hasActiveWork(): boolean {
     return (
       this.operations.size > 0 ||

@@ -69,6 +69,7 @@ export function useAnchoredContextMenu<T extends { id: string }>({
   const enterOnOpen = useRef(false)
   const suppressReopen = useRef(false)
   const requestCounter = useRef(0)
+  const pendingContext = useRef<AbortController | null>(null)
   const [openMenu, setOpenMenu] = useState<OpenContextMenu<T> | null>(null)
 
   const currentItem = openMenu
@@ -82,6 +83,7 @@ export function useAnchoredContextMenu<T extends { id: string }>({
   }
 
   const closeMenu = (restoreFocus: boolean, fromPointer = false): void => {
+    pendingContext.current?.abort()
     const target = restoreFocus ? returnFocus.current : null
     if (target) {
       if (fromPointer) focusWithoutRing(target)
@@ -92,11 +94,13 @@ export function useAnchoredContextMenu<T extends { id: string }>({
   }
 
   useEffect(() => {
+    if (disabled || hidden) pendingContext.current?.abort()
     if ((disabled || hidden || (openMenu && !currentItem)) && openMenu) {
       if (menuPanel.current?.matches(':popover-open')) menuPanel.current.hidePopover()
       setOpenMenu(null)
     }
   }, [disabled, hidden, openMenu, currentItem])
+  useEffect(() => () => pendingContext.current?.abort(), [])
 
   useLayoutEffect(() => {
     if (!openMenu || !currentItem || !menuPanel.current) return
@@ -116,6 +120,7 @@ export function useAnchoredContextMenu<T extends { id: string }>({
 
   const openFromButton = (button: HTMLButtonElement, item: T, fromKeyboard: boolean): void => {
     if (disabled) return
+    pendingContext.current?.abort()
     returnFocus.current = button
     enterOnOpen.current = fromKeyboard
     requestCounter.current += 1
@@ -132,20 +137,40 @@ export function useAnchoredContextMenu<T extends { id: string }>({
   const openFromContextMenu = (event: ReactMouseEvent<HTMLElement>, item: T): void => {
     if (disabled) return
     event.preventDefault()
+    pendingContext.current?.abort()
     const fromKeyboard = event.clientX === 0 && event.clientY === 0
-    returnFocus.current = event.currentTarget
-    enterOnOpen.current = fromKeyboard
-    requestCounter.current += 1
-    if (!fromKeyboard) focusWithoutRing(event.currentTarget)
-    setOpenMenu({
-      item,
-      source: 'context',
-      requestId: requestCounter.current,
-      scrollTop: scrollContainer?.current?.scrollTop ?? 0,
-      anchor: fromKeyboard
-        ? { kind: 'element', element: event.currentTarget }
-        : { kind: 'point', x: event.clientX, y: event.clientY },
-    })
+    const target = event.currentTarget
+    const anchor: OpenContextMenu<T>['anchor'] = fromKeyboard
+      ? { kind: 'element', element: target }
+      : { kind: 'point', x: event.clientX, y: event.clientY }
+    const scrollTop = scrollContainer?.current?.scrollTop ?? 0
+    const open = (): void => {
+      if (!target.isConnected || (scrollContainer?.current?.scrollTop ?? 0) !== scrollTop) return
+      returnFocus.current = target
+      enterOnOpen.current = fromKeyboard
+      requestCounter.current += 1
+      if (!fromKeyboard) focusWithoutRing(target)
+      setOpenMenu({ item, source: 'context', requestId: requestCounter.current, scrollTop, anchor })
+    }
+    if (!event.buttons) {
+      open()
+      return
+    }
+    // macOS can dispatch contextmenu on pointerdown; the same pointerup would light-dismiss it.
+    const pending = new AbortController()
+    pendingContext.current = pending
+    const options = { capture: true, signal: pending.signal }
+    window.addEventListener(
+      'pointerup',
+      (up) => {
+        if (up.buttons) return
+        pending.abort()
+        open()
+      },
+      options,
+    )
+    window.addEventListener('pointercancel', () => pending.abort(), options)
+    window.addEventListener('blur', () => pending.abort(), options)
   }
 
   const triggerHandlers = (item: T) => {

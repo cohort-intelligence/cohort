@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { workbenchScopeSchema } from './workbench'
 import { GIT_DIFF_LIMITS, gitChangeGroupSchema } from './git-status'
+import type {
+  GitRemoteBranch,
+  GitRemotePlan,
+  GitRemoteRequest,
+  GitRemoteResult,
+  GitUpstreamRequest,
+  GitUpstreamResult,
+} from './git-remote'
 export { GIT_DIFF_LIMITS, gitChangeGroupSchema, type GitChangeGroup } from './git-status'
 
 const path = z
@@ -31,6 +39,12 @@ export const gitSnapshotSchema = z.discriminatedUnion('state', [
       state: z.literal('ready'),
       branch: z.string().nullable(),
       head: z.string().nullable(),
+      upstream: z
+        .object({ name: z.string(), ahead: z.int().nonnegative(), behind: z.int().nonnegative() })
+        .strict()
+        .or(z.object({ name: z.string(), ahead: z.null(), behind: z.null() }).strict())
+        .optional(),
+      separatePush: z.literal(true).optional(),
       revision: z.string().length(64),
       stagedRevision: z.string().length(64).optional(),
       staged: z.array(gitChangeSchema).max(GIT_DIFF_LIMITS.files),
@@ -57,9 +71,10 @@ export type GitDiff = z.infer<typeof gitDiffSchema>
 
 const revision = z.string().length(64)
 const paths = z.array(path).min(1).max(GIT_DIFF_LIMITS.files)
+const pathMutation = { revision, paths, all: z.literal(true).optional() }
 export const gitMutationSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('stage'), revision, paths }).strict(),
-  z.object({ action: z.literal('unstage'), revision, paths }).strict(),
+  z.object({ action: z.literal('stage'), ...pathMutation }).strict(),
+  z.object({ action: z.literal('unstage'), ...pathMutation }).strict(),
   z
     .object({
       action: z.literal('commit'),
@@ -82,4 +97,16 @@ export interface GitBridge {
     revision: string,
   ): Promise<GitDiff>
   mutate(scope: z.infer<typeof workbenchScopeSchema>, mutation: GitMutation): Promise<void>
+  remoteTargets(
+    scope: z.infer<typeof workbenchScopeSchema>,
+    branch: GitRemoteBranch,
+  ): Promise<GitRemotePlan>
+  sendBranch(
+    scope: z.infer<typeof workbenchScopeSchema>,
+    request: GitRemoteRequest,
+  ): Promise<GitRemoteResult>
+  updateUpstream(
+    scope: z.infer<typeof workbenchScopeSchema>,
+    request: GitUpstreamRequest,
+  ): Promise<GitUpstreamResult>
 }

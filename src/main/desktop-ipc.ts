@@ -180,6 +180,9 @@ export function registerDesktopIPC({
   handleEndpoint('gitStatus', (args) => controller.gitStatus(...args))
   handleEndpoint('gitDiff', (args) => controller.gitDiff(...args))
   handleEndpoint('gitMutate', (args) => controller.mutateGit(...args))
+  handleEndpoint('gitRemoteTargets', (args) => controller.gitRemoteTargets(...args))
+  handleEndpoint('gitSendBranch', (args) => controller.gitSendBranch(...args))
+  handleEndpoint('gitUpdateUpstream', (args) => controller.gitUpdateUpstream(...args))
   handleEndpoint('terminalPrepare', async (args, event) => {
     await terminalReady()
     return terminals.prepare(event.sender.id, ...args)

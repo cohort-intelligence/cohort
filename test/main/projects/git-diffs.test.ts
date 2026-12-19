@@ -91,6 +91,23 @@ describe('Git Diffs working-tree operations', () => {
     expect(await readFile(join(root, path), 'utf8')).toBe('new content\n')
   })
 
+  it('requires a new review if the membership of a whole-group operation changed', async () => {
+    const root = await makeRepository()
+    const target = await context(root)
+    await writeFile(join(root, 'feature.ts'), 'reviewed change\n')
+    const snapshot = await ready(target)
+    await writeFile(join(root, 'new-file.txt'), 'not reviewed yet\n')
+    await expect(
+      mutateGit(target, {
+        action: 'stage',
+        revision: snapshot.revision,
+        paths: ['feature.ts'],
+        all: true,
+      }),
+    ).rejects.toThrow('Refresh and review')
+    expect((await ready(target)).staged).toEqual([])
+  })
+
   it('supports staging, unstaging and committing the first commit in an unborn repository', async () => {
     const root = await temporaryDirectory()
     await testGit(root, 'init', '--initial-branch=main', '--quiet')
