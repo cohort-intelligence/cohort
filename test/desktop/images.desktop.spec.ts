@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { writeFile } from 'node:fs/promises'
+import { realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { WorkspaceStore } from '../../src/main/workspace/store'
 import { setAppearance } from '../support/settings'
 import { addWorkspaceTool, setWorkspaceWidth } from '../support/workbench'
 import {
@@ -15,7 +16,11 @@ import {
   waitForMinimumViewport,
   setupWorkspaceSuite,
   newTopic,
+  selectTopic,
   project,
+  directory,
+  data,
+  launch,
 } from '../support/workspace-fixture'
 
 setupWorkspaceSuite()
@@ -58,6 +63,7 @@ test('image links resize with both chat dimensions and reuse the right-side prev
       window.cohort.readImagePreview(scope, { kind: 'file', path: local }, true),
     { scope, local },
   )
+  if (!preview) throw new Error('The project image should not require confirmation.')
   expect(preview).toMatchObject({ width: 3840, height: 2160, original: dataUrl })
   expect(
     await page.evaluate(
@@ -538,4 +544,97 @@ test('UX conversational goal images persist and follow model capability checks a
   } finally {
     await fixture.close()
   }
+})
+
+test('external image cards stay in chat until the file path is confirmed', async ({}, testInfo) => {
+  const title = 'External image preview'
+  await newTopic(title)
+  const path = join(directory, 'sample screenshot.png')
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 800
+    canvas.height = 450
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#172d38'
+    context.fillRect(0, 0, 800, 450)
+    context.fillStyle = '#9bdbc5'
+    context.fillRect(40, 40, 8, 370)
+    context.font = '44px sans-serif'
+    context.fillText('Sample screenshot', 90, 240)
+    return canvas.toDataURL()
+  })
+  await writeFile(path, Buffer.from(image.split(',')[1]!, 'base64'))
+  const canonicalPath = await realpath(path)
+
+  await application.close()
+  const store = new WorkspaceStore(data)
+  const state = await store.load()
+  const discussion = state.discussions.find((item) => item.title === title)!
+  discussion.messages.push({
+    id: 'outside-image-message',
+    role: 'assistant',
+    memberId: discussion.memberId,
+    content: `This screenshot is saved outside the project.\n\n![Sample screenshot](${pathToFileURL(path).href})`,
+    createdAt: Date.now(),
+    status: 'complete',
+  })
+  await store.save(state)
+  await launch()
+
+  await application.evaluate(({ dialog }) => {
+    const original = dialog.showMessageBox
+    const prompts: {
+      detail?: string
+      buttons?: string[]
+      defaultId?: number
+      cancelId?: number
+    }[] = []
+    Reflect.set(globalThis, 'imageConfirmationPrompts', prompts)
+    dialog.showMessageBox = async (
+      first: Electron.BaseWindow | Electron.MessageBoxOptions,
+      options?: Electron.MessageBoxOptions,
+    ) => {
+      if ('message' in first) return original(first)
+      if (!options) throw new Error('Expected native message box options.')
+      if (options.title !== 'Preview local image') return original(first, options)
+      const { detail, buttons, defaultId, cancelId } = options
+      prompts.push({ detail, buttons, defaultId, cancelId })
+      return { response: prompts.length === 1 ? 0 : 1, checkboxChecked: false }
+    }
+  })
+  const prompts = () =>
+    application.evaluate(() => Reflect.get(globalThis, 'imageConfirmationPrompts'))
+  await selectTopic(title)
+  await setWorkspaceWidth(page, 1280)
+  await setAppearance(page, 'light')
+  const card = page.getByRole('button', { name: 'Preview Sample screenshot', exact: true })
+  const pane = page.getByRole('region', { name: 'Image preview', exact: true })
+  await expect(card).toHaveText('Open local image')
+  await expect(card.locator('img')).toHaveCount(0)
+  await expect(page.locator('.conversation-image .error')).toHaveCount(0)
+  expect(await prompts()).toEqual([])
+  await page.screenshot({
+    path: testInfo.outputPath('01-external-image-before-confirmation-light.png'),
+  })
+
+  await card.press('Enter')
+  await expect
+    .poll(prompts)
+    .toEqual([
+      { detail: canonicalPath, buttons: ['Cancel', 'Open image'], defaultId: 0, cancelId: 0 },
+    ])
+  await expect(card).not.toHaveAttribute('aria-busy', 'true')
+  await expect(pane).toHaveCount(0)
+  await expect(card.locator('img')).toHaveCount(0)
+  await expect(page.locator('.conversation-image .error')).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('02-external-image-canceled-light.png') })
+
+  await card.press('Enter')
+  await expect(pane.getByRole('img', { name: 'Sample screenshot' })).toHaveAttribute('src', image)
+  await expect(pane).toContainText('800 × 450 px')
+  await expect(card.locator('img')).toBeVisible()
+  expect(await prompts()).toHaveLength(2)
+  await page.screenshot({ path: testInfo.outputPath('03-external-image-confirmed-light.png') })
+  await setAppearance(page, 'dark')
+  await page.screenshot({ path: testInfo.outputPath('04-external-image-confirmed-dark.png') })
 })

@@ -59,7 +59,7 @@ import { OperationRegistry } from '../agents/operations'
 import { ProviderStore } from '../providers/store'
 import { SettingsStore } from '../storage/settings-store'
 import { AttachmentStore } from './attachment-store'
-import type { CreateThumbnail } from './image-preview'
+import type { ConfirmImageFile, CreateThumbnail } from './image-preview'
 import { emptyState, WorkspaceStore } from './store'
 
 import { PluginLibrary } from '../plugins/plugin-library'
@@ -346,6 +346,7 @@ export class WorkspaceController {
     reference: ImageReference,
     includeOriginal: boolean,
     createThumbnail: CreateThumbnail,
+    confirmExternal?: ConfirmImageFile,
   ) {
     return this.trackPassiveRead(
       this.attachments.readImagePreview(
@@ -354,6 +355,7 @@ export class WorkspaceController {
         includeOriginal,
         createThumbnail,
         this.imagePreviewAbort.signal,
+        confirmExternal,
       ),
     )
   }

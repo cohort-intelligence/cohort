@@ -15,7 +15,7 @@ import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shar
 export interface ImageSelection {
   label: string
   reference: ImageReference
-  request: Promise<ImagePreview>
+  request: Promise<ImagePreview | null>
 }
 
 export const ConversationImages = createContext<{
@@ -63,7 +63,9 @@ function ImageTile({
   open,
 }: ImageSelectionContext & { label: string; reference: ImageReference }) {
   const button = useRef<HTMLButtonElement>(null)
-  const opened = useRef<Promise<ImagePreview> | null>(null)
+  const opening = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [requiresConfirmation, setRequiresConfirmation] = useState(false)
   const [thumbnail, setThumbnail] = useState<string>()
   const [error, setError] = useState<string>()
   const path = reference.kind === 'file' ? reference.path : undefined
@@ -74,13 +76,15 @@ function ImageTile({
     const observer = new IntersectionObserver(([entry]) => {
       if (!current || !entry?.isIntersecting) return
       observer.disconnect()
-      if (opened.current) return
+      if (opening.current) return
       void window.cohort.readImagePreview(scope, { kind: 'file', path }, false).then(
         (preview) => {
-          if (current) setThumbnail((image) => image ?? preview.thumbnail)
+          if (!current) return
+          if (preview) setThumbnail((image) => image ?? preview.thumbnail)
+          else setRequiresConfirmation(true)
         },
         (failure: unknown) => {
-          if (current && !opened.current) setError(errorMessage(failure))
+          if (current && !opening.current) setError(errorMessage(failure))
         },
       )
     })
@@ -92,32 +96,45 @@ function ImageTile({
   }, [path, scope])
 
   const select = (): void => {
-    const request = opened.current ?? window.cohort.readImagePreview(scope, reference, true)
-    if (!opened.current) {
-      opened.current = request
-      setError(undefined)
-      void request.then(
-        (preview) => {
-          opened.current = null
-          setThumbnail(preview.thumbnail)
-        },
-        (failure: unknown) => {
-          opened.current = null
-          setError(errorMessage(failure))
-        },
-      )
-    }
+    if (opening.current) return
+    opening.current = true
+    setBusy(true)
+    setError(undefined)
+    const request = window.cohort.readImagePreview(scope, reference, true)
+    void request.then(
+      (preview) => {
+        opening.current = false
+        setBusy(false)
+        if (preview) setThumbnail(preview.thumbnail)
+        else setRequiresConfirmation(true)
+      },
+      (failure: unknown) => {
+        opening.current = false
+        setBusy(false)
+        setError(errorMessage(failure))
+      },
+    )
     open({ label, reference, request })
   }
   return (
     <span className="conversation-image">
-      <button ref={button} aria-label={`Preview ${label}`} title={label} onClick={select}>
+      <button
+        ref={button}
+        aria-label={`Preview ${label}`}
+        aria-busy={busy || undefined}
+        title={label}
+        onClick={select}
+      >
         {thumbnail ? (
           <img src={thumbnail} alt="" />
         ) : (
           <span className="conversation-image-placeholder">
             <ImageIcon size={20} aria-hidden="true" />
-            {reference.kind === 'https' ? 'Load image' : 'Preview image'}
+            {reference.kind === 'https'
+              ? 'Load image'
+              : requiresConfirmation
+                ? 'Open local image'
+                : 'Preview image'}
           </span>
         )}
       </button>

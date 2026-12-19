@@ -154,9 +154,11 @@ addresses are already available.
 - PNG, JPEG, and WebP image links use centered thumbnails that fit within 65%
   of the message column width and 35% of the visible chat history height, up to
   480 by 270 pixels. Hover over a thumbnail to see its label. Link a local file
-  with Markdown or put its path on a line of its own. Local paths are resolved
-  inside the selected project workspace or the Instant discussion's scratch
-  folder. Remote HTTPS images load only when you click them.
+  with Markdown or put its path on a line of its own. Relative paths start at the
+  selected project workspace or the Instant discussion's scratch folder. Images
+  outside that folder are not loaded automatically. Click the preview and confirm
+  the file path in the system dialog to open that image without moving it into the
+  workspace. Remote HTTPS images load only when you click them.
 - Click an image to open one reusable Workbench preview. **Fit**, **Fit width**,
   and **100%** let you inspect wide images and long screenshots without changing
   the chat layout. Images above 20 megapixels or 20 MiB cannot be previewed;

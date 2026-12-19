@@ -1,5 +1,6 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { temporaryDirectory } from '../../support/project'
 import { WorkspaceStore } from '../../../src/main/workspace/store'
@@ -7,29 +8,62 @@ import { WorkspaceController } from '../../../src/main/workspace/workspace-contr
 import { controllers, deferred, fixture, idle, invoke } from './controller-fixture'
 
 describe('conversation attachments', () => {
-  it('scopes image previews to the current source and rejects out-of-scope paths', async () => {
+  it('opens an external image only after confirming its canonical path', async () => {
     const f = await fixture()
     const { scope } = await f.controller.workbenchContext(f.projectId)
     const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
-    const outside = join(await temporaryDirectory(), 'outside.png')
-    await writeFile(outside, Buffer.alloc(24))
+    const outside = join(await temporaryDirectory(), 'outside image.png')
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+    await writeFile(outside, png)
+    const reference = { kind: 'file', path: pathToFileURL(outside).href } as const
+    const createThumbnail = vi.fn(() => 'thumbnail')
+    const confirm = vi.fn(async () => false)
+    const preview = (includeOriginal: boolean) =>
+      f.controller.readImagePreview(request, reference, includeOriginal, createThumbnail, confirm)
+
+    await expect(preview(false)).resolves.toBeNull()
+    expect(confirm).not.toHaveBeenCalled()
+    await expect(preview(true)).resolves.toBeNull()
+    expect(confirm).toHaveBeenCalledWith(await realpath(outside), expect.any(AbortSignal))
+    expect(createThumbnail).not.toHaveBeenCalled()
+
+    confirm.mockResolvedValueOnce(true)
+    await expect(preview(true)).resolves.toEqual({
+      width: 1,
+      height: 1,
+      thumbnail: 'thumbnail',
+      original: `data:image/png;base64,${png.toString('base64')}`,
+    })
+    await expect(preview(false)).resolves.toBeNull()
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects stale image scopes and does not open a file that changed during confirmation', async () => {
+    const f = await fixture()
+    const { scope } = await f.controller.workbenchContext(f.projectId)
+    const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
+    const path = join(await temporaryDirectory(), 'outside.png')
+    await writeFile(path, 'old fixture')
+    const reference = { kind: 'file', path } as const
     const createThumbnail = vi.fn()
-    await expect(
-      f.controller.readImagePreview(
-        request,
-        { kind: 'file', path: outside },
-        false,
-        createThumbnail,
-      ),
-    ).rejects.toThrow('outside this project')
+    const confirm = vi.fn(async () => {
+      await writeFile(path, 'updated fixture contents')
+      return true
+    })
     await expect(
       f.controller.readImagePreview(
         { ...request, sourceId: 'stale-source' },
-        { kind: 'file', path: 'image.png' },
+        reference,
         true,
         createThumbnail,
+        confirm,
       ),
     ).rejects.toThrow('source workspace changed')
+    expect(confirm).not.toHaveBeenCalled()
+    await expect(
+      f.controller.readImagePreview(request, reference, true, createThumbnail, confirm),
+    ).rejects.toThrow('image file changed')
+    expect(confirm).toHaveBeenCalledOnce()
     expect(createThumbnail).not.toHaveBeenCalled()
   })
 

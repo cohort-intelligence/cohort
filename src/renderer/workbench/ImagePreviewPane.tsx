@@ -70,7 +70,7 @@ export function ImagePreviewPane({ image }: { image: ImageSelection }) {
     void image.request.then(
       (result) => {
         if (!active) return
-        if (result.original) setPreview(result)
+        if (result?.original) setPreview(result)
         else setError('The original image is unavailable.')
       },
       (failure: unknown) => {

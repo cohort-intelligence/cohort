@@ -360,7 +360,7 @@ export const ipcEndpoints = {
   readImagePreview: {
     channel: IPC.readImagePreview,
     args: ipcArguments.readImagePreview,
-    result: imagePreviewSchema,
+    result: imagePreviewSchema.nullable(),
   },
 } as const satisfies Record<keyof typeof ipcArguments, IpcEndpointDefinition>
 

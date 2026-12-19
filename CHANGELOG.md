@@ -33,6 +33,11 @@ and this project adheres to
   generic checkout explanation, and keeps warnings that need your attention.
   In **New branch**, the starting commit text now matches the field labels.
 
+### Fixed
+
+- Chat image links outside the project or Instant scratch folder now open in
+  Workbench after you confirm the file path, instead of showing a scope error.
+
 ## [0.0.3] - 2026-12-18
 
 ### Added

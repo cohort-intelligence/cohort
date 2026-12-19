@@ -78,10 +78,11 @@ export interface DesktopBridge {
     attachment: Attachment
     content: string
   }>
+  // Returns null when an external image needs confirmation or the user cancels.
   readImagePreview(
     scope: ImagePreviewScope,
     reference: ImageReference,
     includeOriginal: boolean,
-  ): Promise<ImagePreview>
+  ): Promise<ImagePreview | null>
   subscribe(listener: (snapshot: WorkspaceSnapshot) => void): () => void
 }

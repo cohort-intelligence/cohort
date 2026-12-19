@@ -83,12 +83,30 @@ export function useWorkbench({ project, discussionId, initial, report }: Options
     image: ImageSelection
   } | null>(null)
   const imagePreview = selectedImage?.scope === imageScope ? selectedImage : null
+  const imageRequest = useRef<string | null>(null)
+  const imageScopeRef = useRef(imageScope)
+  imageScopeRef.current = imageScope
   const conversationImages = useMemo(
     () =>
       imageScope && {
         scope: imageScope,
         open(image: ImageSelection) {
-          setSelectedImage({ scope: imageScope, id: crypto.randomUUID(), image })
+          const id = crypto.randomUUID()
+          imageRequest.current = id
+          const show = () => {
+            if (imageRequest.current === id && imageScopeRef.current === imageScope)
+              setSelectedImage({ scope: imageScope, id, image })
+          }
+          if (image.reference.kind === 'https') show()
+          else
+            void image.request.then(
+              (preview) => {
+                if (preview) show()
+              },
+              () => {
+                // The conversation tile displays the failure without replacing the current pane.
+              },
+            )
         },
       },
     [imageScope],
@@ -345,6 +363,7 @@ export function useWorkbench({ project, discussionId, initial, report }: Options
       reportRef.current('Open a folder or worktree to use Files and Git Diffs.')
       return
     }
+    imageRequest.current = null
     setSelectedImage(null)
     if (project)
       setIntent({ key: sourceKey, id: crypto.randomUUID(), tool, ...(path ? { path } : {}) })
@@ -426,6 +445,7 @@ export function useWorkbench({ project, discussionId, initial, report }: Options
     revealFiles: (path?: string) => open('files', path),
     revealGitDiffs: () => open('git-diffs'),
     hide: () => {
+      imageRequest.current = null
       if (imagePreview) {
         setSelectedImage(null)
         if (!dimensions.compact) return

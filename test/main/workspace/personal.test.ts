@@ -273,7 +273,7 @@ describe('Instant conversations without a workspace', () => {
     expect(f.controller.snapshot().projects).toEqual([])
   })
 
-  it('only previews local images from the active Instant discussion scratch folder', async () => {
+  it('requires file confirmation outside the active Instant discussion scratch folder', async () => {
     const f = await personalFixture()
     const first = await f.controller.command({
       type: 'create-discussion',
@@ -296,14 +296,19 @@ describe('Instant conversations without a workspace', () => {
 
     const second = await f.controller.command({ type: 'start-instant' })
     const other = second.discussions.find((item) => item.id !== discussionId)!
-    await expect(
+    const confirm = vi.fn(async () => true)
+    const preview = (includeOriginal: boolean) =>
       f.controller.readImagePreview(
         { ...scope, discussionId: other.id },
         image,
-        false,
+        includeOriginal,
         (original) => original,
-      ),
-    ).rejects.toThrow('cannot contain')
+        confirm,
+      )
+    await expect(preview(false)).resolves.toBeNull()
+    expect(confirm).not.toHaveBeenCalled()
+    await expect(preview(true)).resolves.toMatchObject({ original: `data:image/png;base64,${png}` })
+    expect(confirm).toHaveBeenCalledWith(await realpath(path), expect.any(AbortSignal))
   })
 
   it('sends actual image blobs without a workspace and isolates attachments by personal chat', async () => {

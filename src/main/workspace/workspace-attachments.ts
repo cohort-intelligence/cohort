@@ -1,6 +1,5 @@
 import { realpath } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   ATTACHMENT_LIMITS,
   type Attachment,
@@ -12,11 +11,23 @@ import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shar
 import { isPersonal } from '../../shared/personal'
 import { projectDirectory } from '../../shared/project-workspace'
 import { fetchPreviewImage } from '../network/preview-image'
-import { isWithin, readProjectBytes, readProjectFile } from '../projects/project-files'
+import {
+  isWithin,
+  OutsideProjectError,
+  readProjectBytes,
+  readProjectFile,
+} from '../projects/project-files'
 import { toolSessionId } from '../storage/paths'
 import type { SessionFileStore } from '../tools/storage/session-files'
 import type { AttachmentStore } from './attachment-store'
-import { prepareImagePreview, type CreateThumbnail } from './image-preview'
+import {
+  IMAGE_SIZE_ERROR,
+  localImagePath,
+  prepareImagePreview,
+  readConfirmedImageFile,
+  type ConfirmImageFile,
+  type CreateThumbnail,
+} from './image-preview'
 
 export interface WorkspaceAttachmentsHost {
   requireOpen(): void
@@ -94,7 +105,8 @@ export class WorkspaceAttachments {
     includeOriginal: boolean,
     createThumbnail: CreateThumbnail,
     signal: AbortSignal,
-  ): Promise<ImagePreview> {
+    confirmExternal?: ConfirmImageFile,
+  ): Promise<ImagePreview | null> {
     const projectForScope = (): Project => {
       this.host.requireOpen()
       const project = this.host.project(this.host.discussion(scope.discussionId).projectId)
@@ -104,35 +116,57 @@ export class WorkspaceAttachments {
     }
     const project = projectForScope()
     const directory = projectDirectory(project)
+    const requireCurrentSource = () => {
+      if (projectDirectory(projectForScope()) !== directory)
+        throw new Error('The source workspace changed. Open the image again.')
+    }
     if (reference.kind === 'https' && !includeOriginal)
       throw new Error('Open the image preview before loading a remote image.')
     const bytes =
       reference.kind === 'https'
         ? await fetchPreviewImage(reference.url, signal)
-        : await this.readImageFile(project, scope.discussionId, directory, reference.path)
-    if (projectDirectory(projectForScope()) !== directory)
-      throw new Error('The source workspace changed. Open the image again.')
-    return prepareImagePreview(bytes, includeOriginal, createThumbnail)
+        : await this.readImageFile(project, scope.discussionId, reference.path, {
+            signal,
+            requireCurrentSource,
+            confirm: includeOriginal ? confirmExternal : undefined,
+          })
+    requireCurrentSource()
+    return bytes === null ? null : prepareImagePreview(bytes, includeOriginal, createThumbnail)
   }
 
   private async readImageFile(
     project: Project,
     discussionId: string,
-    directory: string,
     reference: string,
-  ): Promise<Buffer> {
-    const path = /^file:/i.test(reference) ? fileURLToPath(reference) : reference
-    if (/^(?:\\\\|\/\/)/.test(path))
-      throw new Error('Use an image path inside the current project or session.')
-    if (!isPersonal(project))
-      return readProjectBytes(
-        directory,
-        path,
-        ATTACHMENT_LIMITS.imageBytes,
-        'Image previews are limited to 20 MiB.',
-      )
+    {
+      signal,
+      requireCurrentSource,
+      confirm,
+    }: {
+      signal: AbortSignal
+      requireCurrentSource: () => void
+      confirm?: ConfirmImageFile
+    },
+  ): Promise<Buffer | null> {
+    const path = localImagePath(reference)
+    const personal = isPersonal(project)
     const sessionId = toolSessionId(project.id, discussionId)
-    const root = this.sessionFiles.paths.sessionScratch(sessionId)
-    return (await this.sessionFiles.readBytes(sessionId, relative(root, resolve(root, path)))).bytes
+    const root = personal
+      ? this.sessionFiles.paths.sessionScratch(sessionId)
+      : projectDirectory(project)
+    if (personal) {
+      const candidate = resolve(root, path)
+      if (isWithin(root, candidate))
+        return (await this.sessionFiles.readBytes(sessionId, relative(root, candidate))).bytes
+    } else {
+      try {
+        return await readProjectBytes(root, path, ATTACHMENT_LIMITS.imageBytes, IMAGE_SIZE_ERROR)
+      } catch (error) {
+        if (!(error instanceof OutsideProjectError)) throw error
+      }
+    }
+    return confirm
+      ? readConfirmedImageFile(resolve(root, path), confirm, signal, requireCurrentSource)
+      : null
   }
 }

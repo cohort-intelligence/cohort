@@ -66,6 +66,8 @@ export function isWithin(root: string, candidate: string): boolean {
   return path !== '..' && !/^\.\.[\\/]/.test(path) && !isAbsolute(path)
 }
 
+export class OutsideProjectError extends Error {}
+
 export async function projectPath(root: string, path: string): Promise<string> {
   if (path.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
     throw new Error('Git metadata is not accessible through project tools.')
@@ -73,14 +75,16 @@ export async function projectPath(root: string, path: string): Promise<string> {
   const canonicalRoot = await realpath(root)
   const candidate = resolve(canonicalRoot, path)
   if (!isWithin(canonicalRoot, candidate)) {
-    throw new Error('The path is outside this project.')
+    throw new OutsideProjectError('The path is outside this project.')
   }
   let ancestor = candidate
   while (true) {
     try {
       const canonicalAncestor = await realpath(ancestor)
       if (!isWithin(canonicalRoot, canonicalAncestor)) {
-        throw new Error('The path resolves outside this project through a symbolic link.')
+        throw new OutsideProjectError(
+          'The path resolves outside this project through a symbolic link.',
+        )
       }
       return candidate
     } catch (error) {
