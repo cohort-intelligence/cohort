@@ -68,7 +68,8 @@ async function upstreamFixture(linked = false) {
     await writeFile(join(context.directory, 'feature.ts'), 'incoming change\n')
     await git('commit', '-am', 'Incoming commit')
     const head = await git('rev-parse', 'HEAD')
-    await git('push', bare, `${head}:${remoteRef}`)
+    // Pushing to the configured URL can also advance the checkout's tracking ref.
+    await git(`--git-dir=${bare}`, 'fetch', '--no-tags', context.directory, `${head}:${remoteRef}`)
     await git('switch', 'feature/review')
     return head
   }
@@ -149,6 +150,7 @@ describe('scoped Git upstream updates', () => {
   it('does not apply downloaded commits if the upstream changed while fetching', async () => {
     const { git, original, upstream, advance, update } = await upstreamFixture()
     await advance()
+    expect(await git('rev-parse', upstream)).toBe(original)
     const realTransport = transport.withGitTransport
     vi.spyOn(transport, 'withGitTransport').mockImplementation(async (...args) => {
       const result = await realTransport(...args)
