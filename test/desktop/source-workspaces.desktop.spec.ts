@@ -166,6 +166,9 @@ test('creates and enters a worktree from committed HEAD while retaining project 
   await expect(page.locator('.workbench-source')).toContainText('dirty original')
   const dialog = await picker()
   await dialog.getByRole('button', { name: 'New worktree', exact: true }).click()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Use an existing branch', exact: true }),
+  ).toBeVisible()
   await dialog
     .getByRole('combobox', { name: 'Base', exact: true })
     .selectOption(`worktree:${project}`)
