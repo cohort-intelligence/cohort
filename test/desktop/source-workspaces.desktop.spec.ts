@@ -417,6 +417,15 @@ test('switches among the three workspace forms in a narrow window in both themes
         await expect(dialog.getByRole('button', { name: submit, exact: true })).toBeInViewport({
           ratio: 1,
         })
+        if (label === 'New branch') {
+          const baseLabel = dialog.locator('label').filter({
+            has: page.getByRole('combobox', { name: 'Base', exact: true }),
+          })
+          const labelFontSize = await baseLabel.evaluate(
+            (element) => getComputedStyle(element).fontSize,
+          )
+          await expect(dialog.getByText(/^Starts at HEAD\b/)).toHaveCSS('font-size', labelFontSize)
+        }
         await dialog.screenshot({ path: info.outputPath(`${capture}-${theme}.png`) })
       }
 

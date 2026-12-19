@@ -131,7 +131,7 @@ export function renderSourceWorkspaceFields({
           />
         </label>
       )}
-      <p className="muted">
+      <p className={mode === 'branch' ? 'field' : 'muted'}>
         Starts at HEAD{base ? ` (${base.head.slice(0, 8)})` : ''}.
         {mode === 'worktree' ? ' Uncommitted and ignored files stay in the original folder.' : ''}
       </p>

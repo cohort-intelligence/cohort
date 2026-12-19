@@ -31,6 +31,7 @@ and this project adheres to
   `-- --install` to the Windows or macOS packaging command to also install it.
 - The source workspace dialog gives all three actions equal space, removes the
   generic checkout explanation, and keeps warnings that need your attention.
+  In **New branch**, the starting commit text now matches the field labels.
 
 ## [0.0.3] - 2026-12-18
 
