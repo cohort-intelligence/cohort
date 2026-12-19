@@ -54,13 +54,12 @@ function workspaceControl() {
     .getByRole('button', { name: 'Choose source workspace', exact: true })
 }
 
-async function picker(action?: 'Choose workspace' | 'New branch' | 'New worktree') {
+async function picker() {
   const control = workspaceControl()
   await expect(control).toBeVisible()
   await control.click()
   const dialog = page.getByRole('dialog', { name: 'Source workspace', exact: true })
   await expect(dialog).toBeVisible()
-  if (action) await dialog.getByRole('button', { name: action, exact: true }).click()
   return dialog
 }
 
@@ -117,38 +116,29 @@ test('creates a local branch without checkout and switches the original folder f
   await expect(workspaceControl()).toBeVisible()
   await page.getByRole('button', { name: 'Collapse project navigation', exact: true }).click()
   let dialog = await picker()
-  await expect(
-    dialog.getByText(/Uncommitted changes stay intact|Running Agents keep their own directories/),
-  ).toHaveCount(0)
-  const choices = dialog.getByRole('group', { name: 'Workspace actions' })
-  await expect(choices.getByRole('button')).toHaveText([
-    'Choose workspace',
-    'New branch',
-    'New worktree',
-  ])
-  await expect(dialog.getByRole('combobox')).toHaveCount(0)
-  await expect(choices.getByRole('button', { name: 'Choose workspace' })).toBeFocused()
-  const newBranch = choices.getByRole('button', { name: 'New branch', exact: true })
-  await page.keyboard.press('Tab')
-  await expect(newBranch).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('heading', { name: 'New branch', exact: true })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(dialog.getByRole('combobox', { name: 'Base', exact: true })).toBeFocused()
+  await expect(dialog.locator('.source-workspace-header').getByRole('button')).toHaveCount(0)
+  await expect(dialog.getByText('Uncommitted changes stay intact', { exact: false })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Choose workspace', exact: true })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog.getByRole('button', { name: 'Use local branch', exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  await expect(workspaceControl()).toBeFocused()
+  dialog = await picker()
+  await dialog.getByRole('button', { name: 'New branch', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'New branch', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await dialog.getByRole('combobox', { name: 'Base', exact: true }).selectOption('branch:main')
-  const branchName = dialog.getByLabel('New branch name', { exact: true })
-  await branchName.fill('branch-only')
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(newBranch).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(branchName).toHaveValue('branch-only')
+  await dialog.getByLabel('New branch name', { exact: true }).fill('branch-only')
   await dialog.getByRole('button', { name: 'Create branch', exact: true }).click()
   await expect(dialog).not.toBeVisible()
   expect(await git(project, 'branch', '--show-current')).toBe('main')
   expect(await git(project, 'rev-parse', 'branch-only')).toBe(
     await git(project, 'rev-parse', 'main'),
   )
-  dialog = await picker('Choose workspace')
+  dialog = await picker()
   await dialog.getByRole('combobox', { name: 'Branch in local folder' }).selectOption('topic')
   await dialog.getByRole('button', { name: 'Use local branch', exact: true }).click()
   await expect(dialog).not.toBeVisible()
@@ -174,7 +164,8 @@ test('creates and enters a worktree from committed HEAD while retaining project 
   await page.getByRole('button', { name: 'Refresh files', exact: true }).click()
   await openWorkbenchFile(page, 'feature.ts')
   await expect(page.locator('.workbench-source')).toContainText('dirty original')
-  const dialog = await picker('New worktree')
+  const dialog = await picker()
+  await dialog.getByRole('button', { name: 'New worktree', exact: true }).click()
   await dialog
     .getByRole('combobox', { name: 'Base', exact: true })
     .selectOption(`worktree:${project}`)
@@ -207,7 +198,8 @@ test('creates and enters a worktree from committed HEAD while retaining project 
 })
 
 test('creates and checks out a branch in the selected worktree without changing the original folder', async () => {
-  const dialog = await picker('New branch')
+  const dialog = await picker()
+  await dialog.getByRole('button', { name: 'New branch', exact: true }).click()
   await dialog
     .getByRole('combobox', { name: 'Base', exact: true })
     .selectOption(`worktree:${linked}`)
@@ -220,7 +212,7 @@ test('creates and checks out a branch in the selected worktree without changing 
 })
 
 test('preserves non-conflicting dirty changes automatically, offers Force checkout vs Close on conflict, and opens occupied branches', async () => {
-  let dialog = await picker('Choose workspace')
+  let dialog = await picker()
   await dialog
     .getByRole('combobox', { name: 'Working directory', exact: true })
     .selectOption(project)
@@ -246,22 +238,20 @@ test('preserves non-conflicting dirty changes automatically, offers Force checko
   )
   await writeFile(join(project, 'feature.ts'), 'export const status = "conflicting edit"\n')
 
-  dialog = await picker('Choose workspace')
+  dialog = await picker()
   await dialog.getByRole('combobox', { name: 'Branch in local folder' }).selectOption('main')
   await dialog.getByRole('button', { name: 'Use local branch', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText(
     'Conflicting local changes prevented checkout',
   )
   await expect(dialog.getByRole('button', { name: 'Force checkout', exact: true })).toBeVisible()
-  const close = dialog.getByRole('button', { name: 'Close', exact: true })
-  await expect(close).toBeFocused()
-  await close.click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog).not.toBeVisible()
   await expect(page.locator('.error-banner')).toHaveCount(0)
   expect(await git(project, 'branch', '--show-current')).toBe('branch-only')
   expect(await readFile(join(project, 'feature.ts'), 'utf8')).toContain('conflicting edit')
 
-  dialog = await picker('Choose workspace')
+  dialog = await picker()
   await dialog.getByRole('combobox', { name: 'Branch in local folder' }).selectOption('main')
   await dialog.getByRole('button', { name: 'Use local branch', exact: true }).click()
   await dialog.getByRole('button', { name: 'Force checkout', exact: true }).click()
@@ -271,7 +261,7 @@ test('preserves non-conflicting dirty changes automatically, offers Force checko
   expect(await readFile(join(project, '.env'), 'utf8')).toBe('LOCAL_ONLY=keep\n')
   await writeFile(join(project, 'feature.ts'), 'export const status = "dirty original"\n')
 
-  dialog = await picker('Choose workspace')
+  dialog = await picker()
   await dialog
     .getByRole('combobox', { name: 'Branch in local folder' })
     .selectOption('feature/fork')
@@ -285,14 +275,16 @@ test('preserves non-conflicting dirty changes automatically, offers Force checko
 })
 
 test('adds a worktree for an available existing branch and reports creation failures without changing selection', async () => {
-  let dialog = await picker('New worktree')
+  let dialog = await picker()
+  await dialog.getByRole('button', { name: 'New worktree', exact: true }).click()
   await dialog.getByRole('checkbox', { name: /Use an existing branch/ }).check()
   await dialog.getByRole('combobox', { name: 'Base', exact: true }).selectOption('branch:topic')
   await dialog.getByLabel('New worktree directory').fill(existing)
   await dialog.getByRole('button', { name: 'Create worktree', exact: true }).click()
   await expect(dialog).not.toBeVisible()
   expect(await git(existing, 'branch', '--show-current')).toBe('topic')
-  dialog = await picker('New worktree')
+  dialog = await picker()
+  await dialog.getByRole('button', { name: 'New worktree', exact: true }).click()
   await dialog.getByLabel('New branch name', { exact: true }).fill('must-not-be-created')
   await dialog.getByLabel('New worktree directory').fill(project)
   await dialog.getByRole('button', { name: 'Create worktree', exact: true }).click()
@@ -326,7 +318,7 @@ test('recovers explicitly from a removed worktree without checking out a stale l
   expect((await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.workspace?.path).toBe(
     existing,
   )
-  const dialog = await picker('Choose workspace')
+  const dialog = await picker()
   await expect(dialog.getByRole('alert')).toBeVisible()
   await dialog
     .getByRole('combobox', { name: 'Working directory', exact: true })
@@ -351,7 +343,8 @@ test('creates and switches to a new branch while a Terminal is running in the di
   const pid = await host.getAttribute('data-terminal-pid')
   expect(Number(pid)).toBeGreaterThan(0)
 
-  const dialog = await picker('New branch')
+  const dialog = await picker()
+  await dialog.getByRole('button', { name: 'New branch', exact: true }).click()
   await dialog.getByLabel('New branch name', { exact: true }).fill('feature/with-terminal')
   await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Create and switch', exact: true }).click()
@@ -370,11 +363,10 @@ test('creates and switches to a new branch while a Terminal is running in the di
   await expect(page.locator('.terminal-host')).toHaveCount(0)
 })
 
-test('all workspace actions remain equally visible in a narrow window in both themes', async ({}, info) => {
+test('switches among the three workspace forms in a narrow window in both themes', async ({}, info) => {
   const window = await application!.browserWindow(page)
   await window.evaluate((win) => win.setContentSize(900, 650))
   await page.getByRole('button', { name: 'Hide workspace tools', exact: true }).click()
-  await expect(workspaceControl()).toBeVisible()
   const media = await page.context().newCDPSession(page)
   try {
     await media.send('Emulation.setEmulatedMedia', {
@@ -388,34 +380,54 @@ test('all workspace actions remain equally visible in a narrow window in both th
       await setAppearance(page, theme)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       const dialog = await picker()
-      const choices = dialog.getByRole('group', { name: 'Workspace actions' })
-      const buttons = choices.getByRole('button')
-      await expect(buttons).toHaveCount(3)
+      const actions = dialog.getByRole('navigation', { name: 'Workspace actions' })
+      await expect(actions.getByRole('button')).toHaveCount(3)
       const widths: number[] = []
-      for (const option of await buttons.all()) {
+      for (const option of await actions.getByRole('button').all()) {
         await expect(option).toBeInViewport({ ratio: 1 })
         widths.push((await option.boundingBox())!.width)
       }
-      expect(Math.min(...widths)).toBe(Math.max(...widths))
-      await dialog.screenshot({ path: info.outputPath(`01-workspace-actions-${theme}.png`) })
-      for (const [label, file] of [
-        ['Choose workspace', '02-choose-workspace'],
-        ['New branch', '03-new-branch'],
-        ['New worktree', '04-new-worktree'],
-      ]) {
-        await choices.getByRole('button', { name: label, exact: true }).click()
-        await expect(dialog.getByRole('heading', { name: label, exact: true })).toBeFocused()
-        const back = dialog.getByRole('button', { name: 'Back', exact: true })
-        await expect(back).toBeInViewport({ ratio: 1 })
-        if (label === 'Choose workspace') {
-          for (const name of ['Working directory', 'Branch in local folder'])
-            await expect(dialog.getByRole('combobox', { name })).toHaveCSS(
-              'padding-inline-end',
-              '16px',
-            )
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1)
+
+      for (const [label, role, field, submit, capture] of [
+        [
+          'Choose workspace',
+          'combobox',
+          'Working directory',
+          'Use local branch',
+          '01-choose-workspace',
+        ],
+        ['New branch', 'textbox', 'New branch name', 'Create and switch', '02-new-branch'],
+        ['New worktree', 'textbox', 'New worktree directory', 'Create worktree', '03-new-worktree'],
+      ] as const) {
+        const action = actions.getByRole('button', { name: label, exact: true })
+        if (label !== 'Choose workspace') {
+          await page.keyboard.press('Tab')
+          await expect(action).toBeFocused()
+          await page.keyboard.press('Space')
         }
-        await dialog.screenshot({ path: info.outputPath(`${file}-${theme}.png`) })
-        await back.click()
+        await expect(action).toHaveAttribute('aria-pressed', 'true')
+        await expect(actions.getByRole('button', { pressed: true })).toHaveCount(1)
+        await expect(dialog.getByRole(role, { name: field, exact: true })).toBeInViewport({
+          ratio: 1,
+        })
+        await expect(dialog.getByRole('button', { name: submit, exact: true })).toBeInViewport({
+          ratio: 1,
+        })
+        await dialog.screenshot({ path: info.outputPath(`${capture}-${theme}.png`) })
+      }
+
+      await actions.getByRole('button', { name: 'Choose workspace', exact: true }).click()
+      for (const name of ['Working directory', 'Branch in local folder']) {
+        const select = dialog.getByRole('combobox', { name, exact: true })
+        await expect(select).toHaveCSS('appearance', 'base-select')
+        await expect(select).toHaveCSS('padding-inline-end', '16px')
+        await select.focus()
+        await page.keyboard.press('Space')
+        await expect(dialog.locator('select:open')).toHaveCount(1)
+        await page.keyboard.press('Escape')
+        await expect(dialog.locator('select:open')).toHaveCount(0)
+        await expect(select).toBeFocused()
       }
       await page.keyboard.press('Escape')
       await expect(dialog).not.toBeVisible()

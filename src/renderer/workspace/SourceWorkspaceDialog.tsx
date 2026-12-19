@@ -1,19 +1,9 @@
-import { ArrowLeft, ChevronRight, FolderGit2, FolderOpen, GitBranch } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
 import type { Project, WorkspaceCommand } from '../../shared/contracts'
 
 import { projectDirectory } from '../../shared/project-workspace'
-import { useNativeDialog } from '../components/useNativeDialog'
 import { useSourceWorkspaceForm } from './useSourceWorkspaceForm'
 import { renderSourceWorkspaceFields } from './SourceWorkspaceFields'
-
-const workspaceActions = {
-  select: { label: 'Choose workspace', Icon: FolderOpen },
-  branch: { label: 'New branch', Icon: GitBranch },
-  worktree: { label: 'New worktree', Icon: FolderGit2 },
-}
-const modes = ['select', 'branch', 'worktree'] as const
-
+import { useNativeDialog } from '../components/useNativeDialog'
 export interface SourceWorkspaceDialogProps {
   project: Project
   open: boolean
@@ -27,9 +17,6 @@ export function SourceWorkspaceDialog({
   runCommand,
 }: SourceWorkspaceDialogProps) {
   const dialogRef = useNativeDialog()
-  const [choosingAction, setChoosingAction] = useState(true)
-  const actionButton = useRef<HTMLButtonElement>(null)
-  const stepHeading = useRef<HTMLHeadingElement>(null)
   const form = useSourceWorkspaceForm({ project, runCommand, changeOpen })
   const {
     busy,
@@ -45,14 +32,7 @@ export function SourceWorkspaceDialog({
     forceCheckout,
     submit,
   } = form
-  const showForm = repository && !choosingAction
-  const closeLabel = !repository || (showForm && conflictCommand) ? 'Close' : 'Cancel'
-  const feedback = (showForm ? validation : null) ?? project.scanError
-
-  useLayoutEffect(() => {
-    if (showForm) stepHeading.current?.focus()
-    else actionButton.current?.focus()
-  }, [showForm])
+  const closeLabel = !repository || conflictCommand ? 'Close' : 'Cancel'
 
   return (
     <dialog
@@ -69,7 +49,7 @@ export function SourceWorkspaceDialog({
         className="source-workspace-frame"
         onSubmit={(event) => {
           event.preventDefault()
-          if (showForm) submit(true)
+          if (repository) submit(true)
         }}
       >
         <header className="source-workspace-header">
@@ -79,58 +59,43 @@ export function SourceWorkspaceDialog({
           </p>
         </header>
         <div className="source-workspace-body">
-          {feedback && (
+          {(validation || project.scanError) && (
             <p className="error" role="alert">
-              {feedback}
+              {validation ?? project.scanError}
             </p>
           )}
-          {!repository ? (
+          {repository ? (
+            <>
+              <nav className="segmented" aria-label="Workspace actions">
+                {(
+                  [
+                    ['select', 'Choose workspace'],
+                    ['branch', 'New branch'],
+                    ['worktree', 'New worktree'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={mode === value ? 'selected' : ''}
+                    aria-pressed={mode === value}
+                    disabled={busy}
+                    onClick={() => setMode(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              <fieldset disabled={busy}>{renderSourceWorkspaceFields({ project, form })}</fieldset>
+            </>
+          ) : (
             <p>
               This local folder is not a Git working tree. Branch and worktree actions are
               unavailable.
             </p>
-          ) : showForm ? (
-            <>
-              <h3 ref={stepHeading} tabIndex={-1}>
-                {workspaceActions[mode].label}
-              </h3>
-              <fieldset disabled={busy}>{renderSourceWorkspaceFields({ project, form })}</fieldset>
-            </>
-          ) : (
-            <div className="source-workspace-choices" role="group" aria-label="Workspace actions">
-              {modes.map((value) => {
-                const { label, Icon } = workspaceActions[value]
-                return (
-                  <button
-                    key={value}
-                    ref={mode === value ? actionButton : undefined}
-                    type="button"
-                    onClick={() => {
-                      setMode(value)
-                      setChoosingAction(false)
-                    }}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                    <span>{label}</span>
-                    <ChevronRight size={14} aria-hidden="true" />
-                  </button>
-                )
-              })}
-            </div>
           )}
         </div>
         <footer className="actions modal-actions source-workspace-footer">
-          {showForm && (
-            <button
-              type="button"
-              className="source-workspace-back"
-              disabled={busy}
-              onClick={() => setChoosingAction(true)}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              Back
-            </button>
-          )}
           <button
             key={closeLabel}
             type="button"
@@ -140,7 +105,7 @@ export function SourceWorkspaceDialog({
           >
             {closeLabel}
           </button>
-          {showForm &&
+          {repository &&
             (conflictCommand ? (
               <button type="button" className="primary" disabled={busy} onClick={forceCheckout}>
                 {busy ? 'Working...' : 'Force checkout'}
