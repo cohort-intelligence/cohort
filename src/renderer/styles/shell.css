@@ -623,8 +623,43 @@ dialog.source-workspace-dialog {
 .source-workspace-dialog .workspace-path {
   overflow-wrap: anywhere;
 }
-.source-workspace-dialog .segmented {
+.source-workspace-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  gap: 3px;
   margin-top: 16px;
+  padding: 4px;
+  background: var(--acrylic-glass-float);
+  backdrop-filter: var(--composer-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-pill-shadow);
+}
+.source-workspace-tabs > button {
+  flex: none;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.source-workspace-tabs > button:hover:not(:disabled):not([aria-selected='true']) {
+  background: var(--glass-hover);
+  color: var(--text);
+}
+.source-workspace-tabs > button[aria-selected='true'] {
+  border-color: var(--glass-border-strong);
+  background: var(--raised);
+  color: var(--text);
+}
+@media (forced-colors: active) {
+  .source-workspace-tabs > button[aria-selected='true'] {
+    border-color: Highlight;
+  }
 }
 .separator {
   color: var(--border);

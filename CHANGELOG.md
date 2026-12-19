@@ -29,6 +29,9 @@ and this project adheres to
   group, and expanding a call reveals its tool name, arguments, and result.
 - Desktop packaging no longer replaces the installed app by default. Append
   `-- --install` to the Windows or macOS packaging command to also install it.
+- The source workspace dialog uses acrylic tabs for choosing a workspace,
+  creating a branch, or adding a worktree. The general explanation is gone;
+  checkout warnings still appear when needed.
 
 ## [0.0.3] - 2026-12-18
 

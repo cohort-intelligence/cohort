@@ -1,9 +1,18 @@
+import { useId } from 'react'
 import type { Project, WorkspaceCommand } from '../../shared/contracts'
 
 import { projectDirectory } from '../../shared/project-workspace'
+import { navigateTabs } from '../components/navigateTabs'
+import { useNativeDialog } from '../components/useNativeDialog'
 import { useSourceWorkspaceForm } from './useSourceWorkspaceForm'
 import { renderSourceWorkspaceFields } from './SourceWorkspaceFields'
-import { useNativeDialog } from '../components/useNativeDialog'
+
+const workspaceTabs = [
+  ['select', 'Choose workspace'],
+  ['branch', 'New branch'],
+  ['worktree', 'New worktree'],
+] as const
+
 export interface SourceWorkspaceDialogProps {
   project: Project
   open: boolean
@@ -17,6 +26,7 @@ export function SourceWorkspaceDialog({
   runCommand,
 }: SourceWorkspaceDialogProps) {
   const dialogRef = useNativeDialog()
+  const tabId = useId()
   const form = useSourceWorkspaceForm({ project, runCommand, changeOpen })
   const {
     busy,
@@ -50,10 +60,6 @@ export function SourceWorkspaceDialog({
       <p className="mono workspace-path" aria-label="Current source directory">
         {projectDirectory(project)}
       </p>
-      <p className="muted">
-        Uncommitted changes stay intact when switching branches. Running Agents keep their own
-        directories.
-      </p>
       {(validation || project.scanError) && (
         <p className="error" role="alert">
           {validation ?? project.scanError}
@@ -73,26 +79,28 @@ export function SourceWorkspaceDialog({
         </>
       ) : (
         <>
-          <nav className="segmented" aria-label="Workspace actions">
-            {(
-              [
-                ['select', 'Choose workspace'],
-                ['branch', 'New branch'],
-                ['worktree', 'New worktree'],
-              ] as const
-            ).map(([value, label]) => (
+          <div
+            className="source-workspace-tabs"
+            role="tablist"
+            aria-label="Workspace actions"
+            onKeyDown={navigateTabs}
+          >
+            {workspaceTabs.map(([value, label]) => (
               <button
                 key={value}
+                id={`${tabId}-${value}-tab`}
                 type="button"
-                className={mode === value ? 'selected' : ''}
-                aria-pressed={mode === value}
+                role="tab"
+                aria-selected={mode === value}
+                aria-controls={`${tabId}-${value}-panel`}
+                tabIndex={mode === value ? 0 : -1}
                 disabled={busy}
                 onClick={() => setMode(value)}
               >
                 {label}
               </button>
             ))}
-          </nav>
+          </div>
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -100,7 +108,17 @@ export function SourceWorkspaceDialog({
             }}
           >
             <fieldset disabled={busy}>
-              {renderSourceWorkspaceFields({ project, form })}
+              {workspaceTabs.map(([value]) => (
+                <div
+                  key={value}
+                  id={`${tabId}-${value}-panel`}
+                  role="tabpanel"
+                  aria-labelledby={`${tabId}-${value}-tab`}
+                  hidden={mode !== value}
+                >
+                  {mode === value && renderSourceWorkspaceFields({ project, form })}
+                </div>
+              ))}
               <div className="actions modal-actions">
                 {conflictCommand ? (
                   <>
