@@ -62,7 +62,7 @@
   line-height: var(--tool-activity-line-height);
 }
 
-.tool-read-group > summary[aria-disabled='true'] {
+.activity-group-inline > summary[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -76,16 +76,17 @@
 .tool-read-group .activity-group-label,
 .tool-activity-action {
   color: var(--text);
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 400;
 }
 
-.tool-read-inline,
+.activity-group-inline,
 .tool-activity-entry,
 .activity-rows > .tool-activity-entry {
   margin-bottom: 4px;
 }
 
-.tool-read-inline > .activity-rows {
+.activity-group-inline > .activity-rows {
   margin: 0;
   padding: 0;
   border: 0;

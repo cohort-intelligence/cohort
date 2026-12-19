@@ -17,16 +17,23 @@ export function ActivityGroup({ activities, memberName, projectPath, toolReads =
   const summary = activitySummary(activities)
   const [expanded, setExpanded] = useState<boolean>()
   const [summaryFocused, setSummaryFocused] = useState(false)
-  // Keep the rows mounted as reads finish; unresolved reads are always visible.
-  const canCollapse =
-    !toolReads ||
-    (activities.length > 1 && activities.every(({ status }) => status === ACTIVITY_STATUS.complete))
+  // Keep rows mounted when the group switches between inline and collapsible.
+  const canCollapse = toolReads
+    ? activities.length > 1 && activities.every(({ status }) => status === ACTIVITY_STATUS.complete)
+    : activities.length !== 1 || activities[0]?.status !== ACTIVITY_STATUS.complete
   const open = !canCollapse || (expanded ?? summary.running)
+  const label = canCollapse
+    ? toolReads
+      ? toolReadSummary(activities)
+      : summary.label
+    : toolReads
+      ? 'Read activity'
+      : 'Activity'
   const actor = toolReads && activities[0] ? memberName(activities[0].memberId) : undefined
   const keepExpanded = () => setExpanded(true)
   return (
     <details
-      className={`activity-group${toolReads ? ' tool-read-group' : ''}${!canCollapse ? ' tool-read-inline' : ''}`}
+      className={`activity-group${toolReads ? ' tool-read-group' : ''}${!canCollapse ? ' activity-group-inline' : ''}`}
       aria-label="Tool activity"
       open={open}
       onToggle={(event) => {
@@ -41,28 +48,21 @@ export function ActivityGroup({ activities, memberName, projectPath, toolReads =
       <summary
         hidden={!canCollapse && !summaryFocused}
         aria-disabled={canCollapse ? undefined : true}
-        onFocus={toolReads ? () => setSummaryFocused(true) : undefined}
-        onBlur={toolReads ? () => setSummaryFocused(false) : undefined}
+        onFocus={() => setSummaryFocused(true)}
+        onBlur={() => setSummaryFocused(false)}
         onClick={!canCollapse ? (event) => event.preventDefault() : undefined}
       >
         {toolReads && <ListTree className="activity-icon" size={15} aria-hidden="true" />}
-        {!toolReads && <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />}
-        <span className="activity-group-label">
-          {toolReads
-            ? canCollapse
-              ? toolReadSummary(activities)
-              : 'Read activity'
-            : summary.label}
-        </span>
+        {!toolReads && canCollapse && (
+          <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
+        )}
+        <span className="activity-group-label">{label}</span>
         {actor && <span className="tool-activity-actor">{actor}</span>}
         {toolReads && canCollapse && (
           <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
         )}
       </summary>
-      <div
-        className="activity-rows"
-        onFocusCapture={toolReads && !canCollapse ? keepExpanded : undefined}
-      >
+      <div className="activity-rows" onFocusCapture={!canCollapse ? keepExpanded : undefined}>
         {activities.map((activity) => (
           <ActivityItem
             key={activity.id}

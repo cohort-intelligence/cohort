@@ -122,9 +122,8 @@ test('runtime and decision history stay lightweight inside the transcript while 
       memberId: 'coordinator',
       label: 'Read project',
       detail: 'feature.ts',
-      status: 'complete',
+      status: 'running',
       createdAt: now - 19_000,
-      completedAt: now - 17_000,
     },
     {
       id: 'decision',
@@ -157,13 +156,31 @@ test('runtime and decision history stay lightweight inside the transcript while 
   ]
   const page = await openFeedback(state)
   const transcript = page.locator('.conversation')
-  const group = transcript.locator('.activity-group')
-  await expect(group).toContainText('Completed 1 step')
-  await expect(group).not.toContainText('in 2s')
-  await expect(group).not.toHaveAttribute('open')
-  await group.locator(':scope > summary').click()
-  await expect(group.locator('[data-timeline-id="tool"]')).toBeVisible()
+  const groupSummary = transcript.locator('.activity-group > summary')
+  const tool = transcript.locator('[data-timeline-id="tool"]')
+  const toolSummary = tool.locator(':scope > summary')
+  const detail = tool.getByText('feature.ts', { exact: true })
+  await expect(groupSummary).toHaveText('Working on 1 step')
+  await toolSummary.press('Enter')
+  await expect(detail).toBeVisible()
+
+  const activity = state.activities[0]!
+  activity.status = 'complete'
+  activity.completedAt = now - 17_000
+  await updateFeedback(page, state)
+  await expect(groupSummary).toBeHidden()
+  await expect(transcript.getByText('Completed 1 step', { exact: true })).toHaveCount(0)
+  await expect(toolSummary).toBeFocused()
+  await expect(detail).toBeVisible()
+  await toolSummary.press('Enter')
+  await expect(toolSummary).toBeInViewport()
+  await expect(detail).toBeHidden()
   await expect(transcript.locator('.timeline-time')).toHaveCount(0)
+  await page.screenshot({
+    path: test.info().outputPath('single-completed-activity.png'),
+    scale: 'css',
+    animations: 'disabled',
+  })
   await expect(transcript.locator('.approval-record')).toContainText(
     'Coordinator / Allowed: Run check',
   )
@@ -270,7 +287,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   const records = [
     {
       id: 'file-read',
-      label: 'filesystem/read_text_file',
+      label: 'filesystem__read_text_file',
       args: { path: 'src/config.ts', head: 24 },
       result: 'export const pageSize = 20;',
     },
@@ -364,7 +381,10 @@ test('tool activity summaries disclose individual results in the transcript', as
   const ticket = transcript.locator('[data-timeline-id="mcp-ticket"]')
   const ticketSummary = ticket.locator(':scope > summary')
   const fileResult = file.getByText('export const pageSize = 20;', { exact: true })
-  await expect(groupSummary).toContainText('Read files · Searched files · Checked Git status')
+  const groupTitle = groupSummary.locator('.activity-group-label')
+  await expect(groupTitle).toHaveText('Read files · Searched files · Checked Git status')
+  await expect(groupTitle).toHaveCSS('font-weight', '400')
+  await expect(groupTitle).toHaveCSS('font-size', '10px')
   await expect(group).not.toHaveAttribute('open')
   await expect(edit).toContainText('Preview edit')
   await expect(edit).toContainText('src/config.ts')
@@ -376,7 +396,13 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expectToolSummaryAxis(shell, '.tool-activity-status')
   await capture('01-overview')
   await groupSummary.click()
+  const fileTitle = fileSummary.locator('.tool-activity-action')
+  await expect(fileTitle).toHaveText('Read file')
+  await expect(fileTitle).toHaveCSS('font-weight', '400')
+  await expect(fileTitle).toHaveCSS('font-size', '10px')
   await expect(fileSummary).toContainText('src/config.ts')
+  await expect(fileSummary).not.toContainText('filesystem__read_text_file')
+  await expect(fileSummary).toBeInViewport()
   await expect(transcript.locator('[data-timeline-id="file-search"] > summary')).toContainText(
     '*.test.ts in src',
   )
@@ -385,7 +411,9 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expectToolSummaryAxis(fileSummary, '.tool-activity-target')
   await capture('02-actions')
   await fileSummary.press('Enter')
+  await expect(file.getByText('filesystem__read_text_file', { exact: true })).toBeVisible()
   await expect(fileResult).toBeVisible()
+  await expect(fileResult).toBeInViewport()
   await capture('03-file-detail')
 
   const git = state.activities[2]!

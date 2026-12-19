@@ -62,8 +62,7 @@ const filePath: Target = (args, root) => pathLabel(args.path, root)
 const repository: Target = (args, root) => pathLabel(args.repo_path, root)
 const readFile: ToolRule = {
   icon: 'file',
-  action: 'Read',
-  fallback: 'Read file',
+  action: 'Read file',
   batch: 'Read files',
   target: filePath,
 }
@@ -100,7 +99,13 @@ function urlLabel(value: unknown): string | undefined {
 const rules: Readonly<Record<string, ToolRule>> = {
   'filesystem/read_file': readFile,
   'filesystem/read_text_file': readFile,
-  'filesystem/read_media_file': { ...readFile, action: 'Read media', batch: 'Read media' },
+  filesystem__read_text_file: readFile,
+  'filesystem/read_media_file': {
+    ...readFile,
+    action: 'Read media',
+    fallback: readFile.action,
+    batch: 'Read media',
+  },
   'filesystem/read_multiple_files': {
     icon: 'file',
     action: 'Read files',
@@ -249,6 +254,7 @@ const rules: Readonly<Record<string, ToolRule>> = {
   'builtin/session_file_read': {
     ...readFile,
     action: 'Read session file',
+    fallback: readFile.action,
     batch: 'Read session files',
   },
   'builtin/session_file_write': { icon: 'edit', action: 'Write session file', target: filePath },
