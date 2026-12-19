@@ -10,22 +10,13 @@ import type { Discussion, Project } from '../../shared/contracts'
 import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shared/image-preview'
 import { isPersonal } from '../../shared/personal'
 import { projectDirectory } from '../../shared/project-workspace'
-import { fetchPreviewImage } from '../network/preview-image'
-import {
-  isWithin,
-  OutsideProjectError,
-  readProjectBytes,
-  readProjectFile,
-} from '../projects/project-files'
-import { toolSessionId } from '../storage/paths'
-import type { SessionFileStore } from '../tools/storage/session-files'
+import { isWithin, readProjectFile } from '../projects/project-files'
+import { toolSessionId, type StoragePaths } from '../storage/paths'
 import type { AttachmentStore } from './attachment-store'
 import {
-  IMAGE_SIZE_ERROR,
-  localImagePath,
   prepareImagePreview,
-  readConfirmedImageFile,
-  type ConfirmImageFile,
+  readLocalImageFile,
+  resolveLocalImagePath,
   type CreateThumbnail,
 } from './image-preview'
 
@@ -39,7 +30,7 @@ export class WorkspaceAttachments {
   constructor(
     private readonly attachmentStore: AttachmentStore,
     private readonly host: WorkspaceAttachmentsHost,
-    private readonly sessionFiles: SessionFileStore,
+    private readonly paths: StoragePaths,
   ) {}
 
   async importSelectedFiles(
@@ -105,7 +96,6 @@ export class WorkspaceAttachments {
     includeOriginal: boolean,
     createThumbnail: CreateThumbnail,
     signal: AbortSignal,
-    confirmExternal?: ConfirmImageFile,
   ): Promise<ImagePreview | null> {
     const projectForScope = (): Project => {
       this.host.requireOpen()
@@ -116,57 +106,35 @@ export class WorkspaceAttachments {
     }
     const project = projectForScope()
     const directory = projectDirectory(project)
-    const requireCurrentSource = () => {
-      if (projectDirectory(projectForScope()) !== directory)
-        throw new Error('The source workspace changed. Open the image again.')
-    }
-    if (reference.kind === 'https' && !includeOriginal)
-      throw new Error('Open the image preview before loading a remote image.')
-    const bytes =
-      reference.kind === 'https'
-        ? await fetchPreviewImage(reference.url, signal)
-        : await this.readImageFile(project, scope.discussionId, reference.path, {
-            signal,
-            requireCurrentSource,
-            confirm: includeOriginal ? confirmExternal : undefined,
-          })
-    requireCurrentSource()
+    const scratch = this.paths.discussionScratch(project.id, scope.discussionId)
+    const personal = isPersonal(project)
+    const target = resolveLocalImagePath(personal ? scratch : directory, reference.path)
+    const thumbnailRoot = includeOriginal
+      ? undefined
+      : await this.thumbnailRoot(target, scratch, personal ? undefined : directory)
+    signal.throwIfAborted()
+    if (thumbnailRoot === null) return null
+    const bytes = await readLocalImageFile(target, signal, thumbnailRoot)
+    signal.throwIfAborted()
+    if (projectDirectory(projectForScope()) !== directory)
+      throw new Error('The source workspace changed. Open the image again.')
     return bytes === null ? null : prepareImagePreview(bytes, includeOriginal, createThumbnail)
   }
 
-  private async readImageFile(
-    project: Project,
-    discussionId: string,
-    reference: string,
-    {
-      signal,
-      requireCurrentSource,
-      confirm,
-    }: {
-      signal: AbortSignal
-      requireCurrentSource: () => void
-      confirm?: ConfirmImageFile
-    },
-  ): Promise<Buffer | null> {
-    const path = localImagePath(reference)
-    const personal = isPersonal(project)
-    const sessionId = toolSessionId(project.id, discussionId)
-    const root = personal
-      ? this.sessionFiles.paths.sessionScratch(sessionId)
-      : projectDirectory(project)
-    if (personal) {
-      const candidate = resolve(root, path)
-      if (isWithin(root, candidate))
-        return (await this.sessionFiles.readBytes(sessionId, relative(root, candidate))).bytes
-    } else {
-      try {
-        return await readProjectBytes(root, path, ATTACHMENT_LIMITS.imageBytes, IMAGE_SIZE_ERROR)
-      } catch (error) {
-        if (!(error instanceof OutsideProjectError)) throw error
-      }
+  private async thumbnailRoot(
+    target: string,
+    scratch: string,
+    directory?: string,
+  ): Promise<string | null> {
+    if (directory) {
+      const workspace = await realpath(directory)
+      if (isWithin(directory, target) || isWithin(workspace, target)) return workspace
     }
-    return confirm
-      ? readConfirmedImageFile(resolve(root, path), confirm, signal, requireCurrentSource)
-      : null
+    // Resolve the app's data root, not the scratch folder: a link inside scratch cannot widen the scope.
+    const canonicalScratch = resolve(
+      await realpath(this.paths.root),
+      relative(this.paths.root, scratch),
+    )
+    return isWithin(scratch, target) || isWithin(canonicalScratch, target) ? canonicalScratch : null
   }
 }

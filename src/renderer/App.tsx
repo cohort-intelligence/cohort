@@ -539,10 +539,9 @@ export function App({
           toolHeader={
             workbenchVisible && workbench.imagePreview ? (
               <ImagePreviewHeader
-                image={workbench.imagePreview.image}
+                label={workbench.imagePreview.image.label}
                 fullscreen={workbenchFullscreen}
                 close={focus.hideWorkbench}
-                openExternal={openExternal}
               />
             ) : workbenchVisible ? (
               <WorkbenchTools

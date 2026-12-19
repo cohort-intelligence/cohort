@@ -462,7 +462,7 @@ export async function fixtureWindow(
       },
       readImagePreview: async (scope, reference, includeOriginal) => {
         commands.push({ type: 'read-image', reference, includeOriginal });
-        const key = reference.kind === 'file' ? reference.path : reference.url;
+        const key = reference.path;
         if (!Object.hasOwn(imagePreviews, key)) throw new Error('Fixture image preview is unavailable.');
         const { original, ...thumbnail } = imagePreviews[key];
         return includeOriginal ? { ...thumbnail, original } : thumbnail;

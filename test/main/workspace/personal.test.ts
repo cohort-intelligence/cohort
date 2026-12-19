@@ -273,7 +273,7 @@ describe('Instant conversations without a workspace', () => {
     expect(f.controller.snapshot().projects).toEqual([])
   })
 
-  it('requires file confirmation outside the active Instant discussion scratch folder', async () => {
+  it('loads Instant scratch thumbnails and opens other local images on request', async () => {
     const f = await personalFixture()
     const first = await f.controller.command({
       type: 'create-discussion',
@@ -284,31 +284,22 @@ describe('Instant conversations without a workspace', () => {
       toolSessionId(PERSONAL_SPACE_ID, discussionId),
     )
     await mkdir(scratch, { recursive: true })
-    const path = join(scratch, 'diagram.png')
+    const filename = 'diagram.png'
+    const outside = join(await temporaryDirectory(), filename)
     const png =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-    await writeFile(path, Buffer.from(png, 'base64'))
+    await writeFile(join(scratch, filename), Buffer.from(png, 'base64'))
+    await writeFile(outside, Buffer.from(png, 'base64'))
     const scope = { discussionId, sourceId: PERSONAL_SPACE_ID }
-    const image = { kind: 'file', path } as const
-    await expect(
-      f.controller.readImagePreview(scope, image, true, (original) => original),
-    ).resolves.toMatchObject({ width: 1, height: 1, original: `data:image/png;base64,${png}` })
-
-    const second = await f.controller.command({ type: 'start-instant' })
-    const other = second.discussions.find((item) => item.id !== discussionId)!
-    const confirm = vi.fn(async () => true)
-    const preview = (includeOriginal: boolean) =>
-      f.controller.readImagePreview(
-        { ...scope, discussionId: other.id },
-        image,
-        includeOriginal,
-        (original) => original,
-        confirm,
-      )
-    await expect(preview(false)).resolves.toBeNull()
-    expect(confirm).not.toHaveBeenCalled()
-    await expect(preview(true)).resolves.toMatchObject({ original: `data:image/png;base64,${png}` })
-    expect(confirm).toHaveBeenCalledWith(await realpath(path), expect.any(AbortSignal))
+    const preview = (path: string, includeOriginal: boolean) =>
+      f.controller.readImagePreview(scope, { kind: 'file', path }, includeOriginal, () => 'thumb')
+    const thumbnail = { width: 1, height: 1, thumbnail: 'thumb' }
+    await expect(preview(filename, false)).resolves.toEqual(thumbnail)
+    await expect(preview(outside, false)).resolves.toBeNull()
+    await expect(preview(outside, true)).resolves.toEqual({
+      ...thumbnail,
+      original: `data:image/png;base64,${png}`,
+    })
   })
 
   it('sends actual image blobs without a workspace and isolates attachments by personal chat', async () => {

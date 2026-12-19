@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { linkAttachmentSchema } from './attachments'
 
 export const IMAGE_PREVIEW_LIMITS = { width: 480, height: 270, pixels: 20_000_000 } as const
 
@@ -9,19 +8,16 @@ export const imagePreviewScopeSchema = z
   .strict()
 export type ImagePreviewScope = z.infer<typeof imagePreviewScopeSchema>
 
-export const imageReferenceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('https'), url: linkAttachmentSchema }).strict(),
-  z
-    .object({
-      kind: z.literal('file'),
-      path: z
-        .string()
-        .min(1)
-        .max(4096)
-        .regex(/^[^\u0000-\u001f]+$/),
-    })
-    .strict(),
-])
+export const imageReferenceSchema = z
+  .object({
+    kind: z.literal('file'),
+    path: z
+      .string()
+      .min(1)
+      .max(4096)
+      .regex(/^[^\u0000-\u001f]+$/),
+  })
+  .strict()
 export type ImageReference = z.infer<typeof imageReferenceSchema>
 
 export const imagePreviewSchema = z

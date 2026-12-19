@@ -243,38 +243,11 @@ export function registerDesktopIPC({
     return images
   })
   handleEndpoint('readAttachment', (args) => controller.readAttachment(...args))
-  let confirmingImage = false
-  handleEndpoint('readImagePreview', ([scope, reference, includeOriginal], event) =>
-    controller.readImagePreview(
-      scope,
-      reference,
-      includeOriginal,
-      (original, width, height) => {
-        const image = nativeImage.createFromDataURL(original)
-        if (image.isEmpty()) throw new Error('This image could not be decoded.')
-        return image.resize({ width, height }).toDataURL()
-      },
-      async (path, signal) => {
-        trustedSender(event)
-        if (confirmingImage) throw new Error('Finish the open image confirmation first.')
-        confirmingImage = true
-        try {
-          const result = await dialog.showMessageBox(getWindow()!, {
-            title: 'Preview local image',
-            message: 'Open this local image?',
-            detail: path,
-            buttons: ['Cancel', 'Open image'],
-            defaultId: 0,
-            cancelId: 0,
-            signal,
-          })
-          if (result.response !== 1) return false
-          trustedSender(event)
-          return true
-        } finally {
-          confirmingImage = false
-        }
-      },
-    ),
+  handleEndpoint('readImagePreview', ([scope, reference, includeOriginal]) =>
+    controller.readImagePreview(scope, reference, includeOriginal, (original, width, height) => {
+      const image = nativeImage.createFromDataURL(original)
+      if (image.isEmpty()) throw new Error('This image could not be decoded.')
+      return image.resize({ width, height }).toDataURL()
+    }),
   )
 }

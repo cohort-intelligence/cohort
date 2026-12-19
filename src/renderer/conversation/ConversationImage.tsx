@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ContextType,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import { LINK_URL_LIMIT } from '../../shared/attachments'
@@ -14,8 +15,7 @@ import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shar
 
 export interface ImageSelection {
   label: string
-  reference: ImageReference
-  request: Promise<ImagePreview | null>
+  request: Promise<ImagePreview>
 }
 
 export const ConversationImages = createContext<{
@@ -33,14 +33,8 @@ function decodePath(value: string): string {
   }
 }
 
-export function imageReference(href: string, explicit = false): ImageReference | null {
+export function localImageReference(href: string): ImageReference | null {
   if (!href || href.length > LINK_URL_LIMIT || /[\u0000-\u001f]/.test(href)) return null
-  if (/^https:\/\//i.test(href)) {
-    const url = URL.parse(href)
-    if (!url || url.username || url.password || (!explicit && !imageExtension.test(url.pathname)))
-      return null
-    return { kind: 'https', url: url.href }
-  }
   if (/^file:/i.test(href)) {
     const url = URL.parse(href)
     return url && !url.hostname && imageExtension.test(url.pathname)
@@ -65,13 +59,13 @@ function ImageTile({
   const button = useRef<HTMLButtonElement>(null)
   const opening = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [requiresConfirmation, setRequiresConfirmation] = useState(false)
+  const [clickToOpen, setClickToOpen] = useState(false)
   const [thumbnail, setThumbnail] = useState<string>()
   const [error, setError] = useState<string>()
-  const path = reference.kind === 'file' ? reference.path : undefined
+  const { path } = reference
 
   useEffect(() => {
-    if (!path || !button.current) return
+    if (!button.current) return
     let current = true
     const observer = new IntersectionObserver(([entry]) => {
       if (!current || !entry?.isIntersecting) return
@@ -81,7 +75,7 @@ function ImageTile({
         (preview) => {
           if (!current) return
           if (preview) setThumbnail((image) => image ?? preview.thumbnail)
-          else setRequiresConfirmation(true)
+          else setClickToOpen(true)
         },
         (failure: unknown) => {
           if (current && !opening.current) setError(errorMessage(failure))
@@ -95,18 +89,20 @@ function ImageTile({
     }
   }, [path, scope])
 
-  const select = (): void => {
-    if (opening.current) return
+  const select = (event: MouseEvent<HTMLButtonElement>): void => {
+    if (!event.isTrusted || opening.current) return
     opening.current = true
     setBusy(true)
     setError(undefined)
-    const request = window.cohort.readImagePreview(scope, reference, true)
+    const request = window.cohort.readImagePreview(scope, reference, true).then((preview) => {
+      if (!preview?.original) throw new Error('The original image is unavailable.')
+      return preview
+    })
     void request.then(
       (preview) => {
         opening.current = false
         setBusy(false)
-        if (preview) setThumbnail(preview.thumbnail)
-        else setRequiresConfirmation(true)
+        setThumbnail(preview.thumbnail)
       },
       (failure: unknown) => {
         opening.current = false
@@ -114,15 +110,17 @@ function ImageTile({
         setError(errorMessage(failure))
       },
     )
-    open({ label, reference, request })
+    open({ label, request })
   }
   return (
     <span className="conversation-image">
       <button
         ref={button}
+        type="button"
         aria-label={`Preview ${label}`}
         aria-busy={busy || undefined}
-        title={label}
+        aria-description={clickToOpen && !thumbnail ? path : undefined}
+        title={clickToOpen && !thumbnail ? path : label}
         onClick={select}
       >
         {thumbnail ? (
@@ -130,11 +128,12 @@ function ImageTile({
         ) : (
           <span className="conversation-image-placeholder">
             <ImageIcon size={20} aria-hidden="true" />
-            {reference.kind === 'https'
-              ? 'Load image'
-              : requiresConfirmation
-                ? 'Open local image'
-                : 'Preview image'}
+            {clickToOpen ? 'Open local image' : 'Preview image'}
+            {clickToOpen && (
+              <small className="conversation-image-path" dir="ltr">
+                {path}
+              </small>
+            )}
           </span>
         )}
       </button>
@@ -160,8 +159,7 @@ export function ConversationImage({
 }) {
   const context = useContext(ConversationImages)
   if (!context) return fallback
-  const path = reference.kind === 'https' ? new URL(reference.url).pathname : reference.path
-  const name = decodePath(path.split(/[\\/]/).at(-1) || 'Image')
+  const name = decodePath(reference.path.split(/[\\/]/).at(-1) || 'Image')
   return (
     <ImageTile
       key={`${context.scope.discussionId}\0${context.scope.sourceId}\0${JSON.stringify(reference)}`}

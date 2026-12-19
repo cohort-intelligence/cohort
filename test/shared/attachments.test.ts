@@ -19,6 +19,15 @@ describe('attachment contracts and model guidance', () => {
     ).toBe(false)
     expect(ipcArguments.readAttachment.safeParse(['project', '../../secrets']).success).toBe(false)
   })
+  it('accepts local image references but not remote images through the preview bridge', () => {
+    const scope = { discussionId: 'discussion', sourceId: 'source' }
+    const args = ipcArguments.readImagePreview
+    expect(args.safeParse([scope, { kind: 'file', path: 'image.png' }, true]).success).toBe(true)
+    expect(
+      args.safeParse([scope, { kind: 'https', url: 'https://example.test/image.png' }, true])
+        .success,
+    ).toBe(false)
+  })
   it('checks advertised visual capability, count, format and size without inventing missing metadata', () => {
     expect(imageModelGuidance([image])).toBeNull()
     expect(imageModelGuidance([image], { supportsVision: false })).toContain('does not support')

@@ -1,17 +1,16 @@
 import { constants, type Stats } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { imageSize } from 'image-size'
 import { ATTACHMENT_LIMITS } from '../../shared/attachments'
 import { IMAGE_PREVIEW_LIMITS, type ImagePreview } from '../../shared/image-preview'
+import { isWithin } from '../projects/project-files'
 
 export type CreateThumbnail = (original: string, width: number, height: number) => string
-export type ConfirmImageFile = (canonicalPath: string, signal: AbortSignal) => Promise<boolean>
-
-export const IMAGE_SIZE_ERROR = 'Image previews are limited to 20 MiB.'
 
 function checkLocalImagePath(path: string): void {
-  // Reject network/device paths and characters that could disguise the path in the dialog.
+  // Keep the preview on local filesystem paths, not network or device paths.
   if (
     /^[\\/]{2}/.test(path) ||
     /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(path) ||
@@ -21,35 +20,40 @@ function checkLocalImagePath(path: string): void {
     throw new Error('Use a valid local image file path.')
 }
 
-export function localImagePath(reference: string): string {
+export function resolveLocalImagePath(root: string, reference: string): string {
   const path = /^file:/i.test(reference) ? fileURLToPath(reference) : reference
   checkLocalImagePath(path)
-  return path
+  const target = resolve(root, path)
+  checkLocalImagePath(target)
+  return target
 }
 
-export async function readConfirmedImageFile(
-  path: string,
-  confirm: ConfirmImageFile,
+const isGitMetadata = (path: string) =>
+  path.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')
+
+export async function readLocalImageFile(
+  target: string,
   signal: AbortSignal,
-  requireCurrentSource: () => void,
+  thumbnailRoot?: string,
 ): Promise<Buffer | null> {
   signal.throwIfAborted()
-  const file = await realpath(path)
+  if (thumbnailRoot && isGitMetadata(target)) return null
+  const file = await realpath(target)
   checkLocalImagePath(file)
+  if (thumbnailRoot && (!isWithin(thumbnailRoot, file) || isGitMetadata(file))) return null
   const entry = await lstat(file)
   if (!entry.isFile()) throw new Error('Select a regular image file.')
-  if (entry.size > ATTACHMENT_LIMITS.imageBytes) throw new Error(IMAGE_SIZE_ERROR)
-  requireCurrentSource()
-  if (!(await confirm(file, signal))) return null
+  if (thumbnailRoot && entry.nlink !== 1) return null
+  if (entry.size > ATTACHMENT_LIMITS.imageBytes)
+    throw new Error('Image previews are limited to 20 MiB.')
 
   signal.throwIfAborted()
   const changed = 'The image file changed. Open the image again.'
-  if ((await realpath(file)) !== file) throw new Error(changed)
-  requireCurrentSource()
   const matches = (info: Stats): boolean =>
     info.isFile() &&
     info.dev === entry.dev &&
     info.ino === entry.ino &&
+    info.nlink === entry.nlink &&
     info.size === entry.size &&
     info.mtimeMs === entry.mtimeMs &&
     info.ctimeMs === entry.ctimeMs
@@ -58,7 +62,8 @@ export async function readConfirmedImageFile(
     constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
   )
   try {
-    if (!matches(await handle.stat())) throw new Error(changed)
+    if (!matches(await handle.stat()) || (thumbnailRoot && (await realpath(file)) !== file))
+      throw new Error(changed)
     const buffer = Buffer.alloc(entry.size + 1)
     let length = 0
     while (length < buffer.length) {
