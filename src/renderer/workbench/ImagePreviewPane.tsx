@@ -1,21 +1,18 @@
-import { ArrowLeft, ExternalLink, ImageIcon, X } from 'lucide-react'
+import { ArrowLeft, ImageIcon, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../../shared/contracts/errors'
 import type { ImagePreview } from '../../shared/image-preview'
 import type { ImageSelection } from '../conversation/ConversationImage'
 
 export function ImagePreviewHeader({
-  image,
+  label,
   fullscreen,
   close,
-  openExternal,
 }: {
-  image: ImageSelection
+  label: string
   fullscreen: boolean
   close(): void
-  openExternal(url: string): void
 }) {
-  const url = image.reference.kind === 'https' ? image.reference.url : null
   const closeLabel = fullscreen ? 'Back to conversation' : 'Close image preview'
   return (
     <div className="workbench-header">
@@ -25,20 +22,10 @@ export function ImagePreviewHeader({
         </button>
       )}
       <ImageIcon size={16} aria-hidden="true" />
-      <span className="image-preview-title" title={image.label}>
-        {image.label}
+      <span className="image-preview-title" title={label}>
+        {label}
       </span>
       <div className="workbench-header-actions">
-        {url && (
-          <button
-            className="icon-button"
-            aria-label="Open image in browser"
-            title="Open image in browser"
-            onClick={() => openExternal(url)}
-          >
-            <ExternalLink size={15} aria-hidden="true" />
-          </button>
-        )}
         {!fullscreen && (
           <button
             className="icon-button"

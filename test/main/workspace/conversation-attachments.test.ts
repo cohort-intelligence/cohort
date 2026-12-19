@@ -1,35 +1,101 @@
-import { rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { link, mkdir, rm, symlink, truncate, writeFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { temporaryDirectory } from '../../support/project'
+import { ATTACHMENT_LIMITS } from '../../../src/shared/attachments'
+import { StoragePaths } from '../../../src/main/storage/paths'
 import { WorkspaceStore } from '../../../src/main/workspace/store'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import { controllers, deferred, fixture, idle, invoke } from './controller-fixture'
 
 describe('conversation attachments', () => {
-  it('scopes image previews to the current source and rejects out-of-scope paths', async () => {
+  it('opens project-external images on request, without loading their thumbnails first', async () => {
+    const f = await fixture()
+    const { scope, directory } = await f.controller.workbenchContext(f.projectId)
+    const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
+    const outside = join(await temporaryDirectory(), 'outside image.png')
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+    await writeFile(outside, png)
+    const thumbnail = { width: 1, height: 1, thumbnail: 'thumbnail' }
+    const createThumbnail = vi.fn(() => thumbnail.thumbnail)
+    const preview = (path: string, includeOriginal: boolean) =>
+      f.controller.readImagePreview(
+        request,
+        { kind: 'file', path },
+        includeOriginal,
+        createThumbnail,
+      )
+    const paths = [outside, pathToFileURL(outside).href, relative(directory, outside)]
+    for (const path of [...paths, join(await temporaryDirectory(), 'not-present.png')]) {
+      await expect(preview(path, false)).resolves.toBeNull()
+    }
+    expect(createThumbnail).not.toHaveBeenCalled()
+    for (const path of paths) {
+      await expect(preview(path, true)).resolves.toEqual({
+        ...thumbnail,
+        original: `data:image/png;base64,${png.toString('base64')}`,
+      })
+    }
+  })
+
+  it('loads project chat thumbnails from this discussion scratch folder only', async () => {
     const f = await fixture()
     const { scope } = await f.controller.workbenchContext(f.projectId)
     const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
-    const outside = join(await temporaryDirectory(), 'outside.png')
-    await writeFile(outside, Buffer.alloc(24))
-    const createThumbnail = vi.fn()
+    const paths = new StoragePaths(f.directory)
+    const scratch = paths.discussionScratch(f.projectId, f.discussionId)
+    const otherScratch = paths.discussionScratch(f.projectId, 'other-discussion')
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+    for (const directory of [scratch, otherScratch]) {
+      await mkdir(directory, { recursive: true })
+      await writeFile(join(directory, 'screenshot.png'), png)
+    }
+    const preview = (path: string) =>
+      f.controller.readImagePreview(request, { kind: 'file', path }, false, () => 'thumbnail')
+    await expect(preview(pathToFileURL(join(scratch, 'screenshot.png')).href)).resolves.toEqual({
+      width: 1,
+      height: 1,
+      thumbnail: 'thumbnail',
+    })
+    await expect(preview(join(otherScratch, 'screenshot.png'))).resolves.toBeNull()
+
+    const hardlink = join(scratch, 'linked.png')
+    await link(join(otherScratch, 'screenshot.png'), hardlink)
+    await expect(preview(hardlink)).resolves.toBeNull()
+    if (process.platform !== 'win32') {
+      const alias = join(scratch, 'alias.png')
+      await symlink(join(otherScratch, 'screenshot.png'), alias)
+      await expect(preview(alias)).resolves.toBeNull()
+    }
+  })
+
+  it('rejects stale image scopes before reading the file', async () => {
+    const f = await fixture()
     await expect(
       f.controller.readImagePreview(
-        request,
-        { kind: 'file', path: outside },
+        { discussionId: f.discussionId, sourceId: 'stale-source' },
+        { kind: 'file', path: 'missing.png' },
         false,
-        createThumbnail,
-      ),
-    ).rejects.toThrow('outside this project')
-    await expect(
-      f.controller.readImagePreview(
-        { ...request, sourceId: 'stale-source' },
-        { kind: 'file', path: 'image.png' },
-        true,
-        createThumbnail,
+        vi.fn(),
       ),
     ).rejects.toThrow('source workspace changed')
+  })
+
+  it('does not decode directories or oversized local files as images', async () => {
+    const f = await fixture()
+    const { scope } = await f.controller.workbenchContext(f.projectId)
+    const request = { discussionId: f.discussionId, sourceId: scope.sourceId }
+    const directory = await temporaryDirectory()
+    const path = join(directory, 'oversize.png')
+    await writeFile(path, '')
+    await truncate(path, ATTACHMENT_LIMITS.imageBytes + 1)
+    const createThumbnail = vi.fn()
+    const preview = (path: string) =>
+      f.controller.readImagePreview(request, { kind: 'file', path }, true, createThumbnail)
+
+    await expect(preview(directory)).rejects.toThrow('Select a regular image file')
+    await expect(preview(path)).rejects.toThrow('20 MiB')
     expect(createThumbnail).not.toHaveBeenCalled()
   })
 

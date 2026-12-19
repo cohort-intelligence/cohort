@@ -32,6 +32,14 @@ and this project adheres to
 - The source workspace dialog gives all three actions equal space, removes the
   generic checkout explanation, and keeps warnings that need your attention.
   In **New branch**, the starting commit text now matches the field labels.
+- Embedded HTTPS images render inline in chat without a separate preview control.
+  Regular links to remote images stay links.
+
+### Fixed
+
+- Chat thumbnails include images saved in the current discussion's scratch
+  folder. Click other local image links to open them in Workbench without a
+  project-folder restriction or an extra confirmation.
 
 ## [0.0.3] - 2026-12-18
 

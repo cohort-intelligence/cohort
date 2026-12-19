@@ -100,8 +100,11 @@ const bridge: DesktopBridge = {
   importImages: (discussionId, files) => invokeEndpoint('importImages', discussionId, files),
   readAttachment: (discussionId, attachmentId) =>
     invokeEndpoint('readAttachment', discussionId, attachmentId),
-  readImagePreview: (scope, reference, includeOriginal) =>
-    invokeEndpoint('readImagePreview', scope, reference, includeOriginal),
+  readImagePreview: async (scope, reference, includeOriginal) => {
+    if (includeOriginal && !navigator.userActivation.isActive)
+      throw new Error('Select the image to open its preview.')
+    return invokeEndpoint('readImagePreview', scope, reference, includeOriginal)
+  },
   subscribe: (listener) => subscribeEvent('snapshot', listener),
 }
 

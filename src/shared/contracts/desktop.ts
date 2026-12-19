@@ -82,6 +82,6 @@ export interface DesktopBridge {
     scope: ImagePreviewScope,
     reference: ImageReference,
     includeOriginal: boolean,
-  ): Promise<ImagePreview>
+  ): Promise<ImagePreview | null>
   subscribe(listener: (snapshot: WorkspaceSnapshot) => void): () => void
 }

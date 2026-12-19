@@ -2,15 +2,16 @@ import { memo, useLayoutEffect, useMemo } from 'react'
 import { ChevronRight } from 'lucide-react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { linkAttachmentSchema } from '../../shared/attachments'
 import type { Message } from '../../shared/contracts'
 import { MESSAGE_KIND, MESSAGE_STATUS } from '../../shared/conversation-values'
 import { AttachmentList } from './AttachmentList'
 import { MarkdownCodePre, MarkdownStreamingContext } from './CodeBlock'
-import { ConversationImage, imageReference } from './ConversationImage'
+import { ConversationImage, localImageReference } from './ConversationImage'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
 
 function markdownUrl(href: string): string {
-  return imageReference(href)?.kind === 'file' ? href : defaultUrlTransform(href)
+  return localImageReference(href) ? href : defaultUrlTransform(href)
 }
 
 interface Props {
@@ -61,7 +62,7 @@ export const MessageItem = memo(function MessageItem({
               child.type === 'element' &&
               child.tagName === 'img' &&
               typeof child.properties.src === 'string' &&
-              imageReference(child.properties.src, true),
+              localImageReference(child.properties.src),
           )
         )
           return <>{children}</>
@@ -74,7 +75,7 @@ export const MessageItem = memo(function MessageItem({
             {children}
           </button>
         )
-        const reference = imageReference(href)
+        const reference = localImageReference(href)
         return reference ? (
           <ConversationImage
             reference={reference}
@@ -85,24 +86,22 @@ export const MessageItem = memo(function MessageItem({
           link
         )
       },
-      img: ({ src, alt }) => {
-        const reference = src && imageReference(src, true)
-        return reference ? (
-          <ConversationImage reference={reference} label={alt} fallback={alt} />
+      img: ({ src, alt, title }) => {
+        const reference = src && localImageReference(src)
+        if (reference) return <ConversationImage reference={reference} label={alt} fallback={alt} />
+        const url = linkAttachmentSchema.safeParse(src)
+        return url.success ? (
+          <img src={url.data} alt={alt} title={title} loading="lazy" referrerPolicy="no-referrer" />
         ) : (
-          <img src={src} alt={alt} />
+          <>{alt}</>
         )
       },
       p: ({ children }) => {
         const reference =
-          typeof children === 'string' && !/\s/.test(children) && imageReference(children)
+          typeof children === 'string' && !/\s/.test(children) && localImageReference(children)
         return (
           <p>
-            {reference && reference.kind === 'file' ? (
-              <ConversationImage reference={reference} fallback={children} />
-            ) : (
-              children
-            )}
+            {reference ? <ConversationImage reference={reference} fallback={children} /> : children}
           </p>
         )
       },

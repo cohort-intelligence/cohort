@@ -266,7 +266,7 @@ export class WorkspaceController {
         discussion: (id) => this.discussion(id),
         project: (id) => this.project(id),
       },
-      this.toolServices.sessionFiles,
+      this.toolServices.sessionFiles.paths,
     )
 
     this.projects = new WorkspaceProjects(

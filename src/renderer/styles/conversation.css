@@ -466,9 +466,16 @@
 }
 .conversation-image-placeholder {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 6px;
   color: var(--muted);
+}
+.conversation-image-path {
+  max-inline-size: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .composer-wrap {
   --composer-inline-padding: 36px;

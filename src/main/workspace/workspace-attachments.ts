@@ -1,6 +1,5 @@
 import { realpath } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   ATTACHMENT_LIMITS,
   type Attachment,
@@ -11,12 +10,15 @@ import type { Discussion, Project } from '../../shared/contracts'
 import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shared/image-preview'
 import { isPersonal } from '../../shared/personal'
 import { projectDirectory } from '../../shared/project-workspace'
-import { fetchPreviewImage } from '../network/preview-image'
-import { isWithin, readProjectBytes, readProjectFile } from '../projects/project-files'
-import { toolSessionId } from '../storage/paths'
-import type { SessionFileStore } from '../tools/storage/session-files'
+import { isWithin, readProjectFile } from '../projects/project-files'
+import { toolSessionId, type StoragePaths } from '../storage/paths'
 import type { AttachmentStore } from './attachment-store'
-import { prepareImagePreview, type CreateThumbnail } from './image-preview'
+import {
+  prepareImagePreview,
+  readLocalImageFile,
+  resolveLocalImagePath,
+  type CreateThumbnail,
+} from './image-preview'
 
 export interface WorkspaceAttachmentsHost {
   requireOpen(): void
@@ -28,7 +30,7 @@ export class WorkspaceAttachments {
   constructor(
     private readonly attachmentStore: AttachmentStore,
     private readonly host: WorkspaceAttachmentsHost,
-    private readonly sessionFiles: SessionFileStore,
+    private readonly paths: StoragePaths,
   ) {}
 
   async importSelectedFiles(
@@ -94,7 +96,7 @@ export class WorkspaceAttachments {
     includeOriginal: boolean,
     createThumbnail: CreateThumbnail,
     signal: AbortSignal,
-  ): Promise<ImagePreview> {
+  ): Promise<ImagePreview | null> {
     const projectForScope = (): Project => {
       this.host.requireOpen()
       const project = this.host.project(this.host.discussion(scope.discussionId).projectId)
@@ -104,35 +106,35 @@ export class WorkspaceAttachments {
     }
     const project = projectForScope()
     const directory = projectDirectory(project)
-    if (reference.kind === 'https' && !includeOriginal)
-      throw new Error('Open the image preview before loading a remote image.')
-    const bytes =
-      reference.kind === 'https'
-        ? await fetchPreviewImage(reference.url, signal)
-        : await this.readImageFile(project, scope.discussionId, directory, reference.path)
+    const scratch = this.paths.discussionScratch(project.id, scope.discussionId)
+    const personal = isPersonal(project)
+    const target = resolveLocalImagePath(personal ? scratch : directory, reference.path)
+    const thumbnailRoot = includeOriginal
+      ? undefined
+      : await this.thumbnailRoot(target, scratch, personal ? undefined : directory)
+    signal.throwIfAborted()
+    if (thumbnailRoot === null) return null
+    const bytes = await readLocalImageFile(target, signal, thumbnailRoot)
+    signal.throwIfAborted()
     if (projectDirectory(projectForScope()) !== directory)
       throw new Error('The source workspace changed. Open the image again.')
-    return prepareImagePreview(bytes, includeOriginal, createThumbnail)
+    return bytes === null ? null : prepareImagePreview(bytes, includeOriginal, createThumbnail)
   }
 
-  private async readImageFile(
-    project: Project,
-    discussionId: string,
-    directory: string,
-    reference: string,
-  ): Promise<Buffer> {
-    const path = /^file:/i.test(reference) ? fileURLToPath(reference) : reference
-    if (/^(?:\\\\|\/\/)/.test(path))
-      throw new Error('Use an image path inside the current project or session.')
-    if (!isPersonal(project))
-      return readProjectBytes(
-        directory,
-        path,
-        ATTACHMENT_LIMITS.imageBytes,
-        'Image previews are limited to 20 MiB.',
-      )
-    const sessionId = toolSessionId(project.id, discussionId)
-    const root = this.sessionFiles.paths.sessionScratch(sessionId)
-    return (await this.sessionFiles.readBytes(sessionId, relative(root, resolve(root, path)))).bytes
+  private async thumbnailRoot(
+    target: string,
+    scratch: string,
+    directory?: string,
+  ): Promise<string | null> {
+    if (directory) {
+      const workspace = await realpath(directory)
+      if (isWithin(directory, target) || isWithin(workspace, target)) return workspace
+    }
+    // Resolve the app's data root, not the scratch folder: a link inside scratch cannot widen the scope.
+    const canonicalScratch = resolve(
+      await realpath(this.paths.root),
+      relative(this.paths.root, scratch),
+    )
+    return isWithin(scratch, target) || isWithin(canonicalScratch, target) ? canonicalScratch : null
   }
 }
