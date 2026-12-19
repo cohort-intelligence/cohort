@@ -605,26 +605,110 @@ button.header-folder:hover:not(:disabled) > .header-folder-chevron {
   flex-shrink: 0;
 }
 dialog.source-workspace-dialog {
-  width: min(640px, calc(100vw - 60px));
+  width: min(568px, calc(100vw - 32px));
   color: var(--text);
   white-space: normal;
   margin: auto;
   font-size: 13px;
-}
-.source-workspace-dialog::backdrop {
-  background: var(--modal-scrim);
-}
-.source-workspace-dialog fieldset {
-  border: 0;
   padding: 0;
-  margin: 16px 0 0;
-  min-width: 0;
+  overflow: hidden;
+}
+.source-workspace-dialog[open],
+.source-workspace-frame {
+  display: grid;
+}
+.source-workspace-frame {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.source-workspace-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--glass-divider);
+}
+.source-workspace-header h2 {
+  margin: 0 0 4px;
+}
+.source-workspace-header .workspace-path {
+  margin: 0;
+  color: var(--muted);
 }
 .source-workspace-dialog .workspace-path {
   overflow-wrap: anywhere;
 }
+.source-workspace-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+}
 .source-workspace-dialog .segmented {
-  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: var(--input);
+}
+.source-workspace-dialog .segmented button {
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--text);
+  font-size: 12px;
+  white-space: normal;
+}
+.source-workspace-dialog .segmented .selected {
+  border-color: var(--glass-border-strong);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .source-workspace-dialog .segmented .selected {
+    border-color: Highlight;
+  }
+}
+.source-workspace-body fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.source-workspace-body > :last-child,
+.source-workspace-body fieldset > :last-child {
+  margin-bottom: 0;
+}
+.source-workspace-body .field {
+  gap: 6px;
+}
+.source-workspace-body :where(.field input, select) {
+  width: 100%;
+  padding-inline: 12px;
+}
+@supports (appearance: base-select) {
+  .source-workspace-body select,
+  .source-workspace-body select::picker(select) {
+    appearance: base-select;
+  }
+  .source-workspace-body select {
+    align-items: center;
+    padding-inline-end: 16px;
+  }
+  .source-workspace-body select::picker-icon {
+    color: var(--muted);
+  }
+  .source-workspace-body select::picker(select) {
+    max-height: min(280px, 50dvh);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--text);
+  }
+}
+.source-workspace-footer {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--glass-divider);
 }
 .separator {
   color: var(--border);

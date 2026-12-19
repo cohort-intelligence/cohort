@@ -249,6 +249,9 @@ worktrees), the **Choose source workspace** selector stays visible at the
 top-left of the workspace header across conversations, collapsed navigation, and
 Workbench views. Instant discussions never show this selector.
 
+In the dialog, **Choose workspace**, **New branch**, and **New worktree** switch
+the form in place. All three actions stay available while you fill in the form.
+
 - **Local folder:** Checks out an existing local branch in the project's
   original directory, preserving uncommitted edits when safe and protecting
   ignored files. If tracked changes conflict, cohort leaves the working tree

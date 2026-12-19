@@ -89,7 +89,7 @@ export function renderSourceWorkspaceFields({
               if (event.target.checked) setBaseKey(`branch:${branches[0]?.name ?? ''}`)
             }}
           />
-          Use an existing branch instead of creating a new one
+          Use an existing branch
         </label>
       )}
       <label className="field">
