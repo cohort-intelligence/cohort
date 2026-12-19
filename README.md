@@ -159,22 +159,22 @@ npm run dev
 compatibility, and launches cohort using an isolated `cohort-desktop`
 development profile.
 
-### Package & install locally
+### Package a desktop build
 
-Build, verify, and install a standalone desktop copy (with its own user-data
-profile isolated from `npm run dev`):
+Build and verify a standalone desktop package under `dist/releases/` without
+changing the installed app:
 
 ```sh
-# macOS (native architecture: arm64 or x64 -> ~/Applications/cohort.app)
+# macOS (native architecture: arm64 or x64)
 npm run pack:mac
 
-# Windows (x64 -> %LOCALAPPDATA%\Programs\cohort + NSIS Setup.exe)
+# Windows (x64)
 npm run pack:win-x64
 ```
 
-Pass `-- --no-install` to produce a verified package under `dist/releases/`
-without modifying an existing installation. Local builds are unsigned on Windows
-and ad-hoc signed on macOS; see [docs/packaging.md](./docs/packaging.md) and
+Append `-- --install` to also update the per-user installation. The installed
+app's user-data profile is isolated from `npm run dev`. Local builds are unsigned
+on Windows and ad-hoc signed on macOS; see [docs/packaging.md](./docs/packaging.md) and
 [docs/packaging-macos.md](./docs/packaging-macos.md) for details.
 
 ### First 60 seconds

@@ -150,7 +150,7 @@ export function createPlatform(
           await assertOwned(entry.path)
           if (entry.scope === 'machine')
             throw new Error(
-              `A system-wide ${identity.productName} installation exists at ${entry.path}. Uninstall it before a per-user upgrade, or use --no-install.`,
+              `A system-wide ${identity.productName} installation exists at ${entry.path}. Uninstall it before a per-user upgrade, or rerun without --install to only package.`,
             )
           if (!existing.some((path) => path.toLowerCase() === entry.path.toLowerCase()))
             existing.push(entry.path)

@@ -90,9 +90,9 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           if [ "$RELEASE_MODE" = "release" ]; then
-            npm run pack:win-x64 -- --no-install
+            npm run pack:win-x64
           else
-            npm run pack:win-x64 -- --no-install --version "$RELEASE_VERSION"
+            npm run pack:win-x64 -- --version "$RELEASE_VERSION"
           fi
       - name: Stage and verify Windows artifact
         shell: bash
@@ -136,9 +136,9 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           if [ "$RELEASE_MODE" = "release" ]; then
-            npm run pack:mac -- --no-install
+            npm run pack:mac
           else
-            npm run pack:mac -- --no-install --version "$RELEASE_VERSION"
+            npm run pack:mac -- --version "$RELEASE_VERSION"
           fi
       - name: Stage and verify macOS artifact
         shell: bash

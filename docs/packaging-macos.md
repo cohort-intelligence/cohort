@@ -13,7 +13,7 @@ optional dependencies. The script builds for the current Mac's architecture
 From the repository:
 
 ```sh
-npm run pack:mac
+npm run pack:mac -- --install
 ```
 
 This command type-checks, prepares the pinned Electron runtime, generates
@@ -58,13 +58,14 @@ Every successful build leaves the latest macOS snapshot under
 Packaging includes the **current working tree**, including uncommitted changes;
 it does not commit, create branches or alter the Git index. There is no auto-updater.
 
-After the new package passes verification, the pipeline requests a normal quit
-of running cohort copies in known installation and release locations. If they
-do not exit, only their identified PIDs and owned child processes are stopped.
-Active work can be interrupted; no process is killed by name. Run packaging from
-a separate terminal, not from work owned by an app that must be stopped.
+By default, the installed app is untouched. After verification, the pipeline
+stops running copies from older verified macOS snapshots and removes those
+snapshots. With `--install`, it also stops running copies in known installation
+locations. The pipeline requests a normal quit before stopping identified PIDs
+and their owned child processes. Active work can be interrupted; run packaging
+from a separate terminal, not from work owned by an app that must be stopped.
 
-The new app is copied and verified before replacing the stable installation.
+When installing, the new app is copied and verified before replacing the stable installation.
 The old bundle is retained temporarily so installation failures can restore it.
 The installed payload is checked and the standalone smoke test is repeated.
 Only after success are the temporary backup, recognized duplicate cohort bundles
@@ -73,10 +74,8 @@ removed. Windows snapshots are retained. Unknown directories, symlinks and unrel
 apps are never deleted; copies in other locations are not scanned. Failure to remove
 a system-wide copy reports an error instead of requesting elevation.
 
-Use `npm run pack:mac -- --no-install` to leave the installed app untouched and
-only build and clean release outputs. `--install` is still accepted but is now
-the default. The pipeline does not automatically launch the new app. Copy a ZIP
-and its metadata outside `dist/releases/` when you need to archive it.
+The pipeline does not automatically launch the new app. Copy a ZIP and its
+metadata outside `dist/releases/` when you need to archive it.
 
 Back up app data before trying a newer version because executable rollback does
 not undo data migrations. Project folders, histories, settings and the app-data
@@ -84,13 +83,12 @@ directories are never removed by packaging.
 
 ## Shared Windows pipeline
 
-`npm run pack:win-x64` uses the same preparation, verification, process shutdown,
-installation verification and cleanup stages. Build it on Windows with x64 Node.js.
-Its platform adapter runs the verified per-user NSIS installer silently, reusing
-the registered installation directory or `%LOCALAPPDATA%\Programs\cohort` for a
-first install. `--no-install` has the same meaning on both platforms. Windows
-cleanup retains the latest verified Windows snapshot and leaves macOS releases
-untouched. `%APPDATA%\Cohort` is preserved.
+`npm run pack:win-x64` uses the same shared pipeline. Build it on Windows with
+x64 Node.js. With `--install`, its platform adapter runs the verified per-user
+NSIS installer silently, reusing the registered installation directory or
+`%LOCALAPPDATA%\Programs\cohort` for a first install. Windows cleanup retains the
+latest verified Windows snapshot and leaves macOS releases untouched.
+`%APPDATA%\Cohort` is preserved.
 Existing system-wide Windows installations must be uninstalled before a
 per-user upgrade; the pipeline reports their paths and does not create a second
 installation or request elevation.
