@@ -158,9 +158,9 @@ test('Git panel right-click stages and unstages, preserves the preview, and reco
     await expect(row('Changes', preview)).toBeVisible()
     expect(await git('diff', '--cached', '--name-only')).toBe('')
     await expect(message).toHaveValue('Review draft')
-    const publishAction = pane.getByRole('button', { name: 'Publish Branch', exact: true })
-    await publishAction.click()
-    const noRemotes = page.getByRole('dialog', { name: 'Publish Branch', exact: true })
+    const push = pane.getByRole('button', { name: 'Push', exact: true })
+    await push.click()
+    const noRemotes = page.getByRole('dialog', { name: 'Push', exact: true })
     await expect(noRemotes.getByRole('alert')).toContainText('No Git remotes are configured')
     await expect(
       noRemotes.getByRole('button', { name: 'Open Terminal', exact: true }),
@@ -168,7 +168,7 @@ test('Git panel right-click stages and unstages, preserves the preview, and reco
     await captureGitStep(page, '06b-publish-needs-remote-light.png')
     await page.keyboard.press('Escape')
     await expect(noRemotes).toBeHidden()
-    await expect(publishAction).toBeFocused()
+    await expect(push).toBeFocused()
     expect(rendererErrors).toEqual([])
   } finally {
     if (ownsLock) await rm(lock)
@@ -198,19 +198,21 @@ test('Git panel publishes with one click to the configured default among multipl
     await page.setViewportSize({ width: 1440, height: 900 })
     await openWorkspaceTool(page, 'Git Diffs')
     const pane = page.getByRole('region', { name: 'Git Diffs', exact: true })
-    const publish = pane.getByRole('button', { name: 'Publish Branch', exact: true })
+    const push = pane.getByRole('button', { name: 'Push', exact: true })
     const pull = pane.getByRole('button', { name: 'Pull', exact: true })
     const buttons = pane.locator('.git-context-bar').getByRole('button')
-    await expect(buttons).toHaveText([branch, '', 'Pull', 'Publish Branch'], { useInnerText: true })
+    await expect(buttons).toHaveText([branch, '', 'Pull', 'Push'], { useInnerText: true })
     await expect(buttons.nth(1)).toHaveAccessibleName('Refresh Git Diffs')
-    await expect(publish).toBeEnabled()
+    await expect(push).toBeEnabled()
     await captureGitStep(pane, '00a-unpublished-actions-light.png')
     await pull.click()
-    await expect(pane.getByRole('alert')).toContainText('This branch has no upstream to pull from')
-    await expect(publish).toBeEnabled()
+    await expect(pane.getByRole('alert')).toContainText(
+      'This branch has no upstream to pull from. Push it first or set an upstream in Terminal.',
+    )
+    await expect(push).toBeEnabled()
     await captureGitStep(pane, '00b-unpublished-pull-guidance-light.png')
-    await publish.click()
-    await expect(pane.getByText(`Published to delivery/${branch}.`, { exact: true })).toBeVisible()
+    await push.click()
+    await expect(pane.getByText(`Pushed to delivery/${branch}.`, { exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(await git(`--git-dir=${delivery}`, 'rev-parse', ref)).toBe(
       await git('rev-parse', 'HEAD'),
@@ -232,7 +234,7 @@ test('Git panel publishes with one click to the configured default among multipl
   }
 })
 
-test('Git panel keeps Pull and Push available as counts change and keeps local files on failure', async () => {
+test('Git panel pulls without a separate fetch action and keeps local files on failure', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'cohort-git-panel-pull-'))
   const remote = join(folder, 'origin.git')
   const server = join(folder, 'server')
@@ -241,6 +243,7 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
   const upstream = `origin/${branch}`
   const remoteFile = 'pull-review.txt'
   const localFile = join(project, remoteFile)
+  const localDraft = 'local-refresh.txt'
   const originalBranch = (await git('branch', '--show-current')).trim()
   const serverGit = (...args: string[]) => git('-C', server, ...args)
   const advance = async (version: string): Promise<string> => {
@@ -273,7 +276,7 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
       name: 'Choose source workspace',
       exact: true,
     })
-    const fetch = pane.getByRole('button', { name: 'Fetch remote status', exact: true })
+    const refresh = header.getByRole('button', { name: 'Refresh Git Diffs', exact: true })
     const pull = pane.getByRole('button', { name: 'Pull', exact: true })
     const incoming = pane.getByRole('button', { name: 'Pull 1', exact: true })
     const push = pane.getByRole('button', { name: 'Push', exact: true })
@@ -282,31 +285,36 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
     await expect(header).toHaveText(new RegExp(`^${branch}\\s*Pull\\s*Push$`), {
       useInnerText: true,
     })
-    await expect(header.getByRole('button').nth(1)).toHaveAccessibleName('Fetch remote status')
     await expect(branchPicker.locator('.lucide-git-branch')).toBeVisible()
     await expect(draft).not.toHaveAttribute('placeholder', /.+/)
     await expect(
       pane.getByText(/Staged files only|Stage only what you want to commit/),
     ).toHaveCount(0)
-    await expect(fetch).toBeEnabled()
+    await expect(header.getByRole('button', { name: 'Fetch remote status' })).toHaveCount(0)
     await expect(pull).toBeEnabled()
     await expect(push).toBeEnabled()
     await captureGitStep(pane, '01-tracked-branch-idle-light.png')
 
-    await branchPicker.click()
     const sourceDialog = page.getByRole('dialog', { name: 'Source workspace', exact: true })
+    await branchPicker.press('Shift+F10')
+    await expect(page.getByRole('menu', { name: 'Branch actions', exact: true })).toBeHidden()
+    await expect(sourceDialog).toBeHidden()
+    await branchPicker.click()
     await expect(sourceDialog).toBeVisible()
+    await captureGitStep(page, '01a-branch-selector-light.png')
     await page.keyboard.press('Escape')
     await expect(sourceDialog).toBeHidden()
     await draft.fill('Draft survives the pull')
-    await expect(fetch).toBeEnabled()
-    await fetch.click()
-    await expect(incoming).toBeEnabled()
-    await expect(pane.getByText(/^Fetched /)).toHaveCount(0)
-    expect((await git('rev-parse', 'HEAD')).trim()).toBe(localHead)
-    expect((await git('rev-parse', upstream)).trim()).toBe(incomingHead)
-    await expect(readFile(localFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
-    await expect(push).toBeEnabled()
+
+    await writeFile(join(project, localDraft), 'Only in this worktree.\n')
+    await refresh.click()
+    await expect(
+      pane.getByRole('button', { name: `View Changes diff for ${localDraft}`, exact: true }),
+    ).toBeVisible()
+    await expect(pull).toBeEnabled()
+    expect((await git('rev-parse', upstream)).trim()).toBe(localHead)
+    await captureGitStep(pane, '01b-local-refresh-light.png')
+
     await expect
       .poll(() =>
         header.evaluate((bar) => {
@@ -326,20 +334,19 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
         }),
       )
       .toBe(true)
-    await captureGitStep(pane, '02-fetch-found-pull-light.png')
-
     await push.click()
     await expect(error).toContainText('Sync it in Terminal')
     expect((await git(`--git-dir=${remote}`, 'rev-parse', branchRef)).trim()).toBe(incomingHead)
     await captureGitStep(pane, '02b-push-behind-rejected-light.png')
 
-    await incoming.press('Enter')
+    await pull.press('Enter')
     await expect(pane.getByText(`Pulled from ${upstream}.`, { exact: true })).toBeVisible()
     await expect(pull).toBeFocused()
     await expect(push).toBeEnabled()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(draft).toHaveValue('Draft survives the pull')
     expect((await git('rev-parse', 'HEAD')).trim()).toBe(incomingHead)
+    expect((await git('rev-parse', upstream)).trim()).toBe(incomingHead)
     expect(await readFile(localFile, 'utf8')).toBe('Incoming change\n')
     await expect
       .poll(() =>
@@ -350,14 +357,12 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
       )
       .toBe(incomingHead)
     await captureGitStep(pane, '03-pull-complete-light.png')
-    await expect(fetch).toBeEnabled()
     await push.click()
     await expect(
       pane.getByText(`No outgoing commits to ${upstream}.`, { exact: true }),
     ).toBeVisible()
     await captureGitStep(pane, '03b-push-up-to-date-light.png')
 
-    await expect(fetch).toBeEnabled()
     await pull.click()
     await expect(
       pane.getByText(`No incoming commits from ${upstream}.`, { exact: true }),
@@ -367,7 +372,6 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
     const nextHead = await advance('Later remote change\n')
     expect((await git('rev-parse', upstream)).trim()).toBe(incomingHead)
     await expect(pull).toBeEnabled()
-    await expect(fetch).toBeEnabled()
     await pull.click()
     await expect(pane.getByText(`Pulled from ${upstream}.`, { exact: true })).toBeVisible()
     expect((await git('rev-parse', 'HEAD')).trim()).toBe(nextHead)
@@ -377,7 +381,6 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
     await advance('New remote version\n')
     await writeFile(localFile, 'Keep my local edit\n')
     await setAppearance(page, 'dark')
-    await expect(fetch).toBeEnabled()
     await pull.click()
     await expect(error).toContainText('Pull would overwrite local files')
     await expect(error.getByRole('button', { name: 'Open Terminal', exact: true })).toBeVisible()
@@ -395,7 +398,6 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
     const outgoing = pane.getByRole('button', { name: 'Push 1', exact: true })
     await expect(incoming).toBeEnabled()
     await expect(outgoing).toBeEnabled()
-    await expect(fetch).toBeEnabled()
     await incoming.click()
     await expect(error).toContainText('branches have diverged')
     await expect(error.getByRole('button', { name: 'Open Terminal', exact: true })).toBeEnabled()
@@ -421,13 +423,13 @@ test('Git panel keeps Pull and Push available as counts change and keeps local f
     await captureGitStep(pane, '07-separate-push-dark.png')
 
     await git(`--git-dir=${remote}`, 'update-ref', '-d', branchRef)
-    await expect(fetch).toBeEnabled()
-    await fetch.click()
+    await incoming.click()
     await expect(error).toContainText('The upstream branch no longer exists on the remote.')
     await expect(error.getByRole('button', { name: 'Open Terminal', exact: true })).toBeVisible()
-    await captureGitStep(pane, '07b-fetch-failure-inline-dark.png')
+    await captureGitStep(pane, '07b-pull-failure-inline-dark.png')
     expect(rendererErrors).toEqual([])
   } finally {
+    await rm(join(project, localDraft), { force: true })
     if ((await git('ls-files', '--', remoteFile)).trim())
       await git('restore', '--source=HEAD', '--staged', '--worktree', '--', remoteFile)
     await git('switch', originalBranch)
@@ -450,14 +452,8 @@ test('Git panel asks for ambiguous remotes and pushes directly once the branch t
   const refresh = async (): Promise<void> => {
     await refreshGitProject(page)
     const local = action('Refresh Git Diffs')
-    const fetch = action('Fetch remote status')
-    if (await local.isVisible()) await local.click()
-    else {
-      await expect(fetch).toBeEnabled()
-      await page.locator('.git-context-source').click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Refresh Git Diffs', exact: true }).click()
-    }
-    await expect(local.or(fetch)).toBeEnabled()
+    await local.click()
+    await expect(local).toBeEnabled()
   }
   try {
     await git('init', '--bare', '--quiet', delivery)
@@ -484,22 +480,24 @@ test('Git panel asks for ambiguous remotes and pushes directly once the branch t
     await writeFile(join(project, 'local-draft.txt'), 'This draft stays local.\n')
     await refresh()
 
-    await expect(action('Publish Branch')).toBeEnabled()
-    await pane.locator('.git-context-source').click({ button: 'right' })
-    const branchMenu = page.getByRole('menuitem', { name: 'Publish Branch', exact: true })
-    await expect(branchMenu).toBeVisible()
-    await captureGitStep(page, '10-branch-menu-light.png')
-    await branchMenu.click()
-    const publish = page.getByRole('dialog', { name: 'Publish Branch', exact: true })
-    const publishButton = publish.getByRole('button', { name: 'Publish Branch', exact: true })
-    await expect(publishButton).toBeDisabled()
+    await expect(action('Push')).toBeEnabled()
+    await pane.getByRole('button', { name: 'Choose source workspace', exact: true }).click({
+      button: 'right',
+    })
+    await expect(page.getByRole('menu', { name: 'Branch actions', exact: true })).toBeHidden()
+    const pushDialog = page.getByRole('dialog', { name: 'Push', exact: true })
+    await expect(pushDialog).toBeHidden()
+    await captureGitStep(pane, '10-branch-right-click-light.png')
+    await action('Push').click()
+    const confirmPush = pushDialog.getByRole('button', { name: 'Push', exact: true })
+    await expect(confirmPush).toBeDisabled()
     expect(await git(`--git-dir=${delivery}`, 'for-each-ref', '--format=%(refname)')).toBe('')
     await captureGitStep(page, '11-choose-remote-light.png')
-    await publish.getByRole('combobox', { name: 'Remote' }).selectOption({ label: 'delivery' })
-    await expect(publish.getByText(`delivery/${branch}`, { exact: true })).toBeVisible()
+    await pushDialog.getByRole('combobox', { name: 'Remote' }).selectOption({ label: 'delivery' })
+    await expect(pushDialog.getByText(`delivery/${branch}`, { exact: true })).toBeVisible()
     await captureGitStep(page, '12-remote-chosen-light.png')
-    await publishButton.click()
-    await expect(pane.getByText(`Published to delivery/${branch}.`, { exact: true })).toBeVisible()
+    await confirmPush.click()
+    await expect(pane.getByText(`Pushed to delivery/${branch}.`, { exact: true })).toBeVisible()
     const published = (await git('rev-parse', 'HEAD')).trim()
     expect((await git(`--git-dir=${delivery}`, 'rev-parse', ref)).trim()).toBe(published)
     expect(await git(`--git-dir=${mirror}`, 'for-each-ref', '--format=%(refname)')).toBe('')
@@ -609,16 +607,16 @@ test('Git panel checks unconfirmed publication and recovers from refresh and sta
     await fixture.setViewportSize({ width: 900, height: 750 })
     await openWorkspaceTool(fixture, 'Git Diffs')
     const pane = fixture.getByRole('region', { name: 'Git Diffs', exact: true })
-    const publish = pane.getByRole('button', { name: 'Publish Branch', exact: true })
-    await publish.click()
+    const push = pane.getByRole('button', { name: 'Push', exact: true })
+    await push.click()
     const error = pane.getByRole('alert')
     await expect(error).toContainText('did not confirm the remote update')
     await expect(fixture.getByRole('dialog')).toHaveCount(0)
-    await expect(publish).toBeEnabled()
+    await expect(push).toBeEnabled()
     await expect(error.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
     await captureGitStep(fixture, '18-publish-unconfirmed-inline-narrow-dark.png')
     const check = error.getByRole('button', { name: 'Check remote', exact: true })
-    await publish.click()
+    await push.click()
     await expect(check).toBeFocused()
     expect(
       await fixture.evaluate(() =>
@@ -626,7 +624,7 @@ test('Git panel checks unconfirmed publication and recovers from refresh and sta
       ),
     ).toMatchObject([{ action: 'publish' }])
     await check.click()
-    await expect(pane.getByText(`Published to origin/${branch}.`, { exact: true })).toBeVisible()
+    await expect(pane.getByText(`Pushed to origin/${branch}.`, { exact: true })).toBeVisible()
     expect(
       await fixture.evaluate(() =>
         (window.cohort as DesktopBridge & GitFixture).gitRemoteOperations(),
@@ -643,14 +641,13 @@ test('Git panel checks unconfirmed publication and recovers from refresh and sta
       bridge.setGitMutationBlocked(true)
       bridge.setGitRefreshFailure(failure)
     }, refreshFailure)
-    const send = pane.getByRole('button', { name: /^(Publish Branch|Push)$/ })
     await pane
       .getByRole('button', { name: `View Changes diff for ${change.path}`, exact: true })
       .click({ button: 'right' })
     await fixture.getByRole('menuitem', { name: 'Stage Changes', exact: true }).click()
     await expect(pane.getByRole('button', { name: 'Updating Git…', exact: true })).toBeVisible()
-    await expect(send).toBeEnabled()
-    await send.click()
+    await expect(push).toBeEnabled()
+    await push.click()
     await expect(pane.getByText('Wait for Git Diffs to finish updating.')).toBeVisible()
     await fixture.evaluate(() =>
       (window.cohort as DesktopBridge & GitFixture).setGitMutationBlocked(false),
@@ -661,7 +658,7 @@ test('Git panel checks unconfirmed publication and recovers from refresh and sta
     await expect(fixture.getByRole('alert').filter({ hasText: refreshFailure })).toHaveCount(1)
     await expect(message).toHaveValue('Review draft')
     await expect(error.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
-    await send.click()
+    await push.click()
     await expect(pane.getByText('Refresh Git Diffs before trying again.')).toBeVisible()
     expect(
       await fixture.evaluate(() =>

@@ -212,23 +212,20 @@ discussion or connecting a Provider):
   stage or unstage the entire group. The `+` and `−` shortcuts still work.
 - Write a commit message and choose **Commit staged changes** (`Ctrl/Cmd+Enter`)
   to commit only staged contents. There is no automatic stage-all, amend, or push.
-- The toolbar shows the branch selector, the refresh icon, **Pull**, and **Push**.
-  For a tracked branch, the icon fetches the latest upstream state without
-  modifying local files or showing a success banner. **Pull** and **Push** stay
-  clickable. Their counts reflect the last known upstream, and each reports
-  when there is nothing to transfer.
-  The branch right-click menu also offers a local **Refresh Git Diffs**.
+- Click the branch selector to choose a branch or worktree. Use **Refresh Git Diffs**
+  to reload the local view without contacting a remote. **Pull** and **Push** stay
+  clickable. Their counts reflect the last known upstream, and each reports when
+  there is nothing to transfer.
 - **Pull** fetches the configured upstream and only fast-forwards the current
   worktree. It stops if the histories have diverged or local files would be
   overwritten. It never creates a merge commit, rebases, auto-stashes, or pushes.
-- **Publish Branch** and **Push** send immediately when Git determines the
-  destination. Git uses the branch's push remote, the push default, the branch's
-  remote, a sole remote, or `origin`, in that order. The remote picker opens when
-  Git has no default.
-- Before a branch has an upstream, **Pull** explains how to set one and
-  **Publish Branch** occupies the **Push** position. Pushing to a separate push
-  remote keeps the existing upstream and shows no upstream-based push count.
-  Only committed changes are sent; neither action pulls, force-pushes, or creates a PR.
+- **Push** sends immediately when Git determines the destination. Git uses the
+  branch's push remote, the push default, the branch's remote, a sole remote, or
+  `origin`, in that order. The remote picker opens when Git has no default.
+- Before a branch has an upstream, **Pull** explains how to set one. The first
+  **Push** sets it after Git confirms the remote update. Pushing to a separate
+  push remote keeps the existing upstream and shows no upstream-based push count.
+  Only committed changes are sent; **Push** never pulls, force-pushes, or creates a PR.
 - Git Diffs shows why an action stopped and what to do next. Wait for a running
   operation to finish before clicking again. If Git reports a locked index,
   choose **Retry** after the lock clears. If a change succeeded but the view

@@ -297,7 +297,7 @@ async function targetPlan(
     return { status: 'resolved', target: await readTarget(directory, remote, ref, 'resolved') }
   }
   if (remotes.length > MAX_GIT_REMOTES)
-    throw new Error('This repository has too many remotes to list. Publish the branch in Terminal.')
+    throw new Error('This repository has too many remotes to list. Push in Terminal.')
   return {
     status: 'choose',
     targets: await Promise.all(

@@ -23,7 +23,6 @@
 .git-context-source {
   min-inline-size: 0;
   margin-inline-end: auto;
-  border-radius: 6px;
 }
 .git-context-source > button {
   max-inline-size: 100%;
@@ -35,7 +34,6 @@
 .git-context-source > .source-workspace-button > .muted {
   display: none;
 }
-.git-context-source[data-menu-open],
 .git-group-heading[data-menu-open],
 .git-file-row[data-menu-open] {
   background: var(--hover);
@@ -419,8 +417,7 @@
 }
 @media (forced-colors: active) {
   .git-file-row:is(.selected, [data-menu-open]),
-  .git-group-heading[data-menu-open],
-  .git-context-source[data-menu-open] {
+  .git-group-heading[data-menu-open] {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }

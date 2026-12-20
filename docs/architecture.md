@@ -421,9 +421,10 @@ expected-old-value ref update after revalidating the source and routing. Pull
 holds the worktree mutation guard, then fast-forwards to the fetched commit
 without running hooks or filters, auto-stashing, rebasing or overwriting local
 edits. A changed HEAD triggers a project scan and source version refresh.
-The branch header keeps Pull and Push in stable positions. Last-known upstream
-counts annotate their buttons without gating either operation. A separate push
-target stays available without displaying an upstream-based push count.
+The branch header offers local refresh, Pull, and Push without a separate fetch
+control. Last-known upstream counts annotate Pull and Push without gating either
+operation. A separate push target stays available without displaying an
+upstream-based push count.
 
 [TerminalManager](../src/main/terminal/terminal-manager.ts) owns sessions by trusted
 webContents ID, canonical directory and logical tab ID, not branch/HEAD, selected discussion or

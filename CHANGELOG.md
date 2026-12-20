@@ -12,13 +12,13 @@ and this project adheres to
 
 ### Added
 
-- Right-click files and groups in **Git Diffs** to stage or unstage them. Publish
-  or push directly when Git selects a remote, and choose a remote when it
-  cannot. The panel offers recovery for locked indexes, rejected pushes, and
-  unconfirmed remote updates.
+- Right-click files and groups in **Git Diffs** to stage or unstage them. Use
+  **Push** with or without an upstream. It sends directly when Git selects a
+  remote and prompts for one otherwise. The panel offers recovery for locked
+  indexes, rejected pushes, and unconfirmed remote updates.
 - The **Git Diffs** header keeps **Pull** and **Push** available and shows known commit counts.
-  Fetch updates the remote status without touching local files; Pull only
-  fast-forwards and stops before overwriting local changes.
+  Refresh reloads the local view without contacting the remote. Pull fetches and
+  only fast-forwards, stopping before overwriting local changes.
 
 ### Changed
 
