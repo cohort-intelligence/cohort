@@ -9,12 +9,7 @@ import { runtimeEnvironment } from '../../runtime/environment'
 import { InterruptedRun } from '../../runtime/errors'
 import { CodexClient, type CodexClientOptions, type CodexSession } from './client'
 import { codexModels } from './models'
-import {
-  codexAccountConfiguration,
-  codexAccountHome,
-  codexConfigOverrides,
-  codexEnvironment,
-} from './provider'
+import { codexAccountConfiguration, codexConfigOverrides, codexEnvironment } from './provider'
 
 const accountSchema = z.object({
   account: z.object({ type: z.string() }).nullable(),
@@ -97,14 +92,12 @@ export class CodexAccount extends ModelProviderAdapter {
     signal: AbortSignal,
     work: (client: CodexSession) => Promise<T>,
   ): Promise<T> {
-    const inherited = this.environment()
-    await mkdir(this.directory, { recursive: true })
-    const home = codexAccountHome(inherited)
-    await mkdir(home, { recursive: true })
+    const env = codexEnvironment(this.directory, this.environment())
+    await mkdir(env.TMPDIR!, { recursive: true, mode: 0o700 })
     if (signal.aborted) throw new InterruptedRun()
     const client = this.createClient({
       cwd: this.directory,
-      env: codexEnvironment(home, inherited),
+      env,
       configOverrides: codexConfigOverrides(codexAccountConfiguration()),
     })
     const pending = (async () => {
@@ -145,7 +138,7 @@ export class CodexAccount extends ModelProviderAdapter {
         .parse(await client.request('account/logout', undefined))
       const status = await readCodexAccount(client)
       if (status.authenticated)
-        throw new Error('Codex is still signed in. Check the Codex CLI account.')
+        throw new Error('Codex is still signed in to cohort. Retry sign-out.')
       return status
     })
   }

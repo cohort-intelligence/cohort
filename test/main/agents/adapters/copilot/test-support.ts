@@ -1,10 +1,13 @@
 import type {
   CopilotClientOptions,
+  GetAuthStatusResponse,
   MessageOptions,
   ModelInfo,
   SessionConfig,
   SessionEvent,
 } from '@github/copilot-sdk'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, vi } from 'vitest'
 import { temporaryDirectory } from '../../../../support/project'
 import { projectSchema } from '../../../../../src/shared/contracts'
@@ -31,6 +34,7 @@ const sdk = vi.hoisted(() => ({
   disconnect: vi.fn(async () => undefined),
   abort: vi.fn(async () => undefined),
   authenticated: true,
+  authType: 'user' as GetAuthStatusResponse['authType'],
   models: [
     { id: 'model-1', name: 'Model 1', capabilities: { supports: { reasoningEffort: false } } },
   ] as ModelInfo[],
@@ -53,7 +57,7 @@ vi.mock('@github/copilot-sdk', () => ({
     stop = sdk.stop
     forceStop = sdk.forceStop
     async getAuthStatus() {
-      return { isAuthenticated: sdk.authenticated }
+      return { isAuthenticated: sdk.authenticated, authType: sdk.authType }
     }
     async listModels() {
       return sdk.models
@@ -103,7 +107,7 @@ export async function setup(readOnly = true): Promise<{
     lastOpenedAt: 0,
   })
   return {
-    harness: new InvocationHarness(new CopilotAdapter(runtimeDirectory)),
+    harness: new InvocationHarness(createTestRuntime(runtimeDirectory)),
     runtimeDirectory,
     context: {
       key: 'discussion',
@@ -117,7 +121,13 @@ export async function setup(readOnly = true): Promise<{
   }
 }
 
+export function seedCopilotConnection(accountDirectory: string): void {
+  mkdirSync(accountDirectory, { recursive: true })
+  writeFileSync(join(accountDirectory, 'connected'), 'connected\n')
+}
+
 export function createTestRuntime(directory: string): CopilotAdapter {
+  seedCopilotConnection(join(directory, 'account'))
   return new CopilotAdapter(directory)
 }
 
@@ -170,6 +180,7 @@ beforeEach(() => {
   sdk.autoIdle = true
   sdk.listener = undefined
   sdk.authenticated = true
+  sdk.authType = 'user'
   sdk.models = [
     { id: 'model-1', name: 'Model 1', capabilities: { supports: { reasoningEffort: false } } },
   ] as ModelInfo[]

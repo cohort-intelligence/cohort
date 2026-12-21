@@ -1,5 +1,5 @@
 import type { CopilotSession } from '@github/copilot-sdk'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { errorMessage } from '../../../../shared/contracts'
 import { InterruptedRun } from '../../runtime/errors'
 import { untilAborted } from '../../runtime/cancellation'
@@ -20,6 +20,7 @@ import {
   formatReplayPrompt,
   MAX_REPLAY_CHARACTERS,
 } from '../../runtime/run-tracker'
+import { hasCopilotConnection } from './account'
 import { CopilotConnection } from './client'
 import { copilotSessionConfig, sessionFingerprint } from './session'
 import type { CopilotSessionHolder } from './state'
@@ -34,12 +35,17 @@ export class CopilotAdapter implements AgentRuntime {
   private readonly sessions = new Map<string, CopilotSessionHolder>()
   private readonly runs = new ActiveRunTracker<AbortController>('Copilot is shutting down.')
 
-  constructor(private readonly directory: string) {
-    this.connection = new CopilotConnection(directory)
+  constructor(
+    private readonly directory: string,
+    private readonly accountDirectory = resolve(directory, 'account'),
+  ) {
+    this.connection = new CopilotConnection(accountDirectory)
   }
 
   async connect(): Promise<AgentConnection> {
     this.runs.assertIdle()
+    if (!(await hasCopilotConnection(this.accountDirectory)))
+      throw new Error('Connect GitHub Copilot in Settings > Global > Providers.')
     const connection = await this.connection.connect()
     if (this.generation !== this.connection.generation) {
       for (const [key, holder] of this.sessions) if (!holder.byok) this.sessions.delete(key)

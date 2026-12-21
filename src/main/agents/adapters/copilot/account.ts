@@ -1,12 +1,43 @@
-import { mkdir } from 'node:fs/promises'
+import { lstat, mkdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { CopilotClient, type CopilotClientOptions } from '@github/copilot-sdk'
+import type { ModelAccountStatus } from '../../../../shared/model-connections'
+import { hasErrorCode } from '../../../projects/project-files'
 import { ModelProviderAdapter } from '../../../providers/model-provider'
-import type { ModelAccountStatus, ModelLoginHint } from '../../../../shared/model-connections'
+import { atomicWrite } from '../../../storage/file-operations'
 import { runtimeEnvironment } from '../../runtime/environment'
 import { untilAborted } from '../../runtime/cancellation'
-import { copilotModels } from './models'
-import { closeCopilotClient, copilotClientOptions } from './client'
 import { InterruptedRun } from '../../runtime/errors'
+import {
+  closeCopilotClient,
+  copilotClientOptions,
+  COPILOT_LOGIN_REQUIRED,
+  hasNativeCopilotAuth,
+} from './client'
+import { copilotModels } from './models'
+
+const disconnected: ModelAccountStatus = {
+  status: 'disconnected',
+  authenticated: false,
+  error: null,
+  models: [],
+  modelsError: null,
+}
+
+function connectionMarker(directory: string): string {
+  return join(directory, 'connected')
+}
+
+export async function hasCopilotConnection(directory: string): Promise<boolean> {
+  try {
+    if (!(await lstat(connectionMarker(directory))).isFile())
+      throw new Error('Invalid GitHub Copilot connection state. Try Connect again.')
+    return true
+  } catch (error) {
+    if (hasErrorCode(error, 'ENOENT')) return false
+    throw error
+  }
+}
 
 export class CopilotAccount extends ModelProviderAdapter {
   constructor(
@@ -18,16 +49,23 @@ export class CopilotAccount extends ModelProviderAdapter {
     super()
   }
 
-  private async useClient<T>(
-    signal: AbortSignal,
-    work: (client: CopilotClient) => Promise<T>,
-  ): Promise<T> {
-    await mkdir(this.directory, { recursive: true })
+  private async inspect(signal: AbortSignal): Promise<ModelAccountStatus> {
+    const options = copilotClientOptions(this.directory, true, this.environment())
+    await mkdir(options.env!.TMPDIR!, { recursive: true, mode: 0o700 })
     if (signal.aborted) throw new InterruptedRun()
-    const client = this.createClient(copilotClientOptions(this.directory, true, this.environment()))
-    const pending = (async () => {
+    const client = this.createClient(options)
+    const pending = (async (): Promise<ModelAccountStatus> => {
       await client.start()
-      return work(client)
+      if (signal.aborted) throw new InterruptedRun()
+      const authenticated = await hasNativeCopilotAuth(client)
+      if (signal.aborted) throw new InterruptedRun()
+      if (!authenticated) return disconnected
+      return {
+        status: 'ready',
+        authenticated: true,
+        error: null,
+        ...(await this.catalog(signal, async () => copilotModels(await client.listModels()))),
+      }
     })()
     try {
       return await untilAborted(() => pending, signal)
@@ -42,93 +80,27 @@ export class CopilotAccount extends ModelProviderAdapter {
     }
   }
 
-  private async read(
-    client: CopilotClient,
-    signal: AbortSignal,
-    includeModels = true,
-  ): Promise<ModelAccountStatus> {
-    const { isAuthenticated } = await client.getAuthStatus()
-    return {
-      status: isAuthenticated ? 'ready' : 'disconnected',
-      authenticated: isAuthenticated,
-      ...(isAuthenticated && includeModels
-        ? await this.catalog(signal, async () => copilotModels(await client.listModels()))
-        : { models: [], modelsError: null }),
-      error: null,
-    }
+  protected async readConnection(signal: AbortSignal): Promise<ModelAccountStatus> {
+    return (await hasCopilotConnection(this.directory)) ? this.inspect(signal) : disconnected
   }
 
-  protected readConnection(signal: AbortSignal): Promise<ModelAccountStatus> {
-    return this.useClient(signal, (client) => this.read(client, signal))
-  }
-
-  logout(signal: AbortSignal): Promise<ModelAccountStatus> {
-    return this.useClient(signal, async (client) => {
-      if ((await client.getAuthStatus()).isAuthenticated) {
-        const session = await client.createSession({
-          availableTools: [],
-          skipCustomInstructions: true,
-        })
-        const result = await session.rpc.accounts.set({ command: { kind: 'logout' } })
-        if (!result.ok) throw new Error('GitHub Copilot did not apply the account sign-out.')
-      }
-      const status = await this.read(client, signal, false)
-      if (status.authenticated)
-        throw new Error(
-          'Copilot is still signed in with another account or environment credential. Check the Copilot CLI account.',
-        )
-      return status
-    })
-  }
-
-  login(
-    signal: AbortSignal,
-    hint: (value: ModelLoginHint) => void,
-    openUrl: (url: string) => Promise<void>,
-  ): Promise<ModelAccountStatus> {
-    return this.useClient(signal, async (client) => {
-      const session = await client.createSession({
-        availableTools: [],
-        skipCustomInstructions: true,
-      })
-      const flow = await session.rpc.accounts.login.begin({ kind: 'githubDotCom', method: 'web' })
-      let step = flow.step
-      while (!signal.aborted) {
-        let input: string | undefined
-        if (step.kind === 'open-url') {
-          hint({ url: step.url })
-          await openUrl(step.url)
-        } else if (step.kind === 'device-code') {
-          hint({ url: step.verificationUri, userCode: step.userCode })
-          await openUrl(step.verificationUri)
-        } else if (step.kind === 'completed') {
-          if (step.result.status === 'completed') {
-            const status = await this.read(client, signal)
-            if (!status.authenticated)
-              throw new Error('Copilot sign-in did not produce an authenticated account.')
-            return status
-          }
-          if (
-            step.result.status === 'needs-account-selection' &&
-            step.result.accounts?.length === 1
-          )
-            input = step.result.accounts[0]!.selectionId
-          else
-            throw new Error(
-              'Finish Copilot account selection or secure credential storage in the Copilot CLI, then check the connection.',
-            )
-        } else if (step.kind === 'error')
-          throw new Error('GitHub Copilot sign-in failed. Retry in your browser.')
-        else if (step.kind === 'input-required')
-          throw new Error(
-            'This Copilot sign-in requires additional account input. Complete it in the Copilot CLI.',
-          )
-        step = await session.rpc.accounts.login.advance({
-          flowId: flow.flowId,
-          ...(input ? { input } : {}),
-        })
-      }
+  async login(signal: AbortSignal): Promise<ModelAccountStatus> {
+    const status = await this.inspect(signal)
+    if (signal.aborted) throw new InterruptedRun()
+    if (!status.authenticated) throw new Error(COPILOT_LOGIN_REQUIRED)
+    // Record permission to use the CLI login, not the account identity or credentials.
+    const marker = connectionMarker(this.directory)
+    await atomicWrite(marker, 'connected\n')
+    if (signal.aborted) {
+      await rm(marker, { force: true })
       throw new InterruptedRun()
-    })
+    }
+    return status
+  }
+
+  async logout(signal: AbortSignal): Promise<ModelAccountStatus> {
+    if (signal.aborted) throw new InterruptedRun()
+    await rm(connectionMarker(this.directory), { force: true })
+    return disconnected
   }
 }

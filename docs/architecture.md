@@ -37,7 +37,7 @@ the current thread/turn, validates arguments, rejects duplicate calls and fails
 closed for native operations. The resolved model transport must use Responses,
 from a custom connection or the explicit Codex account.
 Custom invocations use a separate credential directory. The native-account path uses
-the original credential home with CLI safety/routing overrides and checks the
+a cohort-owned credential home with CLI safety/routing overrides and checks the
 ChatGPT account before any model turn; it does not rewrite user config or copy
 tokens. A per-process Provider ID pins the official ChatGPT endpoint without
 overriding reserved built-in Providers. Thread configuration explicitly disables
@@ -117,11 +117,16 @@ browser sign-in, cancellation and shutdown are bounded and drained. Native
 account checks are coalesced but do not count as Agent work or trigger the
 active-work quit confirmation. Normal shutdown closes account clients without
 logging out. Startup and opening Global Providers do not probe native accounts.
-Explicit account checks and selected-catalogue reads reuse existing native
-credentials on demand.
-Explicit sign-out is guarded against active work, uses official native logout
-APIs and verifies the resulting unauthenticated state. It resets cached native
-Copilot clients/sessions without touching custom connections or their credentials.
+Codex, Claude Code, and Gemini use cohort-owned profiles for sign-in, account
+checks, catalogue reads, and model turns. Explicit sign-out is guarded against
+active work, uses native logout APIs on those profiles, and verifies the
+resulting unauthenticated state.
+
+Built-in Copilot is an exception: **Connect** validates an existing Copilot CLI
+or `gh` login and records permission under the application data directory. Both
+catalogue reads and native model turns require that permission. **Disconnect**
+stops cached native clients and sessions and removes the permission, without
+signing out the CLI or touching custom connections.
 Transient snapshot metadata exposes statuses and sign-in hints, not
 identity or subscription tokens. A green connection indicator requires both ready
 and authenticated status; an API key alone does not count as connected.

@@ -7,7 +7,10 @@ import {
   CodexAccount,
   nativeCodexThreadConfiguration,
 } from '../../../../../src/main/agents/adapters/codex/account'
-import { CodexClient } from '../../../../../src/main/agents/adapters/codex/client'
+import {
+  CodexClient,
+  type CodexClientOptions,
+} from '../../../../../src/main/agents/adapters/codex/client'
 import { CodexAdapter } from '../../../../../src/main/agents/adapters/codex/adapter'
 import {
   codexAccountConfiguration,
@@ -131,7 +134,7 @@ describe('Codex native account', () => {
           }
         : original(method, params),
     )
-    const client = vi.fn(() => session)
+    const client = vi.fn((_options: CodexClientOptions) => session)
     const directory = await temporaryDirectory()
     const account = new CodexAccount(
       directory,
@@ -160,7 +163,13 @@ describe('Codex native account', () => {
     })
     expect(session.request).toHaveBeenCalledWith('account/read', { refreshToken: false })
     expect(session.close).toHaveBeenCalledOnce()
-    expect(client.mock.calls).toHaveLength(1)
+    expect(client).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        env: expect.objectContaining({ CODEX_HOME: directory, HOME: join(directory, 'home') }),
+        configOverrides: expect.arrayContaining(['cli_auth_credentials_store="keyring"']),
+      }),
+    )
+    expect(JSON.stringify(client.mock.calls)).not.toMatch(/chosen-native-home|unselected-key/)
   })
 
   it('finishes only its own browser flow and verifies ChatGPT authentication before showing green', async () => {
@@ -244,12 +253,17 @@ describe('Codex native account', () => {
     const client = vi.fn(() => session)
     const adapter = new CodexAdapter(directory, {
       client,
-      environment: () => ({ CODEX_HOME: join(directory, 'account') }),
+      environment: () => ({ CODEX_HOME: join(directory, 'external-profile') }),
     })
     const request = codexRequest()
     request.agent.provider = { type: 'codex' }
     try {
       await expect(adapter.invoke(request)).resolves.toMatchObject({ content: 'Final answer' })
+      expect(client).toHaveBeenCalledWith(
+        expect.objectContaining({
+          env: expect.objectContaining({ CODEX_HOME: join(directory, 'account') }),
+        }),
+      )
       expect(session.request).toHaveBeenCalledWith(
         'thread/start',
         expect.objectContaining({
@@ -315,12 +329,20 @@ describe('Codex native account', () => {
       },
     })
     await writeFile(join(home, 'config.toml'), config)
+    await writeFile(join(home, 'auth.json'), '{"OPENAI_API_KEY":"external-fixture"}')
     const inherited = { ...process.env, CODEX_HOME: home, OPENAI_API_KEY: 'unselected-key' }
     const account = new CodexAccount(directory, () => inherited)
     await expect(account.check(AbortSignal.timeout(15_000))).resolves.toMatchObject({
       status: 'disconnected',
       authenticated: false,
     })
+    await expect(account.logout(AbortSignal.timeout(15_000))).resolves.toMatchObject({
+      status: 'disconnected',
+      authenticated: false,
+    })
+    expect(await readFile(join(home, 'auth.json'), 'utf8')).toBe(
+      '{"OPENAI_API_KEY":"external-fixture"}',
+    )
     await expect(access(sentinel)).rejects.toMatchObject({ code: 'ENOENT' })
     const native = codexAccountConfiguration()
     const client = new CodexClient({

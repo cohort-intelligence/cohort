@@ -5,6 +5,7 @@ import {
   type ModelConnection,
 } from '../../shared/model-connections'
 import {
+  MODEL_PROVIDER,
   nativeModelProviderKindSchema,
   type NativeModelProviderKind,
 } from '../../shared/model-provider'
@@ -116,7 +117,8 @@ export class ModelAccounts {
     const controller = new AbortController()
     const signingIn = operation === 'login'
     const previous = this.connections.find((entry) => entry.provider === provider)!
-    const timeout = AbortSignal.timeout(signingIn ? 10 * 60_000 : 15_000)
+    const browserSignIn = signingIn && provider !== MODEL_PROVIDER.copilot
+    const timeout = AbortSignal.timeout(browserSignIn ? 10 * 60_000 : 15_000)
     const signal = AbortSignal.any([controller.signal, timeout])
     this.connections = this.connections.map((entry) =>
       entry.provider === provider
@@ -158,7 +160,7 @@ export class ModelAccounts {
               : await adapter.check(signal)
         if (signal.aborted) throw new InterruptedRun()
         if (operation === 'logout' && (status.authenticated || status.status !== 'disconnected'))
-          throw new Error('The model provider is still signed in. Check the native CLI account.')
+          throw new Error('The model provider is still signed in to cohort. Retry sign-out.')
         this.update(provider, status)
       } catch (error) {
         const cancelled = error instanceof InterruptedRun && controller.signal.aborted

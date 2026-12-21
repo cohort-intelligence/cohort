@@ -55,21 +55,25 @@ describe('Copilot adapter configuration', () => {
     await harness.stop()
   })
 
-  it('preserves the native PATH and uses the installed SDK default runtime discovery', async () => {
-    const before = Object.entries(process.env).find(([name]) => name.toLowerCase() === 'path')
-    const environment = runtimeEnvironment()
-    if (before) {
-      if (process.platform === 'win32') expect(environment[before[0]]).toBe(before[1])
-      else expect(environment[before[0]]).toContain(before[1])
-    }
-    const { harness } = await setup()
+  it('allows CLI discovery without importing ambient tokens or profile overrides', async () => {
+    const { harness, runtimeDirectory } = await setup()
     vi.stubEnv('COPILOT_GITHUB_TOKEN', 'unselected-fixture-token')
+    vi.stubEnv('COPILOT_HOME', 'unselected-copilot-profile')
+    vi.stubEnv('GH_CONFIG_DIR', 'unselected-gh-profile')
+    vi.stubEnv('GH_TOKEN', 'unselected-gh-token')
     try {
       await harness.connect()
-      expect(sdk.clients[0]!.connection).toEqual({})
-      const pathName = process.platform === 'win32' ? 'PATH' : before?.[0]
-      if (before && pathName) expect(sdk.clients[0]!.env?.[pathName]).toBe(environment[before[0]])
-      expect(sdk.clients[0]!.env?.COPILOT_GITHUB_TOKEN).toBeUndefined()
+      const options = sdk.clients[0]!
+      const profile = join(runtimeDirectory, 'account')
+      expect(options.connection).toEqual({})
+      expect(options.baseDirectory).toBe(profile)
+      expect(options.env).toMatchObject({
+        TMPDIR: join(profile, 'temp'),
+        COPILOT_DISABLE_LOGIN_SHELL_ENV: '1',
+      })
+      expect(options.env?.PATH).toBe(runtimeEnvironment().PATH)
+      expect(options.env?.GH_CONFIG_DIR).toBeUndefined()
+      expect(JSON.stringify(options)).not.toContain('unselected-')
     } finally {
       vi.unstubAllEnvs()
       await harness.stop()
