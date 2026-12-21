@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { stringify } from 'smol-toml'
 import { z } from 'zod'
 import { version as clientVersion } from '../../../../../package.json'
@@ -59,6 +59,7 @@ export class CodexAdapter implements AgentRuntime {
   constructor(
     private readonly directory: string,
     private readonly dependencies: CodexAdapterDependencies = {},
+    private readonly accountHome = resolve(directory, 'account'),
   ) {}
 
   async connect(): Promise<AgentConnection> {
@@ -154,11 +155,13 @@ export class CodexAdapter implements AgentRuntime {
         request.agent,
         home,
         (this.dependencies.environment ?? runtimeEnvironment)(),
+        this.accountHome,
       )
-      await writeFile(join(home, 'config.toml'), stringify(configuration.config), { mode: 0o600 })
+      await mkdir(configuration.env.TMPDIR!, { recursive: true, mode: 0o700 })
+      if (!configuration.native)
+        await writeFile(join(home, 'config.toml'), stringify(configuration.config), { mode: 0o600 })
       if (controller.signal.aborted) throw new InterruptedRun()
-      // Only the explicitly selected native account may read its credential home.
-      // CLI overrides replace routing/tools settings without rewriting that home.
+      // CLI overrides pin native routing without rewriting the account profile.
       client = (this.dependencies.client ?? ((options) => new CodexClient(options)))({
         cwd: home,
         env: configuration.env,

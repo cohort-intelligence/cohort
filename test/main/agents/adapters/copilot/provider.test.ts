@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { createTestRuntime, sdk, setup } from './test-support'
 import type { CustomModelProvider } from '../../../../../src/shared/model-provider'
@@ -42,8 +43,8 @@ describe('Copilot custom Provider sessions', () => {
         'synthetic-rotated-key',
       ])
       expect(sdk.clients[1]?.baseDirectory).not.toBe(sdk.clients[2]?.baseDirectory)
-      expect(sdk.clients[1]?.env?.HOME).toBe(sdk.clients[1]?.baseDirectory)
-      expect(sdk.clients[2]?.env?.HOME).toBe(sdk.clients[2]?.baseDirectory)
+      expect(sdk.clients[1]?.env?.HOME).toBe(join(sdk.clients[1]!.baseDirectory!, 'home'))
+      expect(sdk.clients[2]?.env?.HOME).toBe(join(sdk.clients[2]!.baseDirectory!, 'home'))
       expect(sdk.configs[0]?.provider).toMatchObject({
         type: 'openai',
         baseUrl: provider.baseUrl,

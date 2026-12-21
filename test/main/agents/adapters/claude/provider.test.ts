@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { version as packageVersion } from '../../../../../package.json'
 import { agentRequest } from '../../../../support/agent-runtime'
@@ -22,7 +23,8 @@ describe('Claude Code Provider isolation', () => {
       CLAUDE_CODE_USE_BEDROCK: '1',
       CLAUDE_CODE_USE_VERTEX: '1',
       CLAUDE_CODE_USE_FOUNDRY: '1',
-      CLAUDE_CONFIG_DIR: 'native-account',
+      CLAUDE_CONFIG_DIR: 'external-account',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: 'external-keychain',
       CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: '9',
       CLAUDE_CODE_EXTRA_BODY: '{"model":"wrong"}',
       CLAUDECODE: '1',
@@ -31,15 +33,18 @@ describe('Claude Code Provider isolation', () => {
     const env = claudeEnvironment(
       { ...agentRequest().agent, provider: { type: 'claude-code' } },
       inherited,
+      'cohort-account',
     )
-    expect(env).toEqual({
+    expect(env).toMatchObject({
       PATH: 'keep-path',
-      HOME: 'keep-home',
-      CLAUDE_CONFIG_DIR: 'native-account',
+      HOME: join('cohort-account', 'home'),
+      CLAUDE_CONFIG_DIR: 'cohort-account',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: 'cohort-account',
       ANTHROPIC_BASE_URL,
       CLAUDE_AGENT_SDK_CLIENT_APP: `cohort-desktop/${packageVersion}`,
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     })
+    expect(JSON.stringify(env)).not.toMatch(/stale|wrong\.invalid|external-|keep-home|keep-proxy/)
     expect(inherited.ANTHROPIC_API_KEY).toBe('stale')
   })
 

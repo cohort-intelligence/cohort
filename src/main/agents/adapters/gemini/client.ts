@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { terminateProcessTree } from '../../../process-tree'
-import { providerProcessEnvironment } from '../../../providers/environment'
+import { isolatedProviderEnvironment } from '../../../providers/environment'
 import { atomicWrite } from '../../../storage/file-operations'
 import { InterruptedRun } from '../../runtime/errors'
 import { runtimeEnvironment } from '../../runtime/environment'
@@ -86,24 +86,12 @@ export function geminiChildEnvironment(
   api?: GeminiApiConnection,
 ): NodeJS.ProcessEnv {
   // OAuth can open the desktop browser, but API keys, ADC and user CLI settings must not be inherited.
-  const child = providerProcessEnvironment(parent, api?.environment)
+  const child = isolatedProviderEnvironment(parent, directory, api?.environment)
   if (process.platform !== 'win32') {
     for (const name of DESKTOP_DISPLAY_KEYS) {
       if (parent[name] !== undefined) child[name] = parent[name]
     }
   }
-  const home = join(directory, 'home')
-  const temp = join(directory, 'temp')
-  child.HOME = home
-  child.USERPROFILE = home
-  child.APPDATA = join(home, 'Roaming')
-  child.LOCALAPPDATA = join(home, 'Local')
-  child.XDG_CONFIG_HOME = join(home, '.config')
-  child.XDG_DATA_HOME = join(home, '.local', 'share')
-  child.XDG_CACHE_HOME = join(home, '.cache')
-  child.TEMP = temp
-  child.TMP = temp
-  child.TMPDIR = temp
   if (api) {
     child.GEMINI_API_KEY = api.apiKey
     child.GOOGLE_GEMINI_BASE_URL = api.baseUrl

@@ -44,8 +44,9 @@ describe('Claude model catalogue', () => {
       return: vi.fn<Query['return']>(async () => ({ value: undefined, done: true })),
     }
     const factory = vi.fn<ClaudeModelQueryFactory>(() => stream)
+    const profile = await temporaryDirectory()
     const account = new ClaudeAccount(
-      await temporaryDirectory(),
+      profile,
       () => ({
         CLAUDE_CONFIG_DIR: 'selected-native-home',
         ANTHROPIC_API_KEY: 'unselected-api-key',
@@ -71,7 +72,8 @@ describe('Claude model catalogue', () => {
       strictMcpConfig: true,
       persistSession: false,
       env: {
-        CLAUDE_CONFIG_DIR: 'selected-native-home',
+        CLAUDE_CONFIG_DIR: profile,
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: profile,
         ANTHROPIC_BASE_URL: 'https://api.anthropic.com',
       },
     })

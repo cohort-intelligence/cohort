@@ -263,6 +263,8 @@ export class WorkspaceModels {
       throw new Error('Stop active Agent work before signing out of a model provider.')
     return this.host.track(
       this.changeProviders(async () => {
+        // Drain any earlier Copilot status update before clearing the runtime and account.
+        if (provider === MODEL_PROVIDER.copilot) await this.connecting
         await this.harness.resetAccount(provider)
         await this.modelAccounts.logout(provider)
         return this.host.snapshot()

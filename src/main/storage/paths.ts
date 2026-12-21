@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path'
 import { z } from 'zod'
 import { SETTINGS_FILENAME } from '../../shared/brand'
 import { PERSONAL_SPACE_ID } from '../../shared/personal'
+import type { NativeModelProviderKind } from '../../shared/model-provider'
 
 const storageId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,159}$/)
 const toolScope = z.object({ projectId: storageId, discussionId: storageId.optional() }).strict()
@@ -23,6 +24,10 @@ export class StoragePaths {
 
   constructor(root: string) {
     this.root = resolve(root)
+  }
+
+  modelAccount(provider: NativeModelProviderKind): string {
+    return join(this.root, 'model-accounts', provider)
   }
 
   repository(repositoryId: string): string {

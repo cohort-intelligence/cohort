@@ -1,6 +1,6 @@
 import { query, type Options, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { errorMessage } from '../../../../shared/contracts'
 import { untilAborted } from '../../runtime/cancellation'
 import { InterruptedRun } from '../../runtime/errors'
@@ -75,6 +75,7 @@ export class ClaudeAdapter implements AgentRuntime {
   constructor(
     private readonly directory: string,
     private readonly dependencies: ClaudeAdapterDependencies = {},
+    private readonly accountDirectory = resolve(directory, 'account'),
   ) {}
 
   async connect(): Promise<AgentConnection> {
@@ -138,11 +139,14 @@ export class ClaudeAdapter implements AgentRuntime {
         await mkdir(this.directory, { recursive: true, mode: 0o700 })
         configDirectory = await mkdtemp(join(this.directory, 'connection-'))
       }
+      const profile =
+        request.agent.provider?.type === 'claude-code' ? this.accountDirectory : configDirectory
       const env = claudeEnvironment(
         request.agent,
         (this.dependencies.environment ?? runtimeEnvironment)(),
-        configDirectory,
+        profile,
       )
+      if (profile) await mkdir(env.TMPDIR!, { recursive: true, mode: 0o700 })
       const effort = claudeEffort(request.agent)
       if (request.attachments?.length || request.historyAttachments?.length)
         throw new Error(

@@ -1,4 +1,6 @@
 import { expect } from '@playwright/test'
+import { access } from 'node:fs/promises'
+import { join } from 'node:path'
 import { test } from '../support/feedback-test'
 import { feedbackState } from '../support/feedback'
 import { openSettings, setAppearance, setReducedTransparency } from '../support/settings'
@@ -13,11 +15,11 @@ function state() {
 }
 
 test.describe('first-run Providers', () => {
-  // Any native Codex probe would fail locally, without contacting the model service.
-  test.use({ electronEnv: { CODEX_HOME: ' ' } })
+  test.use({ electronEnv: { CODEX_HOME: ' ', OPENAI_API_KEY: 'external-fixture-key' } })
 
-  test('does not probe accounts at startup or on opening Providers', async ({
+  test('checks only the cohort profile, and only on explicit request', async ({
     application,
+    directory,
   }, info) => {
     const page = await application.firstWindow()
     await setAppearance(page, 'light')
@@ -28,13 +30,14 @@ test.describe('first-run Providers', () => {
     await expect(accounts.getByRole('alert')).toHaveCount(0)
     await expect(accounts.getByRole('button', { name: 'Sign in to Codex' })).toBeEnabled()
     await accounts.screenshot({ path: info.outputPath('providers-first-open.png'), scale: 'css' })
+    const profile = join(directory, 'data', 'model-accounts', 'codex')
+    await expect(access(profile)).rejects.toMatchObject({ code: 'ENOENT' })
 
     await page.evaluate(() => window.cohort.listProviderModels({ type: 'codex' }))
     const codex = rows.filter({ hasText: 'Codex' })
-    await expect(codex.getByRole('status')).toHaveText('Connection failed')
-    await expect(codex.getByRole('alert')).toHaveText(
-      'CODEX_HOME must be a non-empty directory for the native Codex account.',
-    )
+    await expect(codex.getByRole('status')).toHaveText('Not connected')
+    await expect(codex.getByRole('alert')).toHaveCount(0)
+    await expect(access(profile)).resolves.toBeUndefined()
   })
 })
 
@@ -101,9 +104,9 @@ test('connection indicators use actual green and gray in both themes', async ({
   }
 })
 
-test('all signed-in native sources support confirmed sign-out, keep other sources and profiles, and allow signing in again', async ({
+test('isolated accounts support confirmed sign-out, retain profiles, and allow signing in again', async ({
   openFeedback,
-}) => {
+}, info) => {
   const snapshot = state()
   snapshot.modelConnections = initialModelConnections().map((entry) => ({
     ...entry,
@@ -123,7 +126,7 @@ test('all signed-in native sources support confirmed sign-out, keep other source
   await setAppearance(page, 'light')
   await openSettings(page, 'global', 'providers')
   const accounts = page.locator('.model-connections')
-  const sources = initialModelConnections()
+  const sources = initialModelConnections().filter(({ provider }) => provider !== 'copilot')
   for (const [index, source] of sources.entries()) {
     const signOut = accounts.getByRole('button', {
       name: `Sign out of ${source.name}`,
@@ -133,6 +136,9 @@ test('all signed-in native sources support confirmed sign-out, keep other source
     await signOut.click()
     const dialog = page.getByRole('dialog', { name: `Sign out of ${source.name}?`, exact: true })
     await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await expect(dialog).toHaveAccessibleDescription(
+      'This signs you out of cohort only. Your CLI and browser sessions stay signed in.',
+    )
     await expect(dialog).toHaveAttribute('closedby', 'closerequest')
     await expect(dialog).toHaveCSS('overscroll-behavior', 'contain')
     if (index === 0) {
@@ -151,16 +157,19 @@ test('all signed-in native sources support confirmed sign-out, keep other source
       ).toEqual([])
       await signOut.click()
     }
+    if (index === 0)
+      await page.screenshot({ path: info.outputPath('01-cohort-sign-out-confirmation.png') })
     await dialog.getByRole('button', { name: 'Sign out', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(
       accounts.getByRole('button', { name: `Sign in to ${source.name}`, exact: true }),
     ).toBeEnabled()
-    const remaining = sources.length - index - 1
+    const remaining = sources.length - index // Copilot stays connected.
     await expect(accounts.getByRole('status').filter({ hasText: /^Connected$/ })).toHaveCount(
       remaining,
     )
   }
+  await page.screenshot({ path: info.outputPath('02-cohort-accounts-signed-out.png') })
   const signedOut = await page.evaluate(() => window.cohort.bootstrap())
   expect(signedOut.providers).toEqual(snapshot.providers)
   expect(signedOut.projects[0]!.team).toEqual(snapshot.projects[0]!.team)
@@ -186,16 +195,103 @@ test('all signed-in native sources support confirmed sign-out, keep other source
   await expect(
     accounts.getByRole('button', { name: 'Sign out of Codex', exact: true }),
   ).toBeEnabled()
-  await expect(accounts.getByRole('status').filter({ hasText: /^Connected$/ })).toHaveCount(1)
+  await expect(accounts.getByRole('status').filter({ hasText: /^Connected$/ })).toHaveCount(2)
   await page.reload()
   await openSettings(page, 'global', 'providers')
   await expect(
     accounts.getByRole('button', { name: 'Sign out of Codex', exact: true }),
   ).toBeEnabled()
   await expect(
-    accounts.getByRole('button', { name: 'Sign in to GitHub Copilot', exact: true }),
+    accounts.getByRole('button', { name: 'Disconnect GitHub Copilot', exact: true }),
   ).toBeEnabled()
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Copilot uses Connect before and after disconnecting from cohort (${theme})`, async ({
+    openFeedback,
+  }, info) => {
+    const page = await openFeedback(state())
+    if (theme === 'dark') await page.setViewportSize({ width: 760, height: 620 })
+    await setAppearance(page, theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const settings = await openSettings(page, 'global', 'providers')
+    const accounts = settings.getByRole('region', { name: 'Built-in accounts', exact: true })
+    const row = accounts.getByRole('listitem').filter({ hasText: 'GitHub Copilot' })
+    const connect = row.getByRole('button', { name: 'Connect GitHub Copilot', exact: true })
+    const disconnect = row.getByRole('button', {
+      name: 'Disconnect GitHub Copilot',
+      exact: true,
+    })
+    const status = row.getByRole('status')
+    const updateConnection = async (
+      result: Pick<ModelConnection, 'status' | 'authenticated' | 'error'>,
+    ) => {
+      const current = await page.evaluate(() => window.cohort.bootstrap())
+      current.connection = { ...current.connection, ...result }
+      current.modelConnections = current.modelConnections!.map((entry) =>
+        entry.provider === 'copilot' ? { ...entry, ...result, signingIn: false } : entry,
+      )
+      await page.evaluate(
+        (snapshot) => Reflect.get(window.cohort, 'setSnapshot')(snapshot),
+        current,
+      )
+    }
+    const ready = { status: 'ready', authenticated: true, error: null } as const
+    const capture = (name: string) => accounts.screenshot({ path: info.outputPath(`${name}.png`) })
+
+    await expect(row.getByText('Uses your existing CLI login')).toBeVisible()
+    await expect(status).toHaveText('Not connected')
+    await expect(connect).toHaveText('Connect')
+    await capture('01-copilot-not-connected')
+    await connect.press('Enter')
+    await expect(status).toHaveText('Connecting...')
+    await expect(connect).toBeDisabled()
+    await capture('02-copilot-connecting')
+    await updateConnection({
+      status: 'error',
+      authenticated: false,
+      error: 'Sign in with the GitHub Copilot CLI or gh.',
+    })
+    await expect(row.getByRole('alert')).toHaveText('Sign in with the GitHub Copilot CLI or gh.')
+    await expect(connect).toBeEnabled()
+    await capture('03-copilot-cli-login-required')
+    await connect.click()
+    await updateConnection(ready)
+    await expect(status).toHaveText('Connected')
+    await expect(disconnect).toHaveText('Disconnect')
+    expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await capture('04-copilot-connected')
+
+    await page.evaluate(() => Reflect.get(window.cohort, 'setAccountLogoutBlocked')(true))
+    if (theme === 'light') await disconnect.click()
+    else await disconnect.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(status).toHaveText('Disconnecting...')
+    await expect(disconnect).toBeDisabled()
+    await capture('05-copilot-disconnecting')
+    await page.evaluate(() => Reflect.get(window.cohort, 'setAccountLogoutBlocked')(false))
+    await expect(status).toHaveText('Not connected')
+    await expect(row.getByRole('alert')).toHaveCount(0)
+    await capture('06-copilot-disconnected')
+
+    await accounts.getByRole('button', { name: 'Check accounts', exact: true }).click()
+    await expect(status).toHaveText('Not connected')
+    await expect(connect).toHaveText('Connect')
+    await connect.click()
+    await updateConnection(ready)
+    await expect(status).toHaveText('Connected')
+    await capture('07-copilot-connected-again')
+    const commands = await page.evaluate(() => Reflect.get(window.cohort, 'commands')())
+    expect(commands.filter((entry: { provider?: string }) => entry.provider === 'copilot')).toEqual(
+      [
+        { type: 'model-login', provider: 'copilot' },
+        { type: 'model-login', provider: 'copilot' },
+        { type: 'model-logout', provider: 'copilot' },
+        { type: 'model-login', provider: 'copilot' },
+      ],
+    )
+  })
+}
 
 test('sign-out shares the busy gate, exposes failures with focus, and can be retried without losing login', async ({
   openFeedback,
@@ -300,28 +396,36 @@ test('built-in accounts have roomier rows with status in the middle at wide and 
       const row = rows.nth(index)
       const logo = row.locator('.provider-logo')
       await expect(logo).toBeVisible()
-      const signIn = row.getByRole('button', { name: `Sign in to ${name}`, exact: true })
+      const copilot = name === 'GitHub Copilot'
+      const action = row.getByRole('button', {
+        name: copilot ? `Connect ${name}` : `Sign in to ${name}`,
+        exact: true,
+      })
       const status = row.getByRole('status')
-      await expect(signIn).toBeInViewport()
+      await expect(action).toBeInViewport()
       await expect(status).toHaveText('Not connected')
-      const [logoBox, nameBox, statusBox, buttonBox, rowBox] = await Promise.all([
+      const [logoBox, identityBox, statusBox, buttonBox, rowBox] = await Promise.all([
         logo.boundingBox(),
-        row.getByText(name, { exact: true }).boundingBox(),
+        row.locator('.provider-row-identity').boundingBox(),
         status.boundingBox(),
-        signIn.boundingBox(),
+        action.boundingBox(),
         row.locator('.provider-row').boundingBox(),
       ])
       const leftInset = logoBox!.x - rowBox!.x
       const rightInset = rowBox!.x + rowBox!.width - buttonBox!.x - buttonBox!.width
       expect(leftInset).toBeGreaterThanOrEqual(minSideInset)
       expect(rightInset).toBeCloseTo(leftInset, 0)
-      expect(statusBox!.x).toBeGreaterThan(nameBox!.x + nameBox!.width)
+      expect(statusBox!.x).toBeGreaterThan(identityBox!.x + identityBox!.width)
       expect(buttonBox!.x).toBeGreaterThanOrEqual(statusBox!.x + statusBox!.width)
-      expect(statusBox!.y + statusBox!.height / 2).toBeCloseTo(nameBox!.y + nameBox!.height / 2, 0)
+      expect(statusBox!.y + statusBox!.height / 2).toBeCloseTo(
+        identityBox!.y + identityBox!.height / 2,
+        0,
+      )
       statusColumn ??= statusBox!.x
       firstRowHeight ??= rowBox!.height
       expect(statusBox!.x).toBeCloseTo(statusColumn, 0)
-      expect(rowBox!.height).toBeCloseTo(firstRowHeight, 0)
+      if (copilot) expect(rowBox!.height).toBeGreaterThanOrEqual(firstRowHeight)
+      else expect(rowBox!.height).toBeCloseTo(firstRowHeight, 0)
       expect(buttonBox!.y - rowBox!.y).toBeGreaterThanOrEqual(10)
       expect(rowBox!.y + rowBox!.height - buttonBox!.y - buttonBox!.height).toBeGreaterThanOrEqual(
         10,
@@ -377,7 +481,10 @@ test('Providers opens before any project and sign-in flows remain source-specifi
     'true',
   )
   const accounts = settings.locator('.model-connections')
-  for (const name of ['GitHub Copilot', 'Codex', 'Claude Code', 'Google Gemini'])
+  await expect(
+    accounts.getByRole('button', { name: 'Connect GitHub Copilot', exact: true }),
+  ).toBeEnabled()
+  for (const name of ['Codex', 'Claude Code', 'Google Gemini'])
     await expect(
       accounts.getByRole('button', { name: `Sign in to ${name}`, exact: true }),
     ).toBeEnabled()

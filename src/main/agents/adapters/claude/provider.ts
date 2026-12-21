@@ -2,7 +2,10 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import { version as clientVersion } from '../../../../../package.json'
 import type { AgentRequest } from '../../runtime/interfaces/runtime'
 import { reasoningEffortSchema } from '../../../../shared/contracts'
-import { providerProcessEnvironment } from '../../../providers/environment'
+import {
+  isolatedProviderEnvironment,
+  providerProcessEnvironment,
+} from '../../../providers/environment'
 
 export const ANTHROPIC_BASE_URL = 'https://api.anthropic.com'
 
@@ -38,9 +41,8 @@ export function claudeEnvironment(
     throw new Error(`The Anthropic Provider requires environment variable ${endpoint.apiKeyEnv}.`)
   if (apiKey !== undefined && !apiKey.trim())
     throw new Error('The Anthropic Provider API key is empty.')
-  // Subscription login may read the user's existing Claude credentials, but
-  // only for the official endpoint. Custom endpoints must bring their own key;
-  // unauthenticated local endpoints are intentionally not supported yet.
+  if (native && !isolatedConfig)
+    throw new Error('Claude Code requires a private cohort account directory.')
   if (endpoint && (!apiKey || !isolatedConfig))
     throw new Error(
       'A custom Anthropic endpoint requires its own API key; native login is only used with the official Anthropic endpoint.',
@@ -48,10 +50,16 @@ export function claudeEnvironment(
 
   // env replaces the child environment in this SDK. Never change the host process
   // or let inherited endpoint, OAuth, cloud-provider, model or config overrides win.
-  const env = providerProcessEnvironment(inherited, endpoint ? agent.environment : undefined)
-  if (native && inherited.CLAUDE_CONFIG_DIR) env.CLAUDE_CONFIG_DIR = inherited.CLAUDE_CONFIG_DIR
-  if (endpoint) {
+  const values = endpoint ? agent.environment : undefined
+  const env = isolatedConfig
+    ? isolatedProviderEnvironment(inherited, isolatedConfig, values)
+    : providerProcessEnvironment(inherited, values)
+  if (isolatedConfig) {
     env.CLAUDE_CONFIG_DIR = isolatedConfig
+    // Claude also derives its macOS Keychain service from the secure storage directory.
+    env.CLAUDE_SECURESTORAGE_CONFIG_DIR = isolatedConfig
+  }
+  if (endpoint) {
     // Keep an alternative auth variable out of the child when mapping a named secret.
     delete env.ANTHROPIC_API_KEY
     delete env.ANTHROPIC_AUTH_TOKEN

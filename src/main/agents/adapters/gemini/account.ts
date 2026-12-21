@@ -69,7 +69,8 @@ export class GeminiAccount extends ModelProviderAdapter {
       await client.request('logout', {})
     })
     const status = await this.inspect(signal)
-    if (status.authenticated) throw new Error('Antigravity CLI is still signed in.')
+    if (status.authenticated)
+      throw new Error('Google Gemini is still signed in to cohort. Retry sign-out.')
     await rm(accountMarker(this.directory), { force: true })
     return status
   }

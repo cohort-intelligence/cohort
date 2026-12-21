@@ -4,32 +4,40 @@ import { describe, expect, it, vi } from 'vitest'
 import { callbacks, createTestRuntime, sdk, setup } from './test-support'
 import { agentRequest } from '../../../../support/agent-runtime'
 import { temporaryDirectory } from '../../../../support/project'
+import { CopilotAccount } from '../../../../../src/main/agents/adapters/copilot/account'
 
 describe('Copilot adapter lifecycle', () => {
-  it('invalidates a warm native session at sign-out and can reconnect only after native login returns', async () => {
-    const { harness, context } = await setup()
-    await harness.run(context, 'Before logout', [], callbacks())
-    const before = [...sdk.prompts]
-    expect(sdk.configs).toHaveLength(1)
-    await harness.resetAccount('copilot')
-    expect(sdk.stop).toHaveBeenCalledOnce()
-    sdk.authenticated = false
-    await expect(harness.run(context, 'After logout', [], callbacks())).rejects.toThrow(
-      'authentication is required',
-    )
-    expect(sdk.prompts).toEqual(before)
-    expect(sdk.configs).toHaveLength(1)
-    sdk.authenticated = true
-    await harness.run(context, 'After signing in again', [], callbacks())
-    expect(sdk.configs).toHaveLength(2)
-    expect(sdk.prompts).toHaveLength(before.length + 1)
-    expect(sdk.prompts.at(-1)).toContain('After signing in again')
-    await harness.stop()
+  it('blocks native runs after disconnect even with a warm session and valid gh login', async () => {
+    const { harness, context, runtimeDirectory } = await setup()
+    const account = new CopilotAccount(join(runtimeDirectory, 'account'), () => ({}))
+    const signal = new AbortController().signal
+    sdk.authType = 'gh-cli'
+    try {
+      await harness.run(context, 'Before disconnect', [], callbacks())
+      const before = [...sdk.prompts]
+      await account.logout(signal)
+      await expect(harness.run(context, 'While disconnected', [], callbacks())).rejects.toThrow(
+        'Connect GitHub Copilot',
+      )
+      expect(sdk.prompts).toEqual(before)
+      expect(sdk.clients).toHaveLength(1)
+      await harness.resetAccount('copilot')
+      expect(sdk.stop).toHaveBeenCalledOnce()
+      await account.login(signal)
+      await harness.run(context, 'After Connect', [], callbacks())
+      expect(sdk.configs).toHaveLength(2)
+      expect(sdk.prompts).toHaveLength(before.length + 1)
+      expect(sdk.prompts.at(-1)).toContain('After Connect')
+    } finally {
+      await harness.stop()
+    }
   })
 
-  it('runs BYOK in fresh clients before and after signing out of the native account', async () => {
+  it('runs BYOK in fresh clients before and after disconnecting the native account', async () => {
     const directory = await temporaryDirectory()
-    const runtime = createTestRuntime(await temporaryDirectory())
+    const runtimeDirectory = await temporaryDirectory()
+    const runtime = createTestRuntime(runtimeDirectory)
+    const account = new CopilotAccount(join(runtimeDirectory, 'account'), () => ({}))
     const native = agentRequest({ directory })
     const byok = {
       ...native,
@@ -50,7 +58,7 @@ describe('Copilot adapter lifecycle', () => {
       expect(sdk.stop).toHaveBeenCalledOnce()
       await runtime.resetAccount()
       expect(sdk.stop).toHaveBeenCalledTimes(2)
-      sdk.authenticated = false
+      await account.logout(new AbortController().signal)
       await runtime.invoke(byok)
       expect(sdk.configs).toHaveLength(3)
       expect(sdk.clients.map(({ useLoggedInUser }) => useLoggedInUser)).toEqual([
@@ -60,7 +68,7 @@ describe('Copilot adapter lifecycle', () => {
       ])
       expect(sdk.clients[2]!.env?.HOME).not.toBe(sdk.clients[1]!.env?.HOME)
       expect(sdk.stop).toHaveBeenCalledTimes(3)
-      await expect(runtime.invoke(native)).rejects.toThrow('authentication is required')
+      await expect(runtime.invoke(native)).rejects.toThrow('Connect GitHub Copilot')
     } finally {
       await runtime.stop()
     }
@@ -169,7 +177,7 @@ describe('Copilot adapter lifecycle', () => {
         }),
     )
     const connection = harness.connect()
-    const rejected = expect(connection).rejects.toThrow('authentication')
+    const rejected = expect(connection).rejects.toThrow('Sign in with the GitHub Copilot CLI or gh')
     void connection.catch(() => {
       completed = true
     })
@@ -217,7 +225,10 @@ describe('Copilot adapter lifecycle', () => {
       else sdk.stop.mockRejectedValueOnce(failure)
       await expect(harness.stop()).resolves.toBeUndefined()
       expect(sdk.forceStop).toHaveBeenCalledOnce()
-      const diagnostic = await readFile(join(runtimeDirectory, 'diagnostics.log'), 'utf8')
+      const diagnostic = await readFile(
+        join(runtimeDirectory, 'account', 'diagnostics.log'),
+        'utf8',
+      )
       expect(diagnostic).toContain('forced cleanup completed')
       expect(diagnostic).toContain(failure.message)
       await harness.stop()
@@ -243,7 +254,9 @@ describe('Copilot adapter lifecycle', () => {
     sdk.authenticated = false
     sdk.stop.mockResolvedValueOnce([new Error('connection got disposed')])
     sdk.forceStop.mockRejectedValueOnce(new Error('runtime is still running'))
-    await expect(harness.connect()).rejects.toThrow(/authentication.*\nShutdown failed:/)
+    await expect(harness.connect()).rejects.toThrow(
+      /Sign in with the GitHub Copilot CLI or gh.*\nShutdown failed:/,
+    )
     await expect(harness.stop()).resolves.toBeUndefined()
     expect(sdk.stop).toHaveBeenCalledTimes(2)
   })

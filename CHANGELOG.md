@@ -10,8 +10,16 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Changed
+
+- Codex and Claude Code now use cohort-specific sign-ins, like Google Gemini.
+  Signing out of cohort does not sign out your CLI or browser.
+
 ### Fixed
 
+- For GitHub Copilot, **Connect** uses an existing Copilot CLI or `gh` login.
+  **Disconnect** takes effect without a confirmation dialog and leaves your CLI
+  signed in. Checking accounts does not connect Copilot on its own.
 - Tool calls already permitted by **Allow all**, saved grants, or a configured
   Auto rule no longer add an approval message to the conversation. Expand the
   tool row to see the recorded authorization source and the actual result.
