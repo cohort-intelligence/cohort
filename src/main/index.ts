@@ -37,7 +37,10 @@ let quitting = false
 let shutdown: Promise<void> | null = null
 let quitDecision: Promise<void> | null = null
 
-if (process.env.COHORT_DATA_DIR) app.setPath('userData', process.env.COHORT_DATA_DIR)
+const dataOverride = process.env.COHORT_DATA_DIR
+const skipQuitConfirmation =
+  Boolean(dataOverride) && process.env.COHORT_SKIP_QUIT_CONFIRMATION === '1'
+if (dataOverride) app.setPath('userData', dataOverride)
 else if (app.isPackaged) {
   const directory = join(app.getPath('appData'), BRAND.dataDirectoryName)
   mkdirSync(directory, { recursive: true, mode: 0o700 })
@@ -81,7 +84,7 @@ async function requestQuit(): Promise<void> {
 async function finishQuit(): Promise<void> {
   if (shutdown) return shutdown
   const terminalCount = terminals.runningCount()
-  if (controller.hasActiveWork() || terminalCount > 0) {
+  if (!skipQuitConfirmation && (controller.hasActiveWork() || terminalCount > 0)) {
     showWindow()
     const result = await dialog.showMessageBox(window!, {
       type: 'warning',

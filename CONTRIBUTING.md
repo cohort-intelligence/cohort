@@ -68,6 +68,10 @@ domains under [src/](./src/).
 
 - On Windows, Playwright file filters are regular expressions (e.g.,
   `npm run test:desktop -- "reading[.]desktop[.]spec[.]ts"`).
+- The desktop test runner sets `COHORT_SKIP_QUIT_CONFIRMATION=1` to skip the
+  active-work quit confirmation for instances using a test `COHORT_DATA_DIR`.
+  The shared workspace fixture also accepts that specific confirmation on each
+  launch of an older build. Quitting still stops active work and saves state normally.
 - Offline tests must never require live API keys, real user profiles, or public
   network access. Live checks under `test/smoke/` and `npm run eval` are
   opt-in.

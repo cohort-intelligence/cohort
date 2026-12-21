@@ -77,9 +77,6 @@ test('selecting an installed terminal font preserves the live shell and survives
   const font = process.platform === 'win32' ? 'Courier New' : 'Menlo'
   const marker = 'cohort-terminal-font-sample'
   const original = (await page.evaluate(() => window.cohort.bootstrap())).settings!.global
-  await application.evaluate(({ dialog }) => {
-    dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
-  })
   await setAppearance(page, 'dark')
   await openWorkspaceTool(page, 'Terminal')
   const host = page.locator('.terminal-host:visible')
@@ -145,7 +142,9 @@ test('selecting an installed terminal font preserves the live shell and survives
     }
     await host.screenshot({ path: testInfo.outputPath('terminal-font-live-dark.png') })
 
+    const child = application.process()
     await application.close()
+    expect(child.exitCode).toBe(0)
     await launch()
     await setAppearance(page, 'light')
     await openSettings(page)
