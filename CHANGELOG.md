@@ -10,45 +10,62 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+## [0.0.4] - 2026-12-21
+
 ### Added
 
-- Instant and Project chats render Mermaid diagrams locally after the reply
-  finishes. Switch to **Source** to see or copy the original text.
-- In Project discussions, each Harness discovers instructions such as
-  `AGENTS.md` using its own native rules.
-- Right-click files and groups in **Git Diffs** to stage or unstage them. Use
-  **Push** with or without an upstream. It sends directly when Git selects a
-  remote and prompts for one otherwise. The panel offers recovery for locked
-  indexes, rejected pushes, and unconfirmed remote updates.
-- The **Git Diffs** header keeps **Pull** and **Push** available and shows known commit counts.
-  Refresh reloads the local view without contacting the remote. Pull fetches and
-  only fast-forwards, stopping before overwriting local changes.
+- Fenced `mermaid` blocks in Instant and Project chats render locally after the
+  reply finishes, without loading external assets. Switch between **Diagram**
+  and **Source**, or copy the original Mermaid text from either view. If a
+  diagram cannot render, its source stays visible.
+- In Project discussions, GitHub Copilot, Claude Code, Codex, and Google Gemini
+  (Antigravity) discover repository instructions such as `AGENTS.md` or
+  `CLAUDE.md` according to each Harness's native rules. This does not apply to
+  Instant or change tool approvals.
+- Right-click files or groups in **Git Diffs** to stage or unstage them without
+  losing the current diff or commit draft. Commits still include only staged
+  changes.
+- **Pull** and **Push** stay available in the **Git Diffs** header and show the
+  last known upstream counts when available. Pull fetches and only fast-forwards;
+  it stops if history has diverged or local changes would be overwritten. Use
+  **Push** to publish a branch or send later commits. cohort uses the destination
+  Git selects, or asks you to choose a remote when Git has no default.
+- **Git Diffs** offers recovery for locked indexes, stale views, and rejected
+  pushes. Use **Check remote** to verify an unconfirmed push without resending it.
 
 ### Changed
 
-- Web links in chat are easier to spot with colored text and underlines.
-  Agents are prompted to link GitHub PR references when their full HTTPS
-  addresses are already available.
-- Chat tool calls show the action and target first. Related reads can share a
-  group, and expanding a call reveals its tool name, arguments, and result.
-- Desktop packaging no longer replaces the installed app by default. Append
-  `-- --install` to the Windows or macOS packaging command to also install it.
-- The source workspace dialog gives all three actions equal space, removes the
-  generic checkout explanation, and keeps warnings that need your attention.
-  In **New branch**, the starting commit text now matches the field labels.
-- Embedded HTTPS images render inline in chat without a separate preview control.
-  Regular links to remote images stay links.
-- Chat tool and Skill titles use smaller, regular-weight text. A single
-  successful step no longer shows a separate completion summary, and file reads
-  show **Read file** with a path when available.
+- Web links in chat use colored text and underlines and still ask before opening
+  an external page. Agents are prompted to link GitHub PR references when their
+  full HTTPS addresses are already available.
+- Embedded HTTPS Markdown images render inline in chat without a separate
+  **Load image** control. Regular links to remote images stay links.
+- Chat tool activity shows actions, targets, and status, including service and
+  tool names for MCP calls. Adjacent completed reads from the same Agent run
+  can share a collapsed group. Expand a call to inspect its original tool name,
+  arguments, and result.
+- Tool and Skill rows use smaller, regular-weight titles. A single successful
+  step no longer shows a separate completion summary, and file reads show
+  **Read file** with a path when available.
+- In **Git Diffs**, **Refresh Git Diffs** only reloads the local view. **Pull**
+  handles remote updates without a separate Fetch control. Open the branch
+  picker by click or keyboard rather than from a right-click menu.
+- The source workspace dialog gives **Choose workspace**, **New branch**, and
+  **New worktree** equal space. It removes the generic checkout explanation
+  but keeps actionable warnings. The **Starts at** label now matches the
+  other **New branch** field labels.
+- `npm run pack:win-x64` and `npm run pack:mac` build and verify artifacts
+  without replacing the installed app. Pass `-- --install` to update the
+  local installation too. The `--no-install` flag has been removed.
 
 ### Fixed
 
 - You can save a replacement model from the chat composer even if another Agent
-  still uses a retired model.
-- Chat thumbnails include images saved in the current discussion's scratch
-  folder. Click other local image links to open them in Workbench without a
-  project-folder restriction or an extra confirmation.
+  still uses the retired model. Other Agents keep their selections.
+- Images in the current discussion's scratch folder show thumbnails, like images
+  in the selected workspace. Open other local images directly in Workbench by
+  click or keyboard, without a project-folder restriction or a second
+  confirmation. These files are loaded only when opened.
 
 ## [0.0.3] - 2026-12-18
 
@@ -134,7 +151,8 @@ and this project adheres to
   `team`, and `cross-review` schemes.
 - Licensed under the Apache License, Version 2.0.
 
-[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/cohort-intelligence/cohort/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/cohort-intelligence/cohort/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/cohort-intelligence/cohort/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/cohort-intelligence/cohort/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/cohort-intelligence/cohort/releases/tag/v0.0.1
