@@ -68,6 +68,10 @@ domains under [src/](./src/).
 
 - On Windows, Playwright file filters are regular expressions (e.g.,
   `npm run test:desktop -- "reading[.]desktop[.]spec[.]ts"`).
+- Desktop tests run real Electron windows without showing them by default.
+  Use `npm run test:desktop -- --headed` to show the windows while debugging.
+  Playwright screenshots are available in either mode. Assertions about native
+  Windows title-bar insets require headed mode.
 - The desktop test runner sets `COHORT_SKIP_QUIT_CONFIRMATION=1` to skip the
   active-work quit confirmation for instances using a test `COHORT_DATA_DIR`.
   The shared workspace fixture also accepts that specific confirmation on each

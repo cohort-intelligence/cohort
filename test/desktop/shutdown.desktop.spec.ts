@@ -1,9 +1,10 @@
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { PersistentState } from '../../src/shared/contracts'
 import { WorkspaceStore } from '../../src/main/workspace/store'
+import { launchDesktop } from '../support/desktop'
 import { projectFixture } from '../support/renderer'
 
 test('revoked terminal output does not prevent quitting and retained histories survive restart', async () => {
@@ -59,7 +60,7 @@ test('revoked terminal output does not prevent quitting and retained histories s
     delete env.ELECTRON_RUN_AS_NODE
     delete env.COHORT_PROJECT_DIR
     for (let attempt = 0; attempt < 2; attempt++) {
-      application = await electron.launch({ args: [resolve('out/main/index.js')], env })
+      application = await launchDesktop({ args: [resolve('out/main/index.js')], env })
       const page = await application.firstWindow()
       await expect(page.locator('.conversation')).toContainText(
         'This saved conversation must not be deleted.',

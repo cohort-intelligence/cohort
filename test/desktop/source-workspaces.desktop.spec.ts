@@ -1,16 +1,11 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { gitArguments, gitEnvironment } from '../../src/main/projects/git-safety'
+import { launchDesktop } from '../support/desktop'
 import { setAppearance } from '../support/settings'
 import { openWorkbenchFile, openWorkspaceTool } from '../support/workbench'
 
@@ -38,7 +33,7 @@ async function git(root: string, ...args: string[]): Promise<string> {
 async function launch(path = project): Promise<void> {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
-  application = await electron.launch({
+  application = await launchDesktop({
     args: [resolve('out/main/index.js')],
     env: { ...env, COHORT_DATA_DIR: data, COHORT_PROJECT_DIR: path },
   })

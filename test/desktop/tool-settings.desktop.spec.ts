@@ -1,4 +1,4 @@
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,6 +9,7 @@ import { StoragePaths, toolProjectId, toolSessionId } from '../../src/main/stora
 import { ToolGrantStore } from '../../src/main/tools/storage/grants'
 import { toolIdentity } from '../../src/main/tools/permissions'
 import { shellTool } from '../../src/main/tools/providers/shell'
+import { launchDesktop } from '../support/desktop'
 import { openSettings, openTeamSettings } from '../support/settings'
 
 const execute = promisify(execFile)
@@ -23,7 +24,7 @@ test('Tool permissions, scoped grants and live modes persist; local approvals ca
   async function launch() {
     const environment = { ...process.env }
     delete environment.ELECTRON_RUN_AS_NODE
-    application = await electron.launch({
+    application = await launchDesktop({
       args: [resolve('out/main/index.js')],
       env: { ...environment, COHORT_DATA_DIR: data, COHORT_PROJECT_DIR: source },
     })

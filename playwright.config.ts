@@ -7,6 +7,7 @@ export default defineConfig({
   testMatch: '*.desktop.spec.ts',
   timeout: 120_000,
   expect: { timeout: 15_000 },
+  use: { headless: true },
   workers: 1,
   fullyParallel: false,
   reporter: 'list',

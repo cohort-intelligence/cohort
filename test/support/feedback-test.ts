@@ -1,13 +1,9 @@
-import {
-  _electron as electron,
-  test as base,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test'
+import { test as base, type ElectronApplication, type Page } from '@playwright/test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { WorkspaceSnapshot } from '../../src/shared/contracts'
+import { launchDesktop } from './desktop'
 import { feedbackWindow } from './feedback'
 import { modelAccountEnvironment } from './model-account-environment'
 
@@ -37,7 +33,7 @@ export const test = base.extend<Fixtures>({
     delete env.ELECTRON_RUN_AS_NODE
     delete env.COHORT_PROJECT_DIR
     env.COHORT_DATA_DIR = join(directory, 'data')
-    const application = await electron.launch({
+    const application = await launchDesktop({
       args: [...electronArgs, resolve('out/main/index.js')],
       env,
     })

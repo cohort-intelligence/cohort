@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { expect, type ElectronApplication, type Page } from '@playwright/test'
+import { isDesktopHeadless } from './desktop'
 
 export async function rendererWindow(
   application: ElectronApplication,
@@ -8,11 +9,13 @@ export async function rendererWindow(
 ): Promise<Page> {
   const opened = application.waitForEvent('window')
   await application.evaluate(
-    async ({ BrowserWindow }, { preload, html, partition }) => {
+    async ({ BrowserWindow }, { preload, html, partition, headless }) => {
       const window = new BrowserWindow({
+        show: !headless,
         width: 1440,
         height: 1000,
         webPreferences: {
+          backgroundThrottling: !headless,
           preload,
           sandbox: true,
           contextIsolation: true,
@@ -22,7 +25,12 @@ export async function rendererWindow(
       })
       await window.loadFile(html)
     },
-    { preload, html: resolve('out/renderer/index.html'), partition: `renderer-${randomUUID()}` },
+    {
+      preload,
+      html: resolve('out/renderer/index.html'),
+      partition: `renderer-${randomUUID()}`,
+      headless: isDesktopHeadless(),
+    },
   )
   const fixture = await opened
   await fixture.waitForLoadState('domcontentloaded')
