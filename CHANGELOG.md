@@ -40,6 +40,8 @@ and this project adheres to
 
 ### Fixed
 
+- You can save a replacement model from the chat composer even if another Agent
+  still uses a retired model.
 - Chat thumbnails include images saved in the current discussion's scratch
   folder. Click other local image links to open them in Workbench without a
   project-folder restriction or an extra confirmation.
