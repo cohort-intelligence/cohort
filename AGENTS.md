@@ -272,6 +272,9 @@ Initial setup is `npm ci`; `npm run dev` prepares native Electron dependencies a
 starts development. Restore dependencies when setup/dependency changes require it,
 not as a routine response to unrelated failures.
 
+For desktop tests and UI acceptance screenshots, build first and use the test
+runner's default headless mode. Add `--headed` when a visible window is needed.
+
 | Check                              | Command                                                   |
 | ---------------------------------- | --------------------------------------------------------- |
 | Types                              | `npm run typecheck`                                       |

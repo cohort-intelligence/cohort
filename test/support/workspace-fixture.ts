@@ -1,10 +1,4 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page,
-} from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -18,6 +12,7 @@ import {
   type TeamDefinition,
   type WorkspaceSnapshot,
 } from '../../src/shared/contracts'
+import { launchDesktop } from './desktop'
 import { rendererWindow } from './renderer-window'
 import { modelAccountEnvironment } from './model-account-environment'
 import { workbenchFixtureMethods, workbenchFixturePrelude } from './workbench-bridge'
@@ -151,7 +146,7 @@ export async function launch(initialProject: string | null = project): Promise<v
       ? join(packaged, `${BRAND.displayName}.exe`)
       : join(packaged, 'Contents', 'MacOS', BRAND.displayName)
     : undefined
-  application = await electron.launch({
+  application = await launchDesktop({
     args: packaged ? [] : [resolve('out/main/index.js')],
     ...(executable ? { executablePath: executable, cwd: packaged } : {}),
     env: {

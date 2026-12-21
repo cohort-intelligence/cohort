@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { gitArguments, gitEnvironment } from '../../src/main/projects/git-safety'
 import type { WorkbenchContext } from '../../src/shared/workbench'
+import { isDesktopHeadless } from '../support/desktop'
 import {
   application,
   directory,
@@ -396,7 +397,7 @@ test('close, tray hide, reload, renderer crash, true Quit and destroy clean up r
   await nativeWindow.evaluate((window) => window.close())
   expect(await nativeWindow.evaluate((window) => window.isVisible())).toBe(false)
   for (const id of [pid, owned.foreground, owned.child]) expect(alive(id)).toBe(true)
-  await nativeWindow.evaluate((window) => window.show())
+  if (!isDesktopHeadless()) await nativeWindow.evaluate((window) => window.show())
   await page.bringToFront()
   await page.getByRole('button', { name: 'Close Terminal tab', exact: true }).click()
   await page.getByRole('button', { name: 'Keep running', exact: true }).click()

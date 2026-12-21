@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
 import { READ_RECEIPTS_STORAGE_KEY } from '../../src/renderer/conversation/unread-updates'
 import { colorChannels, contrastRatio } from '../support/color-contrast'
+import { isDesktopHeadless } from '../support/desktop'
 import { openSettings, setAppearance } from '../support/settings'
 import { selectRecentProject } from '../support/project-navigation'
 import { openWorkspaceTool } from '../support/workbench'
@@ -290,6 +291,10 @@ test('new results follow the bottom but preserve earlier reading and count strea
   topic.messages = readingHistory('coordinator')
   const fixture = await fixtureWindow(state)
   try {
+    const nativeWindow = await application.browserWindow(fixture)
+    await expect
+      .poll(() => nativeWindow.evaluate((window) => window.isVisible()))
+      .toBe(!isDesktopHeadless())
     await fixture
       .getByRole('textbox', { name: 'Message', exact: true })
       .fill('Keep this unsent draft')
@@ -399,7 +404,6 @@ test('new results follow the bottom but preserve earlier reading and count strea
         '2 new updates',
       )
     }
-    const nativeWindow = await application.browserWindow(fixture)
     await nativeWindow.evaluate((window) => window.setSize(900, 620))
     await nativeWindow.dispose()
     await waitForMinimumViewport(fixture)

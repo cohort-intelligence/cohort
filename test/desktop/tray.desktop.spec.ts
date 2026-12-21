@@ -1,10 +1,4 @@
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Locator,
-} from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator } from '@playwright/test'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { WorkspaceStore } from '../../src/main/workspace/store'
 import { BRAND } from '../../src/shared/brand'
+import { desktopEnvironment, isDesktopHeadless, launchDesktop } from '../support/desktop'
 import { setAppearance } from '../support/settings'
 
 const execute = promisify(execFile)
@@ -68,6 +63,7 @@ async function brandStrokeCount(brand: Locator, theme: 'light' | 'dark'): Promis
 }
 
 test('startup connects automatically and tray residency retains drafts and a live workspace', async () => {
+  const headless = isDesktopHeadless()
   const directory = await mkdtemp(join(tmpdir(), 'cohort-tray-'))
   const data = join(directory, 'data')
   const source = join(directory, 'source')
@@ -81,7 +77,7 @@ test('startup connects automatically and tray residency retains drafts and a liv
   try {
     await mkdir(source)
     await writeFile(join(source, 'example.txt'), 'Disposable tray fixture.\n')
-    application = await electron.launch({ args: [resolve('out/main/index.js')], env })
+    application = await launchDesktop({ args: [resolve('out/main/index.js')], env })
     const page = await application.firstWindow()
     const child = application.process()
     await expect(page.locator('.header-title > .header-folder')).toHaveText('source')
@@ -95,6 +91,8 @@ test('startup connects automatically and tray residency retains drafts and a liv
     expect(await application.evaluate(({ app }) => app.getPath('userData'))).toBe(data)
     const brand = page.locator('.brand').getByRole('img', { name: BRAND.displayName })
     const nativeWindow = await application.browserWindow(page)
+    const visible = () => nativeWindow.evaluate((window) => window.isVisible())
+    await expect.poll(visible).toBe(!headless)
     for (const theme of ['light', 'dark'] as const) {
       await setAppearance(page, theme)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
@@ -161,11 +159,7 @@ test('startup connects automatically and tray residency retains drafts and a liv
     await application.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]!.close()
     })
-    await expect
-      .poll(() =>
-        application!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible()),
-      )
-      .toBe(false)
+    await expect.poll(visible).toBe(false)
     expect(page.isClosed()).toBe(false)
     expect(child.exitCode).toBeNull()
     const background = await page.evaluate(async () => {
@@ -182,18 +176,20 @@ test('startup connects automatically and tray residency retains drafts and a liv
     ).toBe(true)
 
     await application.evaluate(({ app }) => app.emit('activate'))
+    await expect.poll(visible).toBe(!headless)
     await expect(composer).toBeVisible()
     await expect(composer).toHaveValue('Keep this draft while Cohort is in the tray.')
     expect(await application.windows()).toHaveLength(1)
 
-    await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.minimize())
-    await expect
-      .poll(() =>
-        application!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible()),
-      )
-      .toBe(false)
+    if (!headless) {
+      await nativeWindow.evaluate((window) => window.minimize())
+      await expect.poll(visible).toBe(false)
+    }
     const executable = await application.evaluate(() => process.execPath)
-    await execute(executable, [resolve('out/main/index.js')], { env, timeout: 30_000 })
+    await execute(executable, [resolve('out/main/index.js')], {
+      env: desktopEnvironment(env),
+      timeout: 30_000,
+    })
     await expect
       .poll(() =>
         application!.evaluate(({ BrowserWindow }) => ({
@@ -202,7 +198,7 @@ test('startup connects automatically and tray residency retains drafts and a liv
           minimized: BrowserWindow.getAllWindows()[0]!.isMinimized(),
         })),
       )
-      .toEqual({ count: 1, visible: true, minimized: false })
+      .toEqual({ count: 1, visible: !headless, minimized: false })
     await expect(composer).toHaveValue('Keep this draft while Cohort is in the tray.')
     expect(child.exitCode).toBeNull()
     await application.close()

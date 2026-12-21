@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { release } from 'node:os'
 import { openSettings, setAppearance, setReducedTransparency } from '../support/settings'
 import { colorChannels, contrastRatio } from '../support/color-contrast'
+import { isDesktopHeadless } from '../support/desktop'
 import { openWorkspaceTool } from '../support/workbench'
 import {
   application,
@@ -40,9 +41,10 @@ test('appearance restores explicit modes across reload and native application re
     )
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(page.locator('body')).toHaveCSS('color', 'rgb(233, 233, 233)')
-    expect(
-      await (await application.browserWindow(page)).evaluate((window) => window.isVisible()),
-    ).toBe(true)
+    const nativeWindow = await application.browserWindow(page)
+    await expect
+      .poll(() => nativeWindow.evaluate((window) => window.isVisible()))
+      .toBe(!isDesktopHeadless())
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('light')
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-reduce-transparency', 'true')
@@ -567,6 +569,8 @@ test('native sidebar transmits at least a quarter of its background without fadi
 
 test('native controls integrate into existing workspace and Settings headers', async () => {
   test.skip(process.platform !== 'win32' && process.platform !== 'darwin')
+  // Electron only reports Windows caption button insets for a shown window.
+  const windowsOverlay = process.platform === 'win32' && !isDesktopHeadless()
   await expect(page.locator('html')).toHaveAttribute('data-platform', process.platform)
   const nativeWindow = await application.browserWindow(page)
   const originalBounds = await nativeWindow.evaluate((window) => window.getBounds())
@@ -577,7 +581,7 @@ test('native controls integrate into existing workspace and Settings headers', a
   await expect(page.locator('.header-actions')).toHaveCSS('-webkit-app-region', 'no-drag')
   const header = await page.locator('.workspace-header').boundingBox()
   expect(header?.y).toBe(0)
-  if (process.platform === 'win32') {
+  if (windowsOverlay) {
     const padding = await page
       .locator('.workspace-header')
       .evaluate((element) => parseFloat(getComputedStyle(element).paddingRight))
@@ -615,7 +619,7 @@ test('native controls integrate into existing workspace and Settings headers', a
       '-webkit-app-region',
       'no-drag',
     )
-    if (process.platform === 'win32') {
+    if (windowsOverlay) {
       const safe = await page.locator('.settings-header').evaluate((element) => {
         const style = getComputedStyle(element)
         const button = element.querySelector('button')!.getBoundingClientRect()

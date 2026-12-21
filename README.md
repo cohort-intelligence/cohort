@@ -265,6 +265,9 @@ and [AGENTS.md](./AGENTS.md) before opening a pull request.
 | Electron desktop E2E (after `build`) | `npm run test:desktop`   |
 | Format check (Prettier)              | `npm run format:check`   |
 
+Desktop E2E tests hide app windows by default. To watch them run, use
+`npm run test:desktop -- --headed`.
+
 #### Architecture layers
 
 | Layer                      | Location                                                                     | Responsibility                                                                   |

@@ -191,6 +191,7 @@ beforeEach(() => {
   vi.stubEnv('COHORT_DATA_DIR', undefined)
   vi.stubEnv('COHORT_PROJECT_DIR', undefined)
   vi.stubEnv('COHORT_SKIP_QUIT_CONFIRMATION', undefined)
+  vi.stubEnv('COHORT_TEST_HEADLESS', undefined)
   vi.stubEnv('ELECTRON_RENDERER_URL', undefined)
   mocks.window.isDestroyed.mockReturnValue(false)
   mocks.window.isMinimized.mockReturnValue(false)
@@ -556,6 +557,24 @@ describe('desktop application lifecycle', () => {
     expect(mocks.controller.initialize).toHaveBeenCalledOnce()
     expect(mocks.controller.checkModelConnections).not.toHaveBeenCalled()
   })
+
+  it.each([
+    { dataDirectory: '/cohort-data', headless: true },
+    { dataDirectory: undefined, headless: false },
+  ])(
+    'only honors the headless override with a data directory ($dataDirectory)',
+    async ({ dataDirectory, headless }) => {
+      vi.stubEnv('COHORT_DATA_DIR', dataDirectory)
+      vi.stubEnv('COHORT_TEST_HEADLESS', '1')
+      const actions = await launch()
+      mocks.window.once.mock.calls.find(([event]) => event === 'ready-to-show')?.[1]()
+      actions.show()
+      appEvent('activate')
+      appEvent('second-instance')
+      expect(mocks.window.show).toHaveBeenCalledTimes(headless ? 0 : 4)
+      expect(mocks.window.focus).toHaveBeenCalledTimes(headless ? 0 : 3)
+    },
+  )
 
   it.each([
     { activeWork: true, terminals: 0, skipConfirmation: undefined },

@@ -38,6 +38,7 @@ let shutdown: Promise<void> | null = null
 let quitDecision: Promise<void> | null = null
 
 const dataOverride = process.env.COHORT_DATA_DIR
+const headless = Boolean(dataOverride) && process.env.COHORT_TEST_HEADLESS === '1'
 const skipQuitConfirmation =
   Boolean(dataOverride) && process.env.COHORT_SKIP_QUIT_CONFIRMATION === '1'
 if (dataOverride) app.setPath('userData', dataOverride)
@@ -61,7 +62,7 @@ protectOutput(process.stdout, dataDirectory)
 protectOutput(process.stderr, dataDirectory)
 
 function showWindow(): void {
-  if (!window || window.isDestroyed() || quitting) return
+  if (headless || !window || window.isDestroyed() || quitting) return
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
@@ -225,6 +226,7 @@ if (!app.requestSingleInstanceLock()) {
         ...appearanceOptions(),
         autoHideMenuBar: true,
         webPreferences: {
+          backgroundThrottling: !headless,
           preload: join(here, '../preload/index.cjs'),
           sandbox: true,
           contextIsolation: true,
@@ -242,7 +244,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       nativeTheme.on('updated', updateAppearance)
       window.on('closed', () => nativeTheme.removeListener('updated', updateAppearance))
-      window.once('ready-to-show', () => window?.show())
+      if (!headless) window.once('ready-to-show', () => window?.show())
       window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       window.webContents.on('will-navigate', (event) => event.preventDefault())
       window.webContents.on('will-redirect', (event) => event.preventDefault())
