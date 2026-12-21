@@ -190,6 +190,7 @@ beforeEach(() => {
   mocks.app.requestSingleInstanceLock.mockReturnValue(true)
   vi.stubEnv('COHORT_DATA_DIR', undefined)
   vi.stubEnv('COHORT_PROJECT_DIR', undefined)
+  vi.stubEnv('COHORT_SKIP_QUIT_CONFIRMATION', undefined)
   vi.stubEnv('ELECTRON_RENDERER_URL', undefined)
   mocks.window.isDestroyed.mockReturnValue(false)
   mocks.window.isMinimized.mockReturnValue(false)
@@ -556,19 +557,50 @@ describe('desktop application lifecycle', () => {
     expect(mocks.controller.checkModelConnections).not.toHaveBeenCalled()
   })
 
-  it('shows active-work confirmation when quitting from a hidden window and honors cancellation', async () => {
-    const actions = await launch()
+  it.each([
+    { activeWork: true, terminals: 0, skipConfirmation: undefined },
+    { activeWork: false, terminals: 1, skipConfirmation: '1' },
+  ])(
+    'restores the hidden window and confirms quitting with the default profile ($terminals running terminals)',
+    async ({ activeWork, terminals, skipConfirmation }) => {
+      vi.stubEnv('COHORT_SKIP_QUIT_CONFIRMATION', skipConfirmation)
+      const actions = await launch()
+      mocks.controller.hasActiveWork.mockReturnValue(activeWork)
+      mocks.terminals.runningCount.mockReturnValue(terminals)
+      actions.hide()
+      actions.quit()
+      await vi.waitFor(() => expect(mocks.dialog.showMessageBox).toHaveBeenCalledOnce())
+      expect(mocks.window.show).toHaveBeenCalledOnce()
+      expect(mocks.dialog.showMessageBox.mock.invocationCallOrder[0]!).toBeGreaterThan(
+        mocks.window.show.mock.invocationCallOrder[0]!,
+      )
+      expect(mocks.terminals.shutdown).not.toHaveBeenCalled()
+      expect(mocks.controller.shutdown).not.toHaveBeenCalled()
+      expect(mocks.app.quit).not.toHaveBeenCalled()
+      expect(mocks.tray.destroy).not.toHaveBeenCalled()
+    },
+  )
+
+  it('quits without confirmation in an isolated automation profile and waits for shutdown', async () => {
+    vi.stubEnv('COHORT_DATA_DIR', '/cohort-data')
+    vi.stubEnv('COHORT_SKIP_QUIT_CONFIRMATION', '1')
+    await launch()
     mocks.controller.hasActiveWork.mockReturnValue(true)
-    actions.hide()
-    actions.quit()
-    await vi.waitFor(() => expect(mocks.dialog.showMessageBox).toHaveBeenCalledOnce())
-    expect(mocks.window.show).toHaveBeenCalledOnce()
-    expect(mocks.dialog.showMessageBox.mock.invocationCallOrder[0]!).toBeGreaterThan(
-      mocks.window.show.mock.invocationCallOrder[0]!,
+    mocks.terminals.runningCount.mockReturnValue(1)
+    let finish!: () => void
+    mocks.controller.shutdown.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
     )
-    expect(mocks.controller.shutdown).not.toHaveBeenCalled()
+    expect(appEvent('before-quit').preventDefault).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(mocks.controller.shutdown).toHaveBeenCalledOnce())
+    expect(mocks.terminals.shutdown).toHaveBeenCalledOnce()
+    expect(mocks.dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(mocks.window.show).not.toHaveBeenCalled()
     expect(mocks.app.quit).not.toHaveBeenCalled()
-    expect(mocks.tray.destroy).not.toHaveBeenCalled()
+    finish()
+    await vi.waitFor(() => expect(mocks.app.quit).toHaveBeenCalledOnce())
   })
 
   it('coalesces quit requests, waits for shutdown and destroys the tray only on actual exit', async () => {

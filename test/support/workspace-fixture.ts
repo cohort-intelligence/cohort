@@ -144,6 +144,7 @@ export async function launch(initialProject: string | null = project): Promise<v
   const env = modelAccountEnvironment(home)
   delete env.ELECTRON_RUN_AS_NODE
   delete env.COHORT_PROJECT_DIR
+  env.COHORT_SKIP_QUIT_CONFIRMATION ??= '1'
   const packaged = process.env.COHORT_PACKAGED_APP
   const executable = packaged
     ? process.platform === 'win32'
@@ -159,6 +160,22 @@ export async function launch(initialProject: string | null = project): Promise<v
       ...(initialProject !== null ? { COHORT_PROJECT_DIR: initialProject } : {}),
     },
   })
+  // A stale or previously packaged app may not honor the quit override.
+  await application.evaluate(({ dialog }, quitMessage) => {
+    const showMessageBox = dialog.showMessageBox.bind(dialog)
+    dialog.showMessageBox = async (
+      first: Electron.BaseWindow | Electron.MessageBoxOptions,
+      second?: Electron.MessageBoxOptions,
+    ) => {
+      const parent = 'message' in first ? undefined : first
+      const options = 'message' in first ? first : second
+      if (!options) throw new TypeError('Native message box options are required.')
+      const stop = options.buttons?.indexOf('Stop and quit') ?? -1
+      if (options.type === 'warning' && options.message === quitMessage && stop >= 0)
+        return { response: stop, checkboxChecked: false }
+      return parent ? showMessageBox(parent, options) : showMessageBox(options)
+    }
+  }, `Stop active work and quit ${BRAND.displayName}?`)
   page = await application.firstWindow()
   page.on('pageerror', (error) => rendererErrors.push(error.message))
   page.on('console', (message) => {
@@ -745,12 +762,14 @@ export function setupWorkspaceSuite(): void {
     await launch()
   })
   test.afterAll(async () => {
-    if (
-      application &&
-      application.process().exitCode === null &&
-      application.process().signalCode === null
-    )
-      await application.close()
-    if (directory) await rm(directory, { recursive: true, force: true })
+    try {
+      const child = application?.process()
+      if (child?.exitCode === null && child.signalCode === null) {
+        await application.close()
+        expect(child.exitCode).toBe(0)
+      }
+    } finally {
+      if (directory) await rm(directory, { recursive: true, force: true })
+    }
   })
 }
