@@ -1,11 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { messageEvent, sdk } from '../agents/adapters/copilot/test-support'
+import { messageEvent, sdk, seedCopilotConnection } from '../agents/adapters/copilot/test-support'
 import { makeRepository, temporaryDirectory } from '../../support/project'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import { ProviderStore } from '../../../src/main/providers/store'
 import { SettingsStore } from '../../../src/main/storage/settings-store'
+import { StoragePaths } from '../../../src/main/storage/paths'
 import { testCredentialCipher } from '../../support/credential-cipher'
 
 const controllers: WorkspaceController[] = []
@@ -17,6 +18,7 @@ afterEach(async () => {
 describe('saved Agent settings through the actual invocation pipeline', () => {
   it('saves an Agent model replacement while another Agent still inherits the retired model', async () => {
     const directory = await temporaryDirectory()
+    seedCopilotConnection(new StoragePaths(directory).modelAccount('copilot'))
     const controller = new WorkspaceController(directory)
     controllers.push(controller)
     await controller.initialize()
