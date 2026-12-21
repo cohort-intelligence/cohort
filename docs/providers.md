@@ -114,14 +114,25 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 ## Provider support standard
 
 To qualify as a **supported LLM Provider** in Project mode, a connection and
-harness must verify all three capabilities end to end through cohort's shared
-`ToolAgentRuntime` (including approval and denial):
+harness must verify all four capabilities end to end:
 
-1. **Skills** — load and follow `SKILL.md` instructions and supporting resources
+1. **Project instructions** — automatically discover a root `AGENTS.md` using
+   the Harness's native resolver. Each Harness keeps its own rules about which
+   files to read and in what order. For example, Codex prefers `AGENTS.override.md`
+   to `AGENTS.md`, and Claude Code defaults to its `CLAUDE.md` files when present.
+2. **Skills** — load and follow `SKILL.md` instructions and supporting resources
    assigned to the Agent.
-2. **MCP** — discover and invoke tools from assigned MCP services.
-3. **Project tools** — execute enabled built-in workspace tools (Files, Shell,
+3. **MCP** — discover and invoke tools from assigned MCP services.
+4. **Project tools** — execute enabled built-in workspace tools (Files, Shell,
    project checks) under cohort's permission rules.
+
+Instructions are context, not permission grants. MCP and project tools still go
+through cohort's `ToolAgentRuntime`, including approval and denial. In isolated
+Harnesses, only recognized instruction files from the selected workspace root
+and its standard rule folders are staged. This does not load external imports,
+repository settings or custom discovery manifests. Rules triggered by native
+file operations are not triggered by cohort's tool bridge. Project instruction
+discovery does not apply to Instant, account/catalogue checks or compaction.
 
 Integrations missing verified end-to-end coverage remain labeled **preview**.
 

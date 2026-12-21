@@ -1,9 +1,13 @@
+import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CopilotClient } from '@github/copilot-sdk'
 import { CopilotAccount } from '../../../../../src/main/agents/adapters/copilot/account'
+import { CopilotAdapter } from '../../../../../src/main/agents/adapters/copilot/adapter'
 import { closeCopilotClient } from '../../../../../src/main/agents/adapters/copilot/client'
-import { temporaryDirectory } from '../../../../support/project'
+import { agentRequest } from '../../../../support/agent-runtime'
+import { codexServer } from '../../../../support/codex-server'
+import { temporaryDirectory, testGit } from '../../../../support/project'
 import { modelAccountEnvironment } from '../../../../support/model-account-environment'
 
 describe('bundled Copilot account protocol', () => {
@@ -41,3 +45,29 @@ describe('bundled Copilot account protocol', () => {
     }
   }, 30_000)
 })
+
+it('discovers AGENTS.md only for Project turns through the bundled Copilot runtime', async () => {
+  const directory = await temporaryDirectory()
+  await testGit(directory, 'init', '--quiet')
+  const instructions = 'Fixture Copilot project instructions.'
+  await writeFile(join(directory, 'AGENTS.md'), `${instructions}\n`)
+  const server = await codexServer()
+  const adapter = new CopilotAdapter(join(directory, 'copilot'))
+  const request = agentRequest({
+    directory,
+    agent: {
+      ...agentRequest().agent,
+      model: 'gpt-4.1',
+      provider: { type: 'openai', baseUrl: server.url, wireApi: 'completions' },
+    },
+  })
+  try {
+    await adapter.invoke(request)
+    expect(JSON.stringify(server.requests[0])).not.toContain(instructions)
+    await adapter.invoke({ ...request, discoverProjectInstructions: true })
+    expect(JSON.stringify(server.requests[1])).toContain(instructions)
+  } finally {
+    await adapter.stop()
+    await server.close()
+  }
+}, 60_000)

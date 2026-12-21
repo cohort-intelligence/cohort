@@ -49,6 +49,7 @@ describe('bundled Codex app-server', () => {
       const events: AgentEvent[] = []
       const request = agentRequest({
         directory,
+        discoverProjectInstructions: true,
         agent: {
           ...agentRequest().agent,
           model,
@@ -200,6 +201,43 @@ describe('bundled Codex app-server', () => {
       expect(await readFile(join(nativeHome, 'auth.json'), 'utf8')).toBe(auth)
       expect(await readFile(join(nativeHome, 'config.toml'), 'utf8')).toBe(config)
       await expect(access(sentinel)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await adapter.stop()
+      await server.close()
+    }
+  }, 60_000)
+
+  it('lets the native resolver prefer AGENTS.override.md over AGENTS.md in Project mode', async () => {
+    const directory = await temporaryDirectory()
+    const native = join(directory, 'codex')
+    const server = await codexServer()
+    const adapter = new CodexAdapter(native)
+    const request = agentRequest({
+      directory,
+      discoverProjectInstructions: true,
+      agent: {
+        ...agentRequest().agent,
+        model: 'gpt-5.3-codex',
+        provider: { type: 'openai', baseUrl: server.url, wireApi: 'responses' },
+      },
+    })
+    try {
+      await mkdir(join(directory, '.codex'))
+      await writeFile(join(directory, '.codex', 'config.toml'), 'project_doc_max_bytes = 0')
+      await writeFile(join(directory, 'AGENTS.md'), 'Fixture Codex project instructions.\n')
+      await adapter.invoke(request)
+      expect(JSON.stringify(server.requests[0])).toContain('Fixture Codex project instructions.')
+
+      await writeFile(
+        join(directory, 'AGENTS.override.md'),
+        'Fixture Codex override instructions.\n',
+      )
+      await adapter.invoke(request)
+      const next = JSON.stringify(server.requests[1])
+      expect(next).toContain('Fixture Codex override instructions.')
+      expect(next).not.toContain('Fixture Codex project instructions.')
+      expect(server.requests.map(({ tools }) => tools)).toEqual([[], []])
+      expect(await readdir(native)).toEqual([])
     } finally {
       await adapter.stop()
       await server.close()

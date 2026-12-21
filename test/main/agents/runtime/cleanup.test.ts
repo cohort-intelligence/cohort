@@ -14,6 +14,7 @@ describe('Stale runtime directory cleanup', () => {
     // Stale temporary directories that should be removed
     const stale = [
       join(root, 'claude', 'connection-stale1'),
+      join(root, 'claude', 'instructions-stale1'),
       join(root, 'codex', 'run-stale2'),
       join(root, 'copilot', 'connection-stale3'),
       join(root, 'gemini', 'session-stale4'),

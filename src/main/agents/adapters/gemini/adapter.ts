@@ -199,6 +199,7 @@ export class GeminiAdapter implements AgentRuntime {
         },
         tools.length > 0,
         api,
+        request.discoverProjectInstructions ? request.directory : undefined,
       )
     } catch (error) {
       if (controller.signal.aborted || options.signal?.aborted) throw new InterruptedRun()

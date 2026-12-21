@@ -82,4 +82,7 @@ Optional environment variables:
 - `COHORT_SMOKE_PROVIDER_AUTH=api-key` — use `x-api-key` instead of Bearer token
 
 Each capability is reported separately; any failure keeps the service classified
-as a preview.
+as a preview. Verify native instruction discovery separately with a synthetic
+Project containing only a root `AGENTS.md`. Check that the real Harness delivers
+its content to the model request without including it in the user prompt or
+enabling unassigned tools.

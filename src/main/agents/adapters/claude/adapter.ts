@@ -1,6 +1,6 @@
 import { query, type Options, type Query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { errorMessage } from '../../../../shared/contracts'
 import { untilAborted } from '../../runtime/cancellation'
 import { InterruptedRun } from '../../runtime/errors'
@@ -20,10 +20,33 @@ import {
   formatReplayPrompt,
   MAX_REPLAY_CHARACTERS,
 } from '../../runtime/run-tracker'
+import { stageInstructionWorkspace } from '../instruction-workspace'
 import { ClaudeEvents } from './events'
 import { claudeEffort, claudeEnvironment } from './provider'
 import { claudeTools, COHORT_MCP_SERVER } from './tools'
 import { bundledClaudeExecutable } from './account'
+
+const instructionFiles = [
+  'CLAUDE.md',
+  'CLAUDE.local.md',
+  'AGENTS.md',
+  join('.claude', 'CLAUDE.md'),
+  join('.claude', 'AGENTS.md'),
+]
+const ruleDirectory = join('.claude', 'rules')
+
+function excludeAncestorInstructions(cwd: string): string[] {
+  const exclusions: string[] = []
+  for (let directory = dirname(cwd); ; directory = dirname(directory)) {
+    const pattern = (path: string) =>
+      join(directory, path)
+        .split(sep)
+        .join('/')
+        .replace(/[[\]{}()*?+@!]/g, (character) => `[${character}]`)
+    exclusions.push(...instructionFiles.map(pattern), `${pattern(ruleDirectory)}/**`)
+    if (dirname(directory) === directory) return exclusions
+  }
+}
 
 export type ClaudeQuery = AsyncIterable<SDKMessage> &
   Pick<Query, 'close'> &
@@ -109,6 +132,7 @@ export class ClaudeAdapter implements AgentRuntime {
     let failure: unknown
     let bridge: ReturnType<typeof claudeTools> | undefined
     let configDirectory: string | undefined
+    let instructionDirectory: string | undefined
     try {
       if (request.agent.provider?.type === 'anthropic') {
         await mkdir(this.directory, { recursive: true, mode: 0o700 })
@@ -140,9 +164,24 @@ export class ClaudeAdapter implements AgentRuntime {
         )
       await untilAborted(() => options.validateContext?.(), controller.signal)
       if (controller.signal.aborted) throw new InterruptedRun()
+      if (request.discoverProjectInstructions) {
+        await mkdir(this.directory, { recursive: true, mode: 0o700 })
+        instructionDirectory = await mkdtemp(join(this.directory, 'instructions-'))
+        await stageInstructionWorkspace(
+          request.directory,
+          instructionDirectory,
+          {
+            files: instructionFiles,
+            rules: [ruleDirectory],
+            recursiveRules: true,
+          },
+          controller.signal,
+        )
+        await untilAborted(() => options.validateContext?.(), controller.signal)
+      }
       bridge = claudeTools({ request, options, controller, emit })
       const sdkOptions: Options = {
-        cwd: request.directory,
+        cwd: instructionDirectory ?? request.directory,
         model: request.agent.model ?? undefined,
         effort,
         systemPrompt: request.systemPrompt,
@@ -152,7 +191,7 @@ export class ClaudeAdapter implements AgentRuntime {
         tools: [],
         skills: [],
         plugins: [],
-        settingSources: [],
+        settingSources: instructionDirectory ? ['project', 'local'] : [],
         strictMcpConfig: true,
         permissionMode: 'default',
         persistSession: false,
@@ -167,6 +206,9 @@ export class ClaudeAdapter implements AgentRuntime {
           autoMemoryEnabled: false,
           syncClaudeAiSkills: false,
           syncClaudeAiPlugins: false,
+          ...(instructionDirectory
+            ? { claudeMdExcludes: excludeAncestorInstructions(instructionDirectory) }
+            : {}),
         },
       }
       // Deliberately no SDK resume/continue. cohort owns history; each invocation
@@ -215,9 +257,10 @@ export class ClaudeAdapter implements AgentRuntime {
           .map((entry) => errorMessage(entry.reason))
         if (active.closeError) errors.push(errorMessage(active.closeError))
         if (active.releaseError) errors.push(errorMessage(active.releaseError))
-        if (configDirectory) {
+        for (const directory of [instructionDirectory, configDirectory]) {
+          if (!directory) continue
           try {
-            await rm(configDirectory, {
+            await rm(directory, {
               recursive: true,
               force: true,
               maxRetries: 10,
