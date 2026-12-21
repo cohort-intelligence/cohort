@@ -9,8 +9,8 @@ desktop UI, this guide will help you get started smoothly.
 - Check existing issues and discussions to avoid duplicate work.
 - For significant changes (new Providers/Harnesses, architectural changes, or
   UI workflow changes), open an issue or discussion first to align on design.
-- Review cohort's architecture and durable conventions in
-  [docs/architecture.md](./docs/architecture.md) and [AGENTS.md](./AGENTS.md).
+- Start with [AGENTS.md](./AGENTS.md) for repository-wide rules and read the
+  guides it points to for the areas you will change.
 
 ### Project non-goals
 
@@ -53,7 +53,9 @@ development profile (separate from installed builds). You can also set
 ## Validation and tests
 
 All tests and fixtures live under [test/](./test/), mirroring production
-domains under [src/](./src/).
+domains under [src/](./src/). Vitest uses `*.test.ts`; desktop Playwright uses
+`*.desktop.spec.ts` and runs serially. Prefer existing
+[test fixtures](./test/support/) over another harness.
 
 | Check                                | Command                                        |
 | ------------------------------------ | ---------------------------------------------- |
@@ -66,22 +68,39 @@ domains under [src/](./src/).
 | Code formatting check                | `npm run format:check`                         |
 | Code formatting (Prettier)           | `npm run format`                               |
 
-- On Windows, Playwright file filters are regular expressions (e.g.,
-  `npm run test:desktop -- "reading[.]desktop[.]spec[.]ts"`).
-- Desktop tests run real Electron windows without showing them by default.
-  Use `npm run test:desktop -- --headed` to show the windows while debugging.
-  Playwright screenshots are available in either mode. Assertions about native
-  Windows title-bar insets require headed mode.
 - The desktop test runner sets `COHORT_SKIP_QUIT_CONFIRMATION=1` to skip the
   active-work quit confirmation for instances using a test `COHORT_DATA_DIR`.
   The shared workspace fixture also accepts that specific confirmation on each
   launch of an older build. Quitting still stops active work and saves state normally.
 - Offline tests must never require live API keys, real user profiles, or public
-  network access. Live checks under `test/smoke/` and `npm run eval` are
-  opt-in.
+  network access. Use isolated application data, tool homes and synthetic
+  credentials for native tests. Live checks under `test/smoke/` and `npm run eval`
+  are opt-in.
 - Architecture boundary tests in [test/architecture.test.ts](./test/architecture.test.ts)
   enforce layer isolation (main / preload / renderer / shared) and SDK adapter
   boundaries.
+
+### Desktop acceptance
+
+- Build first and run the relevant desktop regression or screenshot capture in
+  the runner's default headless mode. Playwright file filters are regular
+  expressions; on Windows use a filename pattern such as
+  `npm run test:desktop -- "reading[.]desktop[.]spec[.]ts"` rather than a path.
+  Add `--headed` when a visible window is needed, including assertions about
+  native Windows title-bar insets.
+- For structural UI changes, check retained drafts and DOM state, scroll and
+  unread state, focus, pending operations, narrow widths, and Light and Dark
+  themes. For transcript comparisons, use matching fixtures and viewport sizes;
+  confirm the applied theme after fixture updates and that changed details are
+  visible above the composer.
+- After UI changes, capture the feature in the running app with existing
+  Electron/Playwright tooling and isolated sample data. If a workflow changed,
+  walk through it end to end and capture every user-visible step, not
+  just the final state. Cover the changed states and relevant themes and window
+  sizes. Use real UI captures, not generated mockups, and keep images in session
+  artifacts rather than the repository unless requested. Provide screenshots or
+  clickable links in step order in the final response without waiting for a
+  separate request. Screenshots supplement, not replace, validation.
 
 ## Pull request guidelines
 
@@ -89,9 +108,13 @@ domains under [src/](./src/).
 2. Add focused tests covering new or fixed behavior (including edge cases).
 3. Update relevant documentation under [docs/](./docs/) or [README.md](./README.md)
    when user-facing behavior changes.
-4. For UI changes, verify both **Light** and **Dark** themes, narrow window
-   widths, keyboard/focus behavior, and attach before/after screenshots to your
-   PR description.
+4. For PRs that add or change user-visible UI, verify both **Light** and **Dark**
+   themes, narrow window widths, and keyboard/focus behavior. Attach screenshots
+   or an interaction GIF from the running app in the PR's
+   [UI evidence section](./.github/PULL_REQUEST_TEMPLATE.md#ui-evidence). Show
+   before/after where applicable and cover changed workflows end to end as
+   described in [Desktop acceptance](#desktop-acceptance). Mark the section
+   `N/A` only if the PR does not change the UI.
 5. Format changed files with Prettier (`npm run format`) without unrelated
    formatting churn.
 6. Ensure `npm run typecheck`, relevant `npm test` suites, and `npm run build`
