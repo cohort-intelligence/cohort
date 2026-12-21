@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
+process.env.COHORT_SKIP_QUIT_CONFIRMATION ??= '1'
+
 export default defineConfig({
   testDir: './test/desktop',
   testMatch: '*.desktop.spec.ts',

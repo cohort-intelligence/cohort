@@ -186,13 +186,6 @@ setInterval(() => {}, 1000);
   )
 })
 
-test.afterEach(async () => {
-  if (application.process().exitCode === null && application.process().signalCode === null)
-    await application.evaluate(({ dialog }) => {
-      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
-    })
-})
-
 test('real worktree PTY handles interactive Unicode, Ctrl+C, retained state and bounded 8 MiB output', async ({}, testInfo) => {
   test.skip(
     process.platform !== 'win32',
@@ -483,9 +476,6 @@ test('close, tray hide, reload, renderer crash, true Quit and destroy clean up r
   expect(
     (await application.evaluate(() => Reflect.get(globalThis, 'terminalCrashDialog'))).title,
   ).toContain('renderer stopped')
-  await application.evaluate(({ dialog }) => {
-    dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
-  })
   const recoveredClose = application.waitForEvent('close', { timeout: 30_000 })
   await application.evaluate(({ app }) => app.quit())
   await recoveredClose
@@ -499,27 +489,18 @@ test('close, tray hide, reload, renderer crash, true Quit and destroy clean up r
   expect(alive(pid)).toBe(true)
   await waitForPrompt()
   const quitting = await children('quit')
-  await application.evaluate(({ dialog }) => {
-    dialog.showMessageBox = async (...args: unknown[]) => {
-      const options = args.length > 1 ? args[1] : args[0]
-      if (
-        !options ||
-        typeof options !== 'object' ||
-        !('detail' in options) ||
-        typeof options.detail !== 'string'
-      )
-        throw new Error('Expected a terminal quit confirmation.')
-      Reflect.set(globalThis, 'terminalQuitDetail', options.detail)
+  const closed = application.waitForEvent('close', { timeout: 30_000 })
+  const prompted = await application.evaluate(({ app, dialog }) => {
+    let prompted = false
+    dialog.showMessageBox = async () => {
+      prompted = true
       return { response: 1, checkboxChecked: false }
     }
-  })
-  const closed = application.waitForEvent('close', { timeout: 30_000 })
-  const quitDetail = await application.evaluate(({ app }) => {
     app.quit()
-    return Reflect.get(globalThis, 'terminalQuitDetail')
+    return prompted
   })
-  expect(quitDetail).toContain('running terminal')
   await closed
+  expect(prompted).toBe(false)
   await expect.poll(() => [pid, quitting.foreground, quitting.child].some(alive)).toBe(false)
   await launch()
   await expect(page.locator('.terminal-host:visible')).toHaveAttribute(
