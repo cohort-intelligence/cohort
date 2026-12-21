@@ -1,5 +1,6 @@
 import type { ExecutionUsage } from '../../../../shared/contracts/runtime'
 import type { McpIssue } from '../../../../shared/conversation-plugins'
+import type { ToolAuthorizationSource } from '../../../../shared/tool-settings'
 
 export type AgentEvent =
   | { type: 'runtime_activity' }
@@ -16,6 +17,7 @@ export type AgentEvent =
       detail: string
       toolArguments?: string
       toolResult?: string
+      toolAuthorization?: ToolAuthorizationSource
       mcpIssue?: McpIssue
       status: 'running' | 'complete' | 'failed' | 'denied'
     }

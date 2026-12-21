@@ -44,14 +44,14 @@ export class ToolExecutable extends Executable<ToolInput, ToolResult, ToolExecut
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
     const invocation = context.invocation
+    const authorization = tool.permissionHandledByTool
+      ? true
+      : await this.permissions.authorize(tool, args, run, {
+          required: run.approvalRequired?.has(tool.id),
+          toolCallId: invocation.toolCallId,
+        })
     let result: ToolResult
-    if (
-      !tool.permissionHandledByTool &&
-      !(await this.permissions.authorize(tool, args, run, {
-        required: run.approvalRequired?.has(tool.id),
-        toolCallId: invocation.toolCallId,
-      }))
-    ) {
+    if (!authorization) {
       result = {
         type: 'tool_result',
         status: 'denied',
@@ -69,6 +69,7 @@ export class ToolExecutable extends Executable<ToolInput, ToolResult, ToolExecut
           tool.name === HOST_TOOL.proposePluginSetup
             ? '(Review in the setup card.)'
             : toolActivityPreview(args ?? {}),
+        ...(typeof authorization === 'string' ? { toolAuthorization: authorization } : {}),
       })
       const value = tool.execute
         ? await tool.execute(args, context)

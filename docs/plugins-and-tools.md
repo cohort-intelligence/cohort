@@ -121,6 +121,10 @@ Repository > Agent Team > Tool permissions**:
   permits enabled tools with any arguments (including newly discovered tools)
   while still enforcing `deny`, Agent-disabled tools, and explicit user
   questions. Team tool/Plugin changes reset **Allow all** back to **Manual**.
+- **Tool activity:** Existing permissions no longer add a separate approval
+  message for each call. Expand a managed tool row to see its recorded
+  authorization source separately from the result. Requests that need your
+  decision still appear in the approval queue.
 - **Shell grants cover all commands and arguments** within their granted scope.
   Revoke individual grants, reset a discussion, or revoke project-wide grants at
   any time from the permission mode control.

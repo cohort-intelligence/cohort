@@ -165,10 +165,20 @@ describe('Tool permission modes', () => {
     vi.mocked(context.ask!).mockResolvedValue({ approved: true, answer: '', scope: 'project' })
     const tool = fixtureTool({ defaultPermission: 'ask' })
     await runtime.wrap(tool, context)!.handler!({}, invocation())
+    vi.mocked(context.activity).mockClear()
     const restarted = new ToolRuntime(results, new ToolGrantStore(paths))
     const other = { ...context, sessionId: toolSessionId('project', 'another-discussion') }
     await restarted.wrap(tool, other)!.handler!({ afterRestart: true }, invocation())
     expect(context.ask).toHaveBeenCalledOnce()
+    expect(context.activity).toHaveBeenCalledTimes(2)
+    expect(context.activity).toHaveBeenNthCalledWith(
+      1,
+      'managed:call',
+      tool.id,
+      '',
+      'running',
+      expect.objectContaining({ toolAuthorization: 'project' }),
+    )
     const changed = { ...tool, identity: 'changed-provider' }
     await restarted.wrap(changed, other)!.handler!({}, invocation())
     expect(context.ask).toHaveBeenCalledTimes(2)
@@ -189,11 +199,22 @@ describe('Tool permission modes', () => {
     await grants.setMode(context.sessionId, 'allow_all')
     await wrapped.handler!({}, invocation())
     expect(context.ask).not.toHaveBeenCalled()
-    expect(context.activity).toHaveBeenCalledWith(
-      expect.any(String),
-      `Tool authorized: ${tool.id}`,
-      expect.stringContaining('Allow all'),
+    expect(context.activity).toHaveBeenCalledTimes(2)
+    expect(context.activity).toHaveBeenNthCalledWith(
+      1,
+      'managed:call',
+      tool.id,
+      '',
+      'running',
+      expect.objectContaining({ toolAuthorization: 'allow_all' }),
+    )
+    expect(context.activity).toHaveBeenNthCalledWith(
+      2,
+      'managed:call',
+      tool.id,
+      '',
       'complete',
+      expect.objectContaining({ toolResult: expect.any(String) }),
     )
     context.permissions[tool.id] = 'deny'
     expect(await wrapped.handler!({}, invocation())).toMatchObject({ status: 'denied' })
@@ -233,7 +254,7 @@ describe('Tool permission modes', () => {
 
   it('uses a matching SDK preflight approval only for the exact tool call and arguments', async () => {
     const { runtime, context } = await toolFixture()
-    context.approvedCalls = new Set()
+    context.approvedCalls = new Map()
     vi.mocked(context.ask!).mockResolvedValue({ approved: true, answer: '', scope: 'once' })
     const tool = fixtureTool({ defaultPermission: 'ask' })
     await runtime.authorize(tool, { exact: true }, context, {
@@ -245,6 +266,47 @@ describe('Tool permission modes', () => {
     expect(context.ask).toHaveBeenCalledOnce()
     await runtime.wrap(tool, context)!.handler!({ different: true }, invocation())
     expect(context.ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('carries policy authorization from preflight to a failed tool call without creating a completion record', async () => {
+    const { runtime, context } = await toolFixture()
+    context.approvedCalls = new Map()
+    const tool = fixtureTool({
+      handler: async () => {
+        throw new Error('Lookup failed')
+      },
+    })
+    context.permissions[tool.id] = 'auto'
+    const args = { query: 'example' }
+    await expect(
+      runtime.authorize(tool, args, context, {
+        required: true,
+        preflight: true,
+        toolCallId: 'call',
+      }),
+    ).resolves.toBe(true)
+    expect(context.activity).not.toHaveBeenCalled()
+    expect(await runtime.wrap(tool, context)!.handler!(args, invocation())).toMatchObject({
+      status: 'error',
+    })
+    expect(context.ask).not.toHaveBeenCalled()
+    expect(context.activity).toHaveBeenCalledTimes(2)
+    expect(context.activity).toHaveBeenNthCalledWith(
+      1,
+      'managed:call',
+      tool.id,
+      '',
+      'running',
+      expect.objectContaining({ toolAuthorization: 'auto' }),
+    )
+    expect(context.activity).toHaveBeenNthCalledWith(
+      2,
+      'managed:call',
+      tool.id,
+      '',
+      'failed',
+      expect.objectContaining({ toolResult: expect.stringContaining('Lookup failed') }),
+    )
   })
 
   it('releases managed tool requests after Allow all without answering questions or unmanaged runtime permissions', async () => {

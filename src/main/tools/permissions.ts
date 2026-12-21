@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import type { ApprovalAnswer } from '../../shared/contracts'
 import {
   TOOL_PERMISSION,
@@ -7,7 +7,7 @@ import {
 } from '../../shared/tool-settings'
 import { InterruptedRun } from '../agents/runtime/errors'
 import { toolProjectId } from '../storage/paths'
-import type { ManagedTool, ToolRunContext } from './interfaces'
+import type { ManagedTool, ToolAllowance, ToolRunContext } from './interfaces'
 import type { ToolGrantStore } from './storage/grants'
 import { redactToolText, serializeToolValue } from './errors'
 import { HOST_TOOL } from '../../shared/host-tool-names'
@@ -36,14 +36,14 @@ export class ToolPermissions {
   async authorize(
     tool: ManagedTool,
     args: unknown,
-    context: ToolRunContext,
+    context: Omit<ToolRunContext, 'activity'>,
     options: {
       required?: boolean
       preflight?: boolean
       toolCallId?: string
       prompt?: { title: string; detail: string }
     } = {},
-  ): Promise<boolean> {
+  ): Promise<ToolAllowance | false> {
     const effectiveMode = () =>
       context.permissions[tool.id] ??
       (options.required ? TOOL_PERMISSION.ask : tool.defaultPermission)
@@ -57,9 +57,10 @@ export class ToolPermissions {
     const callKey =
       options.toolCallId &&
       JSON.stringify([options.toolCallId, tool.id, identity, serializeToolValue(args)])
-    if (callKey && context.approvedCalls?.has(callKey)) {
-      if (!options.preflight) context.approvedCalls.delete(callKey)
-      return true
+    const preapproved = callKey ? context.approvedCalls?.get(callKey) : undefined
+    if (callKey && preapproved) {
+      if (!options.preflight) context.approvedCalls?.delete(callKey)
+      return preapproved
     }
     const readPolicy = async () => {
       const [discussion, project] = await Promise.all([
@@ -78,22 +79,17 @@ export class ToolPermissions {
       if (effectiveMode() === TOOL_PERMISSION.auto) return 'auto'
       return undefined
     }
-    const rememberCall = () => {
-      if (options.preflight && callKey) context.approvedCalls?.add(callKey)
+    const rememberCall = (allowance: ToolAllowance) => {
+      if (options.preflight && callKey) context.approvedCalls?.set(callKey, allowance)
     }
     const state = await readPolicy()
     const allowedBy = source(state)
     if (allowedBy) {
       if (context.signal.aborted) throw new InterruptedRun()
-      if (allowedBy !== 'auto' || context.permissions[tool.id] === 'auto')
-        context.activity(
-          `permission:${randomUUID()}`,
-          `Tool authorized: ${tool.id}`,
-          `Allowed by ${allowedBy === 'allow_all' ? 'Allow all for this discussion' : allowedBy === 'auto' ? 'the configured Auto rule' : `a saved ${allowedBy} grant`}. Authorization does not establish execution success.`,
-          'complete',
-        )
-      rememberCall()
-      return true
+      const allowance =
+        allowedBy === 'auto' && context.permissions[tool.id] !== 'auto' ? true : allowedBy
+      rememberCall(allowance)
+      return allowance
     }
     if (!context.ask) return false
     const key = JSON.stringify([context.sessionId, tool.id, identity, state.discussion.revision])
@@ -191,7 +187,7 @@ export class ToolPermissions {
       const answer = committed ?? (await resolve(response))
       if (!answer.approved) return false
       validate()
-      rememberCall()
+      rememberCall(true)
       return true
     })()
     if (mode === TOOL_PERMISSION.askOnce) this.pending.set(key, permission)

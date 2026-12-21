@@ -10,6 +10,12 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Fixed
+
+- Tool calls already permitted by **Allow all**, saved grants, or a configured
+  Auto rule no longer add an approval message to the conversation. Expand the
+  tool row to see the recorded authorization source and the actual result.
+
 ## [0.0.4] - 2026-12-21
 
 ### Added
