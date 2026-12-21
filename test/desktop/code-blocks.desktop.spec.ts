@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { join } from 'node:path'
 import type { Message } from '../../src/shared/contracts'
+import { personalProject } from '../../src/shared/personal'
 import { setAppearance } from '../support/settings'
 import {
   application,
+  directory,
   fixtureWindow,
   interactionState,
   page,
@@ -265,6 +268,228 @@ test('conversation code blocks highlight by language, copy exact code with statu
     })
     expect(narrowBounds.blockRight).toBeLessThanOrEqual(narrowBounds.containerRight + 1)
     await capture('03-code-blocks-narrow-light')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('Mermaid previews render locally after streaming and keep the original source available', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Preview a delivery workflow'
+
+  const flowchart = [
+    'flowchart LR',
+    '  A["接收请求"] --> B["检查本地文件"]',
+    '  B --> C["显示预览"]',
+  ].join('\n')
+  const sequence = [
+    'sequenceDiagram',
+    '  participant U as 用户',
+    '  participant C as cohort',
+    '  U->>C: 发送图表源码',
+    '  C-->>U: 显示本地预览',
+  ].join('\n')
+  const fenced = (lead: string, source: string) => `${lead}\n\n\`\`\`mermaid\n${source}\n\`\`\``
+  const reply: Message = {
+    id: 'mermaid-reply',
+    role: 'assistant',
+    memberId: topic.memberId,
+    content: fenced('Here is the local preview workflow:', flowchart),
+    status: 'streaming',
+    createdAt: 2,
+  }
+  topic.messages = [
+    {
+      id: 'mermaid-user',
+      role: 'user',
+      memberId: null,
+      recipientId: topic.memberId,
+      inputSource: 'user',
+      content: 'Show me how cohort previews a Mermaid diagram.',
+      status: 'complete',
+      createdAt: 1,
+    },
+    reply,
+  ]
+
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'dark')
+    await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'dark')
+    const update = async () => {
+      state.settings = (await fixture.evaluate(() => window.cohort.bootstrap())).settings
+      await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    }
+    const block = fixture.locator('[data-timeline-id="mermaid-reply"] [data-language="mermaid"]')
+    const source = block.locator('.markdown-code-source')
+    const diagram = block.getByRole('img', { name: 'Mermaid diagram' })
+    const diagramButton = block.getByRole('button', { name: 'Diagram', exact: true })
+    const sourceButton = block.getByRole('button', { name: 'Source', exact: true })
+    const capture = async (name: string, beforeScreenshot?: () => Promise<void>) => {
+      await block.scrollIntoViewIfNeeded()
+      const bounds = await block.boundingBox()
+      const dock = await fixture.locator('.conversation-dock').boundingBox()
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(dock!.y + 1)
+      await beforeScreenshot?.()
+      await fixture.screenshot({
+        path: test.info().outputPath(`${name}.png`),
+        animations: 'disabled',
+        scale: 'css',
+      })
+    }
+    const diagramSource = async () => {
+      await expect(diagram).toBeVisible()
+      await expect
+        .poll(() =>
+          diagram.evaluate((image) => image instanceof HTMLImageElement && image.naturalWidth),
+        )
+        .toBeGreaterThan(0)
+      const src = (await diagram.getAttribute('src'))!
+      expect(src).toMatch(/^data:image\/svg\+xml,/)
+      return decodeURIComponent(src.slice(src.indexOf(',') + 1))
+    }
+
+    await expect(source).toBeVisible()
+    await expect(source).toHaveText(flowchart)
+    await expect(diagramButton).toBeDisabled()
+    await expect(diagram).toHaveCount(0)
+    await capture('01-mermaid-streaming')
+
+    reply.status = 'complete'
+    await update()
+    const darkSvg = await diagramSource()
+    expect(darkSvg).toContain('检查本地文件')
+    await expect(source).toBeHidden()
+    await capture('02-mermaid-diagram-dark')
+
+    const copy = block.getByRole('button', { name: 'Copy Mermaid source' })
+    await copy.click()
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'copies')())).toEqual([
+      flowchart,
+    ])
+    await sourceButton.press('Enter')
+    await expect(sourceButton).toHaveAttribute('aria-pressed', 'true')
+    await expect(source).toBeVisible()
+    await expect(source).toHaveText(flowchart)
+    await expect(diagram).toBeHidden()
+    await capture('03-mermaid-source-copied', async () => {
+      await copy.click()
+      await expect(block.locator('.markdown-code-copy-status')).toHaveText(/Copied/)
+    })
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'copies')())).toEqual([
+      flowchart,
+      flowchart,
+    ])
+
+    await diagramButton.press('Enter')
+    await setAppearance(fixture, 'light')
+    await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect.poll(diagramSource).not.toBe(darkSvg)
+    await capture('04-mermaid-diagram-light')
+
+    reply.content = fenced('The same workflow as a sequence diagram:', sequence)
+    await update()
+    const nativeWindow = await application.browserWindow(fixture)
+    await nativeWindow.evaluate((window) => window.setSize(900, 620))
+    await nativeWindow.dispose()
+    await waitForMinimumViewport(fixture)
+    expect(await diagramSource()).toContain('发送图表源码')
+    const narrow = await block.evaluate((element) => {
+      const image = element.querySelector('img')!
+      const view = element.querySelector('.markdown-mermaid-diagram')!
+      return { imageWidth: image.clientWidth, viewWidth: view.clientWidth }
+    })
+    expect(narrow.imageWidth).toBeLessThanOrEqual(narrow.viewWidth)
+    await capture('05-mermaid-sequence-narrow')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('Mermaid keeps invalid or oversized source and does not activate external diagram assets', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const personal = personalProject(join(directory, 'mermaid-instant'))
+  state.personal = personal
+  state.activeProjectId = null
+  const topic = {
+    ...state.discussions[0]!,
+    projectId: personal.id,
+    memberId: personal.team.members[0]!.id,
+    title: 'Inspect a Mermaid preview error',
+  }
+  state.discussions = [topic]
+
+  const invalid = 'flowchart LR\n  A[Missing closing bracket --> B'
+  const oversized = 'flowchart LR\n  A --> B\n%% '.padEnd(16_001, 'x')
+  const offline = [
+    'flowchart LR',
+    '  A@{ img: "https://mermaid-preview.invalid/icon.png", label: "Local preview" }',
+    '  A --> B[Done]',
+    '  click B "https://mermaid-preview.invalid/more"',
+    '%% ',
+  ]
+    .join('\n')
+    .padEnd(16_000, 'x')
+  const reply: Message = {
+    id: 'mermaid-errors',
+    role: 'assistant',
+    memberId: topic.memberId,
+    content: `This diagram is incomplete:\n\n\`\`\`mermaid\n${invalid}\n\`\`\``,
+    status: 'complete',
+    createdAt: 1,
+  }
+  topic.messages = [reply]
+
+  const fixture = await fixtureWindow(state)
+  try {
+    await fixture
+      .getByRole('navigation', { name: 'Instant conversations', exact: true })
+      .getByRole('button', { name: topic.title, exact: true })
+      .click()
+    const requests: string[] = []
+    await fixture.route('https://mermaid-preview.invalid/**', (route) => {
+      requests.push(route.request().url())
+      return route.abort()
+    })
+    const update = async (source: string) => {
+      reply.content = `Diagram preview:\n\n\`\`\`mermaid\n${source}\n\`\`\``
+      await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    }
+    const block = fixture.locator('[data-timeline-id="mermaid-errors"] [data-language="mermaid"]')
+    const source = block.locator('.markdown-code-source')
+    await expect(
+      block.getByText('Check the Mermaid syntax to preview this diagram. Showing source.'),
+    ).toBeVisible()
+    await expect(source).toBeVisible()
+    await expect(source).toHaveText(invalid)
+    await fixture.screenshot({
+      path: test.info().outputPath('06-mermaid-syntax-fallback.png'),
+      scale: 'css',
+    })
+
+    await update(oversized)
+    await expect(block.getByText(/limited to 16,000 characters/)).toBeVisible()
+    await expect(source).toHaveText(oversized)
+    await expect(block.getByRole('img')).toHaveCount(0)
+
+    await update(offline)
+    const image = block.getByRole('img', { name: 'Mermaid diagram' })
+    await expect(image).toBeVisible()
+    await image.evaluate((element: HTMLImageElement) => element.decode())
+    const src = (await image.getAttribute('src'))!
+    expect(decodeURIComponent(src)).not.toContain('mermaid-preview.invalid')
+    expect(requests).toEqual([])
+
+    await update('flowchart LR\n  A[Check source] --> B[Render locally]')
+    await expect
+      .poll(async () => decodeURIComponent((await image.getAttribute('src')) ?? ''))
+      .toContain('Check source')
+    await image.evaluate((element: HTMLImageElement) => element.decode())
+    await fixture.screenshot({
+      path: test.info().outputPath('07-mermaid-instant-preview.png'),
+      scale: 'css',
+    })
   } finally {
     await fixture.close()
   }

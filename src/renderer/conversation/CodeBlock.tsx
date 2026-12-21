@@ -20,6 +20,7 @@ import {
   registerCodeCopySource,
   unregisterCodeCopySource,
 } from './code-copy'
+import { useMermaidPreview, type MermaidPreview } from './useMermaidPreview'
 
 const STREAMING_HIGHLIGHT_DELAY_MS = 120
 
@@ -52,9 +53,15 @@ interface CodeBlockProps {
   language?: string
   code: string
   streaming: boolean
+  mermaid?: MermaidPreview
 }
 
-export const CodeBlock = memo(function CodeBlock({ language, code, streaming }: CodeBlockProps) {
+export const CodeBlock = memo(function CodeBlock({
+  language,
+  code,
+  streaming,
+  mermaid,
+}: CodeBlockProps) {
   const codeId = useId()
   const codeRef = useRef<HTMLElement | null>(null)
   const syntax = useMemo(() => codeFenceSyntax(language), [language])
@@ -72,6 +79,17 @@ export const CodeBlock = memo(function CodeBlock({ language, code, streaming }: 
     code: string
     nodes: HighlightNode[]
   } | null>(null)
+  const [sourceSelected, setSourceSelected] = useState(false)
+  const [failedDiagram, setFailedDiagram] = useState<string | null>(null)
+
+  const diagram = mermaid?.kind === 'diagram' && mermaid.src !== failedDiagram ? mermaid : null
+  const showDiagram = diagram !== null && !sourceSelected
+  const previewMessage =
+    mermaid?.kind === 'error'
+      ? mermaid.message
+      : mermaid?.kind === 'diagram' && !diagram
+        ? 'Mermaid preview could not be displayed.'
+        : null
 
   useEffect(() => {
     const element = codeRef.current
@@ -109,19 +127,39 @@ export const CodeBlock = memo(function CodeBlock({ language, code, streaming }: 
     (highlighted && highlighted.grammar === grammar && highlighted.code === code
       ? highlighted.nodes
       : null)
-  const copyLabel = syntax?.label ? `Copy ${syntax.label} code` : 'Copy code'
+  const label = mermaid ? 'Mermaid' : syntax?.label
+  const copyLabel = mermaid ? 'Copy Mermaid source' : label ? `Copy ${label} code` : 'Copy code'
 
-  const showHeader = Boolean(syntax?.label || code.length > 0)
+  const showHeader = Boolean(label || code.length > 0)
 
   return (
     <div
       className="markdown-code-block"
-      data-language={grammar ?? undefined}
+      data-language={mermaid ? 'mermaid' : (grammar ?? undefined)}
       data-highlighted={Boolean(nodes)}
     >
       {showHeader && (
         <div className="markdown-code-header">
-          {syntax?.label && <span className="markdown-code-language">{syntax.label}</span>}
+          {label && <span className="markdown-code-language">{label}</span>}
+          {mermaid && (
+            <div className="markdown-mermaid-views" role="group" aria-label="Mermaid view">
+              <button
+                type="button"
+                aria-pressed={showDiagram}
+                disabled={!diagram}
+                onClick={() => setSourceSelected(false)}
+              >
+                Diagram
+              </button>
+              <button
+                type="button"
+                aria-pressed={!showDiagram}
+                onClick={() => setSourceSelected(true)}
+              >
+                Source
+              </button>
+            </div>
+          )}
           {code.length > 0 && (
             <span className="markdown-code-copy">
               <span className="markdown-code-copy-status" role="status" />
@@ -147,7 +185,32 @@ export const CodeBlock = memo(function CodeBlock({ language, code, streaming }: 
           )}
         </div>
       )}
-      <pre className="markdown-code-pre" tabIndex={0}>
+      {previewMessage ? (
+        <div className="markdown-mermaid-status" role="status" data-error>
+          {previewMessage} Showing source.
+        </div>
+      ) : mermaid?.kind === 'loading' ? (
+        <div className="markdown-mermaid-status" role="status">
+          Rendering diagram...
+        </div>
+      ) : null}
+      {diagram && (
+        <div className="markdown-mermaid-diagram" hidden={!showDiagram}>
+          <img
+            src={diagram.src}
+            alt="Mermaid diagram"
+            width={diagram.width}
+            height={diagram.height}
+            onError={() => setFailedDiagram(diagram.src)}
+          />
+        </div>
+      )}
+      <pre
+        className="markdown-code-pre"
+        tabIndex={0}
+        hidden={showDiagram}
+        onFocus={mermaid ? () => setSourceSelected(true) : undefined}
+      >
         <code id={codeId} ref={codeRef} className="markdown-code-source">
           {nodes ? renderHighlightTokens(nodes) : code}
         </code>
@@ -156,9 +219,16 @@ export const CodeBlock = memo(function CodeBlock({ language, code, streaming }: 
   )
 })
 
+function MermaidCodeBlock({ code, streaming }: Pick<CodeBlockProps, 'code' | 'streaming'>) {
+  const preview = useMermaidPreview(code, streaming)
+  return <CodeBlock code={code} streaming={streaming} mermaid={preview} />
+}
+
 export function MarkdownCodePre({ children, ...rest }: ComponentPropsWithoutRef<'pre'>) {
   const streaming = useContext(MarkdownStreamingContext)
   const block = extractCodeBlock(children)
   if (!block) return <pre {...rest}>{children}</pre>
+  if (block.language?.toLowerCase() === 'language-mermaid')
+    return <MermaidCodeBlock code={block.code} streaming={streaming} />
   return <CodeBlock language={block.language} code={block.code} streaming={streaming} />
 }

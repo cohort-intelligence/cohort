@@ -426,6 +426,47 @@
   display: block;
   min-inline-size: max-content;
 }
+.markdown-mermaid-views {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.markdown-mermaid-views + .markdown-code-copy {
+  margin-inline-start: 0;
+}
+.markdown-mermaid-views > button {
+  min-block-size: 26px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+.markdown-mermaid-views > button:is(:hover:not(:disabled), [aria-pressed='true']) {
+  background: var(--hover);
+  color: var(--text);
+}
+.markdown-mermaid-status {
+  padding: 8px 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.markdown-mermaid-status[data-error] {
+  color: var(--error-text);
+}
+.markdown-mermaid-diagram {
+  padding: 12px;
+}
+.markdown-mermaid-diagram > img {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-block-size: max(72px, 70cqb);
+  object-fit: contain;
+  margin-inline: auto;
+}
 .markdown table {
   border-collapse: collapse;
   width: 100%;
