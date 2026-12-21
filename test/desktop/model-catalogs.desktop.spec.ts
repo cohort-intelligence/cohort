@@ -1,7 +1,11 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, type Locator } from '@playwright/test'
 import { test } from '../support/feedback-test'
 import { feedbackState } from '../support/feedback'
 import { openSettings, openTeamSettings, setAppearance } from '../support/settings'
+import { SettingsStore } from '../../src/main/storage/settings-store'
 import { teamSchema } from '../../src/shared/contracts'
 import { initialModelConnections } from '../../src/shared/model-connections'
 
@@ -322,4 +326,96 @@ test('an unavailable saved model is not replaced or autosaved and only a real ca
     .toBe('codex-first')
   await expect(model.locator('option[value="retired-model"]')).toHaveCount(0)
   await expect(model).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+test('the composer saves a replacement without changing another Agent on the retired model', async ({
+  application,
+  directory,
+}, info) => {
+  const source = join(directory, 'project')
+  const retirementMarker = join(directory, 'retire-model')
+  await mkdir(source)
+  await application.evaluate(
+    ({ dialog }, { source, retirementMarker, sdkPath }) => {
+      const { createRequire } = process.getBuiltinModule('node:module')!
+      const { existsSync } = process.getBuiltinModule('node:fs')!
+      const { CopilotClient }: typeof import('@github/copilot-sdk') =
+        createRequire(sdkPath)(sdkPath)
+      CopilotClient.prototype.start = async () => {}
+      CopilotClient.prototype.stop = async () => []
+      CopilotClient.prototype.getAuthStatus = async () => ({ isAuthenticated: true })
+      CopilotClient.prototype.listModels = async () =>
+        [
+          { id: 'retired-model', name: 'Retired model' },
+          { id: 'replacement-model', name: 'Replacement model' },
+        ]
+          .filter((model) => model.id !== 'retired-model' || !existsSync(retirementMarker))
+          .map((model) => ({
+            ...model,
+            capabilities: {
+              supports: { vision: false, reasoningEffort: false },
+              limits: { max_context_window_tokens: 32_000 },
+            },
+          }))
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] })
+    },
+    {
+      source,
+      retirementMarker,
+      sdkPath: fileURLToPath(import.meta.resolve('@github/copilot-sdk')),
+    },
+  )
+
+  const page = await application.firstWindow()
+  const opened = await page.evaluate(() => window.cohort.openProject())
+  const project = opened.projects[0]!
+  const team = project.team
+  team.defaults.model = 'retired-model'
+  team.members.push({
+    id: 'reviewer',
+    name: 'Reviewer',
+    role: 'reviewer',
+    prompt: 'Review independently.',
+    model: null,
+    plugins: [],
+  })
+  await page.evaluate(
+    async ({ projectId, team }) => {
+      await window.cohort.listProviderModels({ type: 'copilot' })
+      await window.cohort.command({ type: 'save-team', projectId, team })
+    },
+    { projectId: project.id, team },
+  )
+  await page
+    .locator('.sidebar')
+    .getByRole('button', { name: 'New discussion', exact: true })
+    .click()
+  const runtime = page.getByRole('button', { name: 'Configure model for Coordinator', exact: true })
+  const settings = page.getByRole('dialog', { name: 'Agent settings', exact: true })
+  const model = settings.getByRole('combobox', { name: 'Model', exact: true })
+  await runtime.click()
+  await expect(model).toHaveValue('retired-model')
+  await writeFile(retirementMarker, '')
+  await settings.getByRole('button', { name: 'Refresh models', exact: true }).click()
+  await expect(model).toHaveAttribute('aria-invalid', 'true')
+  await expect(settings.getByRole('alert')).toHaveText(/This model is no longer available/)
+  expect(await available(model)).toEqual(['replacement-model'])
+  await page.screenshot({ path: info.outputPath('01-unavailable-model.png'), scale: 'css' })
+
+  await model.selectOption('replacement-model')
+  await expect(runtime).toHaveAccessibleDescription(/Replacement model/)
+  await expect(settings.getByRole('alert')).toHaveCount(0)
+  const { team: saved } = await new SettingsStore(join(directory, 'data')).repository(project.id)
+  expect(saved).toEqual({
+    ...team,
+    members: [
+      { ...team.members[0], model: 'replacement-model', reasoningEffort: null },
+      team.members[1],
+    ],
+  })
+  await page.screenshot({ path: info.outputPath('02-replacement-saved.png'), scale: 'css' })
+
+  await page.reload()
+  await expect(runtime).toHaveAccessibleDescription(/Replacement model/)
+  await page.screenshot({ path: info.outputPath('03-saved-after-reload.png'), scale: 'css' })
 })

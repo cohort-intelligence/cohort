@@ -127,6 +127,10 @@ Integrations missing verified end-to-end coverage remain labeled **preview**.
 
 ## Switching Providers and recovery
 
+- If a model disappears from its Provider's catalogue, open the model settings
+  in the chat composer and select an available replacement. The change saves
+  for that Agent even if other Agents still use the unavailable model. Their
+  selections are not changed automatically.
 - Stop active Agent work before editing connections, and reassign any Team,
   Agent, or Instant references before removing a connection.
 - Changing an Agent's Provider after it has already run in a discussion does not
