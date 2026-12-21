@@ -1,6 +1,8 @@
 import { CopilotAdapter } from './adapters/copilot/adapter'
 import { ClaudeAdapter } from './adapters/claude/adapter'
 import { CodexAdapter } from './adapters/codex/adapter'
+import { CursorAdapter } from './adapters/cursor/adapter'
+import { CursorAccount } from './adapters/cursor/account'
 import { GeminiAdapter } from './adapters/gemini/adapter'
 import { InvocationHarness } from './invocation-harness'
 import type { Harness } from './interfaces/invocation'
@@ -36,7 +38,14 @@ export async function inspectCustomProvider(
     try {
       const bounded = AbortSignal.any([signal, AbortSignal.timeout(15_000)])
       let status: ModelAccountStatus
-      if (provider.type === 'gemini-api') {
+      if (provider.type === 'cursor-api') {
+        if (!apiKey) throw new Error('Set CURSOR_API_KEY for this connection.')
+        status = await new CursorAccount(join(directory, 'cursor')).inspect(
+          apiKey,
+          bounded,
+          environment,
+        )
+      } else if (provider.type === 'gemini-api') {
         if (!apiKey) throw new Error('Set GEMINI_API_KEY for this connection.')
         status = await withGeminiClient(
           join(directory, 'gemini'),
@@ -96,6 +105,7 @@ export function createModelAccounts(directory: string, changed: () => void): Mod
       'claude-code': new ClaudeAccount(join(directory, 'claude', 'accounts')),
       codex: new CodexAccount(join(directory, 'codex', 'accounts')),
       gemini: new GeminiAccount(join(directory, 'gemini')),
+      cursor: new CursorAccount(join(directory, 'cursor')),
     },
     changed,
   )
@@ -113,6 +123,7 @@ export function createAgentRuntime(
         'claude-code': new ClaudeAdapter(join(directory, 'claude')),
         codex: new CodexAdapter(join(directory, 'codex')),
         gemini: new GeminiAdapter(join(directory, 'gemini')),
+        cursor: new CursorAdapter(join(directory, 'cursor')),
       },
       providers,
       (runtime) => new ToolAgentRuntime(runtime, tools),

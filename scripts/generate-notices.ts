@@ -74,6 +74,12 @@ const upstreamNotices = [
     copyright: 'Copyright (c) 2026 GitHub Inc.',
   },
   {
+    name: '@lobehub/icons-static-svg (Cursor icon)',
+    version: '1.107.0',
+    source: 'https://www.npmjs.com/package/@lobehub/icons-static-svg/v/1.107.0',
+    copyright: 'Copyright (c) 2023 LobeHub',
+  },
+  {
     name: '@lobehub/icons-static-svg (vendor quick-fill icons: zhipu, deepseek, minimax, kimi, bailian, ollama)',
     version: '5034719d101444e1e5931831bdc1a858c9111f8a',
     source:

@@ -44,7 +44,13 @@ function adapters() {
     logout: vi.fn(async () => disconnected),
     login: vi.fn(async () => ready),
   })
-  return { copilot: account(), codex: account(), 'claude-code': account(), gemini: account() }
+  return {
+    copilot: account(),
+    codex: account(),
+    'claude-code': account(),
+    gemini: account(),
+    cursor: account(),
+  }
 }
 
 async function fixture(sources = adapters()) {
@@ -231,7 +237,7 @@ describe('workspace model source connections', () => {
   it('preserves native login, Providers, active project and discussion history across close/reopen; explicit logout stays out', async () => {
     const directory = await temporaryDirectory()
     const credentials = join(directory, 'synthetic-native-account-state.json')
-    const kinds = ['copilot', 'codex', 'claude-code', 'gemini'] as const
+    const kinds = ['copilot', 'codex', 'claude-code', 'gemini', 'cursor'] as const
     await writeFile(
       credentials,
       JSON.stringify(Object.fromEntries(kinds.map((kind) => [kind, true]))),
@@ -267,6 +273,7 @@ describe('workspace model source connections', () => {
           codex: source('codex'),
           'claude-code': source('claude-code'),
           gemini: source('gemini'),
+          cursor: source('cursor'),
         },
       )
       controllers.push(controller)
@@ -303,7 +310,7 @@ describe('workspace model source connections', () => {
         .snapshot()
         .modelConnections?.filter(isModelConnected)
         .map((entry) => entry.provider),
-    ).toEqual(['copilot', 'claude-code', 'gemini'])
+    ).toEqual(['copilot', 'claude-code', 'gemini', 'cursor'])
     expect(third.snapshot().providers).toEqual(before.providers)
     expect(third.snapshot().discussions).toEqual(before.discussions)
     expect(logout).toHaveBeenCalledExactlyOnceWith('codex')

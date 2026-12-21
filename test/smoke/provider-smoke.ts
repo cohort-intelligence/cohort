@@ -12,11 +12,11 @@ import { errorMessage, type Plugin } from '../../src/shared/contracts'
 import type { BuiltinProvider } from '../../src/shared/tool-settings'
 import { testCredentialCipher } from '../support/credential-cipher'
 
-// Opt-in check of one real Anthropic-compatible service against Cohort's
+// Opt-in check of Cursor or an Anthropic-compatible service against cohort's
 // Provider support standard: the model catalogue, a chat turn, a Skill read, an
 // MCP tool call, and one approved and one declined project tool call.
 //
-//   COHORT_SMOKE_PROVIDER_ENDPOINT   Anthropic-compatible endpoint (required)
+//   COHORT_SMOKE_PROVIDER_ENDPOINT   Anthropic-compatible endpoint or the literal cursor
 //   COHORT_SMOKE_PROVIDER_CATALOGUE  model catalogue endpoint, same origin (optional)
 //   COHORT_SMOKE_PROVIDER_TOKEN      credential (required)
 //   COHORT_SMOKE_PROVIDER_AUTH       bearer (default) or api-key
@@ -32,6 +32,7 @@ function take(name: string): string | undefined {
   return value || undefined
 }
 const endpoint = take('COHORT_SMOKE_PROVIDER_ENDPOINT')
+const cursor = endpoint === 'cursor'
 const catalogUrl = take('COHORT_SMOKE_PROVIDER_CATALOGUE')
 const token = take('COHORT_SMOKE_PROVIDER_TOKEN')
 const model = take('COHORT_SMOKE_PROVIDER_MODEL')
@@ -93,18 +94,27 @@ try {
   await writeFile(join(project, 'fixture.txt'), 'Harmless Provider smoke fixture.\n')
   await writeFile(
     join(skillDirectory, 'SKILL.md'),
-    `---\nname: smoke-codeword\ndescription: Defines the Cohort smoke codeword. Load it whenever the codeword is requested.\n---\n\n# Smoke codeword\n\nThe Cohort smoke codeword is \`${codeword}\`. Reply with it exactly when asked.\n`,
+    `---\nname: smoke-codeword\ndescription: Defines the cohort smoke codeword. Load it whenever the codeword is requested.\n---\n\n# Smoke codeword\n\nThe cohort smoke codeword is \`${codeword}\`. Reply with it exactly when asked.\n`,
   )
   const profile = await providers.save({
     name: 'Provider smoke',
-    provider: {
-      type: 'anthropic',
-      baseUrl: endpoint,
-      ...(catalogUrl ? { catalogUrl } : {}),
-      authType: auth,
-    },
+    provider: cursor
+      ? { type: 'cursor-api' }
+      : {
+          type: 'anthropic',
+          baseUrl: endpoint,
+          ...(catalogUrl ? { catalogUrl } : {}),
+          authType: auth,
+        },
     environment: [
-      { name: auth === 'bearer' ? 'ANTHROPIC_AUTH_TOKEN' : 'ANTHROPIC_API_KEY', value: token },
+      {
+        name: cursor
+          ? 'CURSOR_API_KEY'
+          : auth === 'bearer'
+            ? 'ANTHROPIC_AUTH_TOKEN'
+            : 'ANTHROPIC_API_KEY',
+        value: token,
+      },
     ],
   })
   const reference = { type: 'profile', id: profile.id } as const
@@ -236,7 +246,7 @@ try {
     console.log(`Partial: ${failed.join(', ')} failed. Keep this service labelled as a preview.`)
   } else if (model)
     console.log(
-      `Skills, MCP and project tools verified end to end for ${model} at ${new URL(endpoint).host}.`,
+      `Chat, Skill, MCP and project write smoke checks passed for ${model} at ${cursor ? 'Cursor' : new URL(endpoint).host}.`,
     )
 } finally {
   try {

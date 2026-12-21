@@ -30,14 +30,20 @@ function adapters() {
     logout: vi.fn(async () => disconnected),
     login: vi.fn(async () => ready),
   })
-  return { copilot: adapter(), codex: adapter(), 'claude-code': adapter(), gemini: adapter() }
+  return {
+    copilot: adapter(),
+    codex: adapter(),
+    'claude-code': adapter(),
+    gemini: adapter(),
+    cursor: adapter(),
+  }
 }
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('model account connections', () => {
   it('allows sign-out IPC only for a single supported native provider', () => {
-    for (const provider of ['copilot', 'codex', 'claude-code', 'gemini'])
+    for (const provider of ['copilot', 'codex', 'claude-code', 'gemini', 'cursor'])
       expect(ipcArguments.signOutModel.parse([provider])).toEqual([provider])
     for (const args of [[], ['cc-switch'], ['profile'], ['codex', 'other'], ['unknown']])
       expect(ipcArguments.signOutModel.safeParse(args).success).toBe(false)
@@ -54,12 +60,12 @@ describe('model account connections', () => {
         .snapshot()
         .filter(isModelConnected)
         .map((entry) => entry.provider),
-    ).toEqual(['copilot', 'claude-code', 'gemini'])
+    ).toEqual(['copilot', 'claude-code', 'gemini', 'cursor'])
     expect(sources.codex.logout).toHaveBeenCalledOnce()
     expect(sources.copilot.logout).not.toHaveBeenCalled()
     expect(sources['claude-code'].logout).not.toHaveBeenCalled()
     accounts.startLogin('codex', async () => {})
-    await vi.waitFor(() => expect(accounts.snapshot().filter(isModelConnected)).toHaveLength(4))
+    await vi.waitFor(() => expect(accounts.snapshot().filter(isModelConnected)).toHaveLength(5))
     await accounts.stop()
   })
 
@@ -156,7 +162,7 @@ describe('model account connections', () => {
     expect(modelConnectionsFor(ready, []).filter(isModelConnected)).toEqual([])
   })
 
-  it.each(['copilot', 'codex', 'claude-code', 'gemini'] as const)(
+  it.each(['copilot', 'codex', 'claude-code', 'gemini', 'cursor'] as const)(
     'rejects API keys on %s native account profiles',
     (type) => {
       expect(

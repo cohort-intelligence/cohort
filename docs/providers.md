@@ -24,10 +24,13 @@ native subscriptions in the following order:
    Google OAuth.
 4. **GitHub Copilot** — uses `@github/copilot-sdk` with your authenticated
    GitHub Copilot account.
+5. **Cursor (Preview)** — runs the local `@cursor/sdk` Agent with its own
+   browser sign-in.
 
 Existing native logins are reused across restarts. **Sign out** asks for
-confirmation and signs out the underlying native CLI account without deleting
-saved Providers, Team bindings, or discussion history.
+confirmation and keeps saved Providers, Team bindings and discussion history.
+It signs out the underlying CLI for the first four accounts. Cursor sign-out
+removes the local SDK key from cohort.
 
 ### Setting up Google Gemini
 
@@ -45,13 +48,31 @@ cohort-managed MCP and built-in tools over Antigravity's ACP HTTP MCP bridge
 (omitting project-only Git and Team tools in Instant). The built-in account
 never falls back to API keys or Vertex AI.
 
+### Setting up Cursor (Preview)
+
+1. Choose **Sign in** on **Cursor (Preview)** and complete the browser flow.
+   The SDK creates a user API key for cohort. It does not reuse the editor login.
+   To revoke a key before expiry, use API Keys in the account dashboard.
+2. Alternatively, choose **New custom connection** and select **Cursor (Preview)** as
+   the Harness. Enter a name and a user or service account `CURSOR_API_KEY`,
+   save and choose **Check** to load the account catalogue.
+3. Choose the account or saved connection and a listed model in Agent or Team
+   settings. The preview accepts text with the model's default reasoning effort.
+
+[Cursor's local SDK](https://cursor.com/docs/sdk/typescript) runs the Agent
+loop locally. Inference uses hosted models and counts against the selected
+account. Only cohort-assigned tools are exposed. The [adapter](./cursor-agent.md)
+has been tested with a live Codex teammate in both roles on Windows. Live
+Skills, MCP and denial checks are still pending. Cursor does not yet discover
+repository instructions automatically.
+
 ## Custom connections
 
 Create, edit, or remove custom connections only in **Settings > Global >
 Providers > Custom connections** (Windows and macOS). Multiple named connections
 can coexist alongside Built-in accounts.
 
-Click **New custom connection**, choose a display name, pick one of the four
+Click **New custom connection**, choose a display name, pick one of the five
 official **Harnesses**, optionally click a **Quick fill** template, enter
 credentials, and click **Save connection**. Use **Check** after saving to verify
 the connection by fetching its model catalogue (no chat message is sent).
@@ -61,12 +82,13 @@ fill templates and environment variable shorthands only populate drafts for the
 selected Harness. Endpoints, protocols and authentication modes are immutable
 after saving; changing them requires creating a new connection.
 
-| Harness            | Supported custom connection modes                                                                                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Codex**          | **OpenAI Responses** (compatible Responses endpoint with a named API-key variable) or **Ollama** (local Responses endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable)                    |
-| **Claude Code**    | Compatible Anthropic Messages endpoint (optional same-origin **Model catalogue endpoint**) with **API key** (`ANTHROPIC_API_KEY`) or **Bearer token** (`ANTHROPIC_AUTH_TOKEN`), plus Quick fill templates      |
-| **Google Gemini**  | `GEMINI_API_KEY` via Antigravity ACP (preview; restricted to Google's Gemini API; real-CLI Project-mode coverage not yet verified)                                                                             |
-| **GitHub Copilot** | **GitHub Copilot token** (`COPILOT_GITHUB_TOKEN`, separate from the signed-in account) or **Ollama / OpenAI Chat** (Chat Completions endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable) |
+| Harness              | Supported custom connection modes                                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Codex**            | **OpenAI Responses** (compatible Responses endpoint with a named API-key variable) or **Ollama** (local Responses endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable)                    |
+| **Claude Code**      | Compatible Anthropic Messages endpoint (optional same-origin **Model catalogue endpoint**) with **API key** (`ANTHROPIC_API_KEY`) or **Bearer token** (`ANTHROPIC_AUTH_TOKEN`), plus Quick fill templates      |
+| **Google Gemini**    | `GEMINI_API_KEY` via Antigravity ACP (preview; restricted to Google's Gemini API; real-CLI Project-mode coverage not yet verified)                                                                             |
+| **GitHub Copilot**   | **GitHub Copilot token** (`COPILOT_GITHUB_TOKEN`, separate from the signed-in account) or **Ollama / OpenAI Chat** (Chat Completions endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable) |
+| **Cursor (Preview)** | Cursor SDK user or service account key (`CURSOR_API_KEY`)                                                                                                                                                      |
 
 ### Claude Code custom endpoints and Quick fill previews
 

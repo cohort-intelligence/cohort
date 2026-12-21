@@ -60,7 +60,7 @@ async function fixture(key?: string, onTurn?: (session: ReturnType<typeof fakeCo
     ...(key ? { apiKeyEnv: 'TEST_CODEX_KEY' } : {}),
   } as const
   const runtime = new RoutedAgentRuntime(
-    { copilot: other, 'claude-code': other, codex: adapter, gemini: other },
+    { copilot: other, 'claude-code': other, codex: adapter, gemini: other, cursor: other },
     {
       resolve: async (provider) => {
         if (provider.type !== 'profile' || provider.id !== connection.id)

@@ -12,6 +12,7 @@ const BUILT_IN_ACCOUNTS = [
   MODEL_PROVIDER.claudeCode,
   MODEL_PROVIDER.gemini,
   MODEL_PROVIDER.copilot,
+  MODEL_PROVIDER.cursor,
 ] as const
 
 interface Props {
@@ -26,11 +27,13 @@ interface Props {
 }
 
 function SignOutConfirmation({
+  provider,
   name,
   blocked,
   close,
 }: {
   name: string
+  provider: NativeModelProviderKind
   blocked: boolean
   close(confirmed: boolean): void
 }) {
@@ -57,7 +60,9 @@ function SignOutConfirmation({
     >
       <h2 id="model-sign-out-title">Sign out of {name}?</h2>
       <p id="model-sign-out-description">
-        This also signs out the native CLI account. Saved Providers and Teams stay unchanged.
+        {provider === MODEL_PROVIDER.cursor
+          ? 'This removes the key from cohort. To revoke it, open API Keys in your Cursor dashboard.'
+          : 'This also signs out the native CLI account. Saved Providers and Teams stay unchanged.'}
       </p>
       <form method="dialog" className="actions modal-actions">
         <button type="submit" value="cancel" autoFocus>
@@ -196,6 +201,7 @@ export function ModelConnectionsPanel({
       </ul>
       {signOut && (
         <SignOutConfirmation
+          provider={signOut.provider}
           name={signOut.name}
           blocked={busy || running}
           close={(confirmed) => {

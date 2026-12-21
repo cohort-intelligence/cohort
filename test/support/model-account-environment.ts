@@ -17,7 +17,7 @@ export function modelAccountEnvironment(home: string): Record<string, string> {
       (entry): entry is [string, string] =>
         entry[1] !== undefined &&
         !Object.hasOwn(isolated, entry[0].toUpperCase()) &&
-        !/^(ANTHROPIC_|CLAUDE_|OPENAI_|CODEX_|COPILOT_|GITHUB_|GH_)/i.test(entry[0]),
+        !/^(CURSOR_|GROK_|ANTHROPIC_|CLAUDE_|OPENAI_|CODEX_|COPILOT_|GITHUB_|GH_)/i.test(entry[0]),
     ),
   )
   return { ...env, ...isolated }

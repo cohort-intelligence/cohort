@@ -122,6 +122,7 @@ assign them per agent, and approve sensitive actions with scoped grants.
 **Providers**
 
 - **Official accounts:** Codex, Claude Code, Google Gemini, GitHub Copilot
+- **Preview:** [Cursor](./docs/providers.md#setting-up-cursor-preview) with browser sign-in or an API key
 - **Quick-fill presets:**
   <kbd><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/icons/ollama-dark.svg" /><img src="./docs/assets/icons/ollama-light.svg" alt="Ollama" width="15" valign="middle" /></picture> Ollama</kbd> &nbsp;
   <kbd><img src="./src/renderer/providers/vendor-logos/deepseek.svg" alt="DeepSeek" width="15" valign="middle" /> DeepSeek</kbd> &nbsp;
@@ -211,8 +212,9 @@ model and vulnerability reporting instructions.
 <summary><strong>Does cohort require a subscription, relay server, or account?</strong></summary>
 
 No. cohort is open source and runs entirely on your machine. Bring your existing
-official CLI accounts (Codex, Claude Code, Google Gemini, GitHub Copilot), local
-Ollama, or your own API credentials via custom environment-variable connections.
+official CLI accounts (Codex, Claude Code, Google Gemini, GitHub Copilot), use
+Cursor browser sign-in (preview), run Ollama locally, or connect with your own
+API credentials.
 
 </details>
 
@@ -273,7 +275,7 @@ Desktop E2E tests hide app windows by default. To watch them run, use
 | Layer                      | Location                                                                     | Responsibility                                                                   |
 | -------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Runtime contracts          | [src/main/agents/runtime/interfaces/](./src/main/agents/runtime/interfaces/) | SDK-independent request, result, event, tool, permission, and cancellation types |
-| Harness adapters           | [src/main/agents/adapters/](./src/main/agents/adapters/)                     | Concrete Codex, Claude Code, Gemini, and Copilot integrations                    |
+| Harness adapters           | [src/main/agents/adapters/](./src/main/agents/adapters/)                     | Codex, Claude Code, Gemini, Copilot and Cursor (preview) integrations            |
 | Runtime factory            | [src/main/agents/runtime-factory.ts](./src/main/agents/runtime-factory.ts)   | Backend selection and shared execution/tool composition                          |
 | Managed tool runtime       | [src/main/tools/](./src/main/tools/)                                         | Shared permissions, MCP connections, Shell, grants, redaction, and output paging |
 | Application host tools     | [src/main/agents/tools/](./src/main/agents/tools/)                           | Source evidence, project checks, autonomous Team setup, meetings, and delegation |

@@ -1,6 +1,7 @@
 import { MODEL_PROVIDER, type NativeModelProviderKind } from '../../shared/model-provider'
 import codexLogo from './account-logos/codex.png'
 import claudeCodeLogo from './account-logos/claude-code.png'
+import cursorLogo from './account-logos/cursor.svg'
 import geminiLogo from './account-logos/gemini.png'
 import copilotLogo from './account-logos/github-copilot.svg'
 import zhipuLogo from './vendor-logos/zhipu.svg'
@@ -13,6 +14,7 @@ const logos: Record<NativeModelProviderKind, string> = {
   [MODEL_PROVIDER.codex]: codexLogo,
   [MODEL_PROVIDER.claudeCode]: claudeCodeLogo,
   [MODEL_PROVIDER.gemini]: geminiLogo,
+  [MODEL_PROVIDER.cursor]: cursorLogo,
   [MODEL_PROVIDER.copilot]: copilotLogo,
 }
 
@@ -42,7 +44,7 @@ export function ProviderLogo({
 }) {
   const logo = logos[provider]
   const isCodex = provider === MODEL_PROVIDER.codex
-  return isCodex || provider === MODEL_PROVIDER.copilot ? (
+  return isCodex || provider === MODEL_PROVIDER.copilot || provider === MODEL_PROVIDER.cursor ? (
     <span
       className="provider-logo provider-logo-mask"
       aria-hidden="true"

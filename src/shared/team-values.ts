@@ -12,6 +12,7 @@ export const HARNESS_KIND = {
   claudeCode: 'claude-code',
   codex: 'codex',
   gemini: 'gemini',
+  cursor: 'cursor',
 } as const
 export type HarnessKind = (typeof HARNESS_KIND)[keyof typeof HARNESS_KIND]
 export const PLUGIN_TYPE = { skill: 'skill', mcp: 'mcp' } as const

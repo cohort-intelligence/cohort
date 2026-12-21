@@ -582,7 +582,13 @@ describe('Agent invocation lifecycle', () => {
       stop: vi.fn(async () => {}),
     }
     const runtime = new RoutedAgentRuntime(
-      { copilot: backend, 'claude-code': backend, codex: backend, gemini: backend },
+      {
+        copilot: backend,
+        'claude-code': backend,
+        codex: backend,
+        gemini: backend,
+        cursor: backend,
+      },
       { resolve: async () => ({ provider: { type: 'copilot' } }) },
     )
     const harness = new InvocationHarness(runtime)
@@ -796,7 +802,13 @@ describe('Agent invocation lifecycle', () => {
         stop: vi.fn(async () => {}),
       }
       const runtime = new RoutedAgentRuntime(
-        { copilot: backend, 'claude-code': backend, codex: backend, gemini: backend },
+        {
+          copilot: backend,
+          'claude-code': backend,
+          codex: backend,
+          gemini: backend,
+          cursor: backend,
+        },
         {
           resolve: async () => ({
             provider: { type: 'anthropic', baseUrl: 'https://models.example.invalid' },

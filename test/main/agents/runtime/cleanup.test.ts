@@ -19,6 +19,7 @@ describe('Stale runtime directory cleanup', () => {
       join(root, 'copilot', 'connection-stale3'),
       join(root, 'gemini', 'session-stale4'),
       join(root, 'copilot-catalog-stale5'),
+      join(root, 'cursor', 'session-stale6'),
     ]
     for (const dir of stale) {
       await mkdir(dir, { recursive: true })
@@ -48,6 +49,7 @@ describe('Stale runtime directory cleanup', () => {
       'connection-',
       'connection-link',
     ])
+    expect(await readdir(join(root, 'cursor'))).toEqual([])
     expect(await readdir(join(root, 'codex'))).toEqual(['accounts'])
     expect(await readdir(join(root, 'copilot'))).toEqual(['accounts'])
     expect((await readdir(join(root, 'gemini'))).sort()).toEqual([

@@ -10,6 +10,12 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Added
+
+- Cursor (Preview) is available in Instant and Project. Sign in through the
+  browser or save a Cursor API key, then choose a model for your Agent.
+  Cursor uses cohort permissions for project tools and MCP calls.
+
 ## [0.0.4] - 2026-12-21
 
 ### Added
