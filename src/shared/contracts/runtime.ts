@@ -13,6 +13,7 @@ import { CHECK_STATUS, EXECUTION_STATUS } from '../execution-values'
 
 import {
   toolApprovalRequestSchema,
+  toolAuthorizationSourceSchema,
   type ToolGrantScope,
   type ToolAuthorizationSource,
 } from '../tool-settings'
@@ -100,6 +101,7 @@ export const activitySchema = z.object({
   detail: z.string(),
   toolArguments: z.string().optional(),
   toolResult: z.string().optional(),
+  toolAuthorization: toolAuthorizationSourceSchema.optional(),
   agentCreation: agentCreationSchema.optional(),
   agentUpdate: agentUpdateSchema.optional(),
   pluginSetup: conversationPluginSetupSchema.optional(),

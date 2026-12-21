@@ -18,7 +18,10 @@ export const TOOL_GRANT_SCOPE = {
 } as const
 export const toolGrantScopeSchema = z.enum(TOOL_GRANT_SCOPE)
 export type ToolGrantScope = z.infer<typeof toolGrantScopeSchema>
-export type ToolAuthorizationSource = ToolGrantScope | 'allow_all' | 'auto'
+export const toolAuthorizationSourceSchema = toolGrantScopeSchema.or(
+  z.enum([TOOL_MODE.allowAll, TOOL_PERMISSION.auto]),
+)
+export type ToolAuthorizationSource = z.infer<typeof toolAuthorizationSourceSchema>
 export const toolApprovalRequestSchema = z.object({
   toolId: z.string().min(1).max(320),
   identity: z.string().min(1),

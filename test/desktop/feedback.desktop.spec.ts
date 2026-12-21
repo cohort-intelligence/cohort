@@ -273,6 +273,8 @@ test('tool activity summaries disclose individual results in the transcript', as
   application,
 }, info) => {
   const state = feedbackState()
+  const settings = state.settings
+  if (!settings) throw new Error('Missing feedback fixture settings.')
   state.discussions[0]!.messages = [
     {
       id: 'tool-prompt',
@@ -290,6 +292,7 @@ test('tool activity summaries disclose individual results in the transcript', as
       label: 'filesystem__read_text_file',
       args: { path: 'src/config.ts', head: 24 },
       result: 'export const pageSize = 20;',
+      authorization: 'discussion',
     },
     {
       id: 'file-search',
@@ -315,6 +318,7 @@ test('tool activity summaries disclose individual results in the transcript', as
       args: { command: 'npm test' },
       status: 'failed',
       result: 'config.test.ts: expected 25, received 20\nExit code: 1',
+      authorization: 'allow_all',
     },
     {
       id: 'mcp-ticket',
@@ -328,6 +332,7 @@ test('tool activity summaries disclose individual results in the transcript', as
     args: object
     status?: Activity['status']
     result: string
+    authorization?: Activity['toolAuthorization']
   }>
   state.activities = records.map((record, position) => ({
     id: record.id,
@@ -342,6 +347,7 @@ test('tool activity summaries disclose individual results in the transcript', as
     createdAt: position + 2,
     toolArguments: JSON.stringify(record.args, null, 2),
     toolResult: record.result,
+    toolAuthorization: 'authorization' in record ? record.authorization : undefined,
   }))
   state.toolCatalog = [
     {
@@ -369,6 +375,7 @@ test('tool activity summaries disclose individual results in the transcript', as
     page.screenshot({ path: info.outputPath(`${name}.png`), scale: 'css', animations: 'disabled' })
   await resize(1120, 760)
   await setAppearance(page, 'light')
+  settings.global.appearance = 'light'
   const appearance = page.locator('html')
   await expect(appearance).toHaveAttribute('data-theme', 'light')
   const transcript = page.locator('.conversation')
@@ -377,10 +384,13 @@ test('tool activity summaries disclose individual results in the transcript', as
   const file = transcript.locator('[data-timeline-id="file-read"]')
   const fileSummary = file.locator(':scope > summary')
   const edit = transcript.locator('[data-timeline-id="file-edit"] > summary')
-  const shell = transcript.locator('[data-timeline-id="shell-test"] > summary')
+  const shell = transcript.locator('[data-timeline-id="shell-test"]')
+  const shellSummary = shell.locator(':scope > summary')
   const ticket = transcript.locator('[data-timeline-id="mcp-ticket"]')
   const ticketSummary = ticket.locator(':scope > summary')
   const fileResult = file.getByText('export const pageSize = 20;', { exact: true })
+  const fileAuthorization = file.getByText('Saved discussion grant', { exact: true })
+  const shellAuthorization = shell.getByText('Allow all for this discussion', { exact: true })
   const groupTitle = groupSummary.locator('.activity-group-label')
   await expect(groupTitle).toHaveText('Read files · Searched files · Checked Git status')
   await expect(groupTitle).toHaveCSS('font-weight', '400')
@@ -388,12 +398,13 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expect(group).not.toHaveAttribute('open')
   await expect(edit).toContainText('Preview edit')
   await expect(edit).toContainText('src/config.ts')
-  await expect(shell).toContainText('npm test')
-  await expect(shell).toContainText('Failed')
+  await expect(shellSummary).toContainText('npm test')
+  await expect(shellSummary).toContainText('Failed')
+  await expect(shellAuthorization).toBeHidden()
   await expect(ticketSummary).toContainText('Issue Tracker')
   await expect(ticketSummary).not.toContainText('plugin_0123456789abcdef')
   await expectToolSummaryAxis(groupSummary, '.activity-group-label')
-  await expectToolSummaryAxis(shell, '.tool-activity-status')
+  await expectToolSummaryAxis(shellSummary, '.tool-activity-status')
   await capture('01-overview')
   await groupSummary.click()
   const fileTitle = fileSummary.locator('.tool-activity-action')
@@ -407,6 +418,7 @@ test('tool activity summaries disclose individual results in the transcript', as
     '*.test.ts in src',
   )
   await expect(fileResult).toBeHidden()
+  await expect(fileAuthorization).toBeHidden()
   await expectToolSummaryAxis(fileSummary, '.tool-activity-action')
   await expectToolSummaryAxis(fileSummary, '.tool-activity-target')
   await capture('02-actions')
@@ -414,6 +426,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expect(file.getByText('filesystem__read_text_file', { exact: true })).toBeVisible()
   await expect(fileResult).toBeVisible()
   await expect(fileResult).toBeInViewport()
+  await expect(fileAuthorization).toBeInViewport()
   await capture('03-file-detail')
 
   const git = state.activities[2]!
@@ -436,6 +449,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   state.activities[3]!.toolArguments = JSON.stringify({ path: longPath, dryRun: true })
   await updateFeedback(page, state)
   await setAppearance(page, 'dark')
+  settings.global.appearance = 'dark'
   await expect(appearance).toHaveAttribute('data-theme', 'dark')
   const editAction = edit.locator('.tool-activity-action')
   const editTarget = edit.locator('.tool-activity-target')
@@ -460,8 +474,17 @@ test('tool activity summaries disclose individual results in the transcript', as
   await capture('04-mcp-detail-narrow-dark')
   state.toolCatalog = []
   await updateFeedback(page, state)
+  await expect(appearance).toHaveAttribute('data-theme', 'dark')
   await expect(ticketSummary).toContainText('MCP')
   await expect(ticketResult).toBeVisible()
+  await ticketSummary.click()
+  await shellSummary.click()
+  await shellAuthorization.scrollIntoViewIfNeeded()
+  await expect(shellSummary).toContainText('Failed')
+  await expect(shellSummary).toBeInViewport()
+  await expect(shell.getByText('Exit code: 1')).toBeInViewport()
+  await expect(shellAuthorization).toBeInViewport()
+  await capture('05-failed-tool-narrow-dark')
   await nativeWindow.dispose()
 })
 

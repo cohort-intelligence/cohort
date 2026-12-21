@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { activitySchema } from '../../../src/shared/contracts'
 import type { Message, Project, TeamMember, WorkspaceSnapshot } from '../../../src/shared/contracts'
 import { conversationTimeline } from '../../../src/shared/conversation-timeline'
 import type { ModelProvider } from '../../../src/shared/model-provider'
@@ -163,7 +164,7 @@ describe('Agent activity timing', () => {
     expect(f.harness.connect).not.toHaveBeenCalled()
   })
 
-  it('preserves tool arguments and results alongside completion and cleanup times', async () => {
+  it('preserves tool details alongside completion and cleanup times', async () => {
     const f = fixture()
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000)
     f.harness.run.mockImplementation(async (_context, _prompt, _tools, callbacks) => {
@@ -173,6 +174,7 @@ describe('Agent activity timing', () => {
         label: 'Read',
         detail: '',
         toolArguments: '{"path":"feature.ts"}',
+        toolAuthorization: 'allow_all',
         status: 'running',
       })
       clock.mockReturnValue(3_000)
@@ -195,11 +197,12 @@ describe('Agent activity timing', () => {
       clock.mockReturnValue(5_000)
     })
     await f.invocation().run()
-    expect(f.request.activities).toMatchObject([
+    expect(f.request.activities.map((activity) => activitySchema.parse(activity))).toMatchObject([
       {
         label: 'Read',
         toolArguments: '{"path":"feature.ts"}',
         toolResult: 'File contents',
+        toolAuthorization: 'allow_all',
         status: 'complete',
         createdAt: 1_000,
         completedAt: 3_000,

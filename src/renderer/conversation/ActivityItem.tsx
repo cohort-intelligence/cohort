@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import type { Activity } from '../../shared/contracts'
 import { ACTIVITY_KIND, ACTIVITY_STATUS } from '../../shared/runtime-values'
+import type { ToolAuthorizationSource } from '../../shared/tool-settings'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
 import { describeToolCall } from './tool-activity'
 
@@ -40,6 +41,13 @@ const statusIcons = {
 }
 
 const toolStatuses = { running: 'Running', failed: 'Failed', denied: 'Denied' }
+const toolAuthorizationLabels = {
+  once: 'This call only',
+  discussion: 'Saved discussion grant',
+  project: 'Saved project grant',
+  allow_all: 'Allow all for this discussion',
+  auto: 'Configured Auto rule',
+} satisfies Record<ToolAuthorizationSource, string>
 const toolIcons = {
   file: FileText,
   folder: FolderOpen,
@@ -63,7 +71,7 @@ export function ActivityItem({
 }: Props) {
   const approval = activity.kind === ACTIVITY_KIND.approval
   const tool = activity.kind === ACTIVITY_KIND.tool
-  const { label, status, toolArguments } = activity
+  const { label, status, toolArguments, toolAuthorization } = activity
   const running = status === ACTIVITY_STATUS.running
   const complete = status === ACTIVITY_STATUS.complete
   const presentation = useMemo(
@@ -133,6 +141,12 @@ export function ActivityItem({
               <dd>
                 <pre>{activity.toolResult || activity.detail || 'No text result.'}</pre>
               </dd>
+            </>
+          )}
+          {toolAuthorization && (
+            <>
+              <dt>Authorization</dt>
+              <dd>{toolAuthorizationLabels[toolAuthorization]}</dd>
             </>
           )}
         </dl>

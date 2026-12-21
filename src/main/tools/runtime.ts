@@ -30,13 +30,13 @@ export class ToolRuntime {
     this.executable = new ToolExecutable(results, this.permissions, hooks)
   }
 
-  authorize(
+  async authorize(
     tool: ManagedTool,
     args: unknown,
-    run: ToolRunContext,
+    run: Omit<ToolRunContext, 'activity'>,
     options?: Parameters<ToolPermissions['authorize']>[3],
   ): Promise<boolean> {
-    return this.permissions.authorize(tool, args, run, options)
+    return Boolean(await this.permissions.authorize(tool, args, run, options))
   }
 
   wrap(tool: ManagedTool, run: ToolRunContext): AgentTool | undefined {
