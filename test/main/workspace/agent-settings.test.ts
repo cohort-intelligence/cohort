@@ -15,6 +15,46 @@ afterEach(async () => {
 })
 
 describe('saved Agent settings through the actual invocation pipeline', () => {
+  it('saves an Agent model replacement while another Agent still inherits the retired model', async () => {
+    const directory = await temporaryDirectory()
+    const controller = new WorkspaceController(directory)
+    controllers.push(controller)
+    await controller.initialize()
+    const project = (await controller.openProject(await makeRepository())).projects[0]!
+    const retired = sdk.models[0]!
+    const replacement = { ...retired, id: 'replacement-model', name: 'Replacement model' }
+    sdk.models = [retired, replacement]
+    await controller.listProviderModels({ type: 'copilot' })
+    const team = structuredClone(project.team)
+    team.defaults.model = retired.id
+    team.members.push({
+      id: 'reviewer',
+      name: 'Reviewer',
+      role: 'reviewer',
+      prompt: 'Review independently.',
+      model: null,
+      plugins: [],
+    })
+    const save = (next: typeof team) =>
+      controller.command({ type: 'save-team', projectId: project.id, team: next })
+    await save(team)
+
+    sdk.models = [replacement]
+    const refreshed = await controller.listProviderModels({ type: 'copilot' })
+    expect(refreshed.connection.models.map((model) => model.id)).toEqual([replacement.id])
+    const updated = structuredClone(team)
+    updated.members[0]!.model = replacement.id
+    await save(updated)
+    const settings = new SettingsStore(directory)
+    expect((await settings.repository(project.id)).team).toEqual(updated)
+
+    const invalid = { ...updated, defaults: { ...updated.defaults, model: 'not-in-catalogue' } }
+    await expect(save(invalid)).rejects.toThrow(
+      'Reviewer: The configured model "not-in-catalogue" is not available',
+    )
+    expect((await settings.repository(project.id)).team).toEqual(updated)
+  })
+
   it('persists member overrides and sends them to SDK sessions without changing other Agents', async () => {
     const directory = join(await temporaryDirectory(), 'app-data')
     const source = await makeRepository()

@@ -11,9 +11,9 @@ import { CONNECTION_STATUS } from '../../shared/runtime-values'
 
 import { MEMBER_ROLE } from '../../shared/team-values'
 
-import { effectivePluginIds, effectiveProvider } from '../../shared/agent-settings'
+import { effectiveModel, effectivePluginIds, effectiveProvider } from '../../shared/agent-settings'
 import { providerDefinition } from '../../shared/provider-runtime'
-import { MODEL_PROVIDER } from '../../shared/model-provider'
+import { MODEL_PROVIDER, sameProvider } from '../../shared/model-provider'
 import type { ProviderProfile } from '../../shared/provider-profiles'
 import { defaultToolSettings } from '../../shared/tool-settings'
 import { validateModelConfiguration } from '../agents/configuration/request'
@@ -115,7 +115,21 @@ export class WorkspaceTeamSettings {
     )
       throw new Error('The original Coordinator identity cannot be removed or replaced.')
     if (team.defaults.provider) providerDefinition(team.defaults.provider, this.providers)
-    for (const member of team.members) this.validateMember(project, team, member)
+    for (const member of team.members) {
+      const previous = previousTeam.members.find((entry) => entry.id === member.id)
+      const provider = effectiveProvider(team, member)
+      if (
+        previous &&
+        sameProvider(provider, effectiveProvider(previousTeam, previous)) &&
+        effectiveModel(team, member) === effectiveModel(previousTeam, previous) &&
+        (member.reasoningEffort ?? null) === (previous.reasoningEffort ?? null)
+      ) {
+        // A retired model on another Agent must not block saving a replacement.
+        providerDefinition(provider, this.providers)
+      } else {
+        this.validateMember(project, team, member)
+      }
+    }
     if (
       activePlugins(project.team) !== activePlugins(team) &&
       team.plugins.some((plugin) => plugin.enabled) &&
