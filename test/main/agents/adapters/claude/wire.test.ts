@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { agentRequest } from '../../../../support/agent-runtime'
@@ -14,15 +14,37 @@ const nativeTools = ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch'
 async function run(
   model: string,
   server: Awaited<ReturnType<typeof anthropicServer>>,
-  options: { handler?: NonNullable<AgentTool['handler']>; approve?: boolean } = {},
+  options: {
+    handler?: NonNullable<AgentTool['handler']>
+    approve?: boolean
+    instructions?: 'agents' | 'claude'
+  } = {},
 ) {
   const root = await temporaryDirectory()
   const project = join(root, 'project')
+  const runtime = join(root, 'claude[wire]')
   await mkdir(project)
+  if (options.instructions) {
+    await mkdir(join(project, '.claude'))
+    await mkdir(runtime)
+    await writeFile(join(runtime, 'CLAUDE.md'), 'Fixture unrelated parent instructions.\n')
+    await writeFile(join(runtime, 'outside.md'), 'Fixture outside import must stay private.\n')
+    await writeFile(
+      join(project, 'AGENTS.md'),
+      'Fixture AGENTS project instructions.\n@../outside.md\n',
+    )
+    await writeFile(
+      join(project, '.claude', 'settings.json'),
+      '{"language":"Fixture config sentinel"}',
+    )
+    if (options.instructions === 'claude')
+      await writeFile(join(project, 'CLAUDE.md'), 'Fixture CLAUDE project instructions.\n')
+  }
   const events: AgentEvent[] = []
-  const adapter = new ClaudeAdapter(join(root, 'claude'))
+  const adapter = new ClaudeAdapter(runtime)
   const request = agentRequest({
     directory: project,
+    discoverProjectInstructions: Boolean(options.instructions),
     tools: options.handler
       ? [
           {
@@ -48,6 +70,9 @@ async function run(
       authorize: async () =>
         options.approve ? { kind: 'approve-once' } : { kind: 'reject', feedback: 'Not now.' },
     })
+    expect((await readdir(runtime)).sort()).toEqual(
+      options.instructions ? ['CLAUDE.md', 'outside.md'] : [],
+    )
     return { result, events }
   } finally {
     await adapter.stop()
@@ -75,7 +100,11 @@ describe('Claude Code traffic to a custom Anthropic-compatible endpoint', () => 
       )
       try {
         const handler = vi.fn<NonNullable<AgentTool['handler']>>(async () => 'lookup result')
-        const { result, events } = await run(model, server, { handler, approve })
+        const { result, events } = await run(model, server, {
+          handler,
+          approve,
+          instructions: 'agents',
+        })
         expect(result.content).toBe('Wire fixture final answer.')
         expect(handler).toHaveBeenCalledTimes(approve ? 1 : 0)
         if (approve) expect(handler.mock.calls[0]![0]).toEqual({ topic: 'wire' })
@@ -92,6 +121,11 @@ describe('Claude Code traffic to a custom Anthropic-compatible endpoint', () => 
           { method: 'POST', path: '/v1/messages', model },
           { method: 'POST', path: '/v1/messages', model },
         ])
+        const firstRequest = JSON.stringify(server.requests[0])
+        expect(firstRequest).toContain('Fixture AGENTS project instructions.')
+        expect(firstRequest).not.toContain('Fixture config sentinel')
+        expect(firstRequest).not.toContain('Fixture unrelated parent instructions.')
+        expect(firstRequest).not.toContain('Fixture outside import must stay private.')
         for (const entry of server.requests) {
           expect(entry.headers.authorization).toBe(`Bearer ${token}`)
           expect(entry.headers['x-api-key']).toBeUndefined()
@@ -107,6 +141,18 @@ describe('Claude Code traffic to a custom Anthropic-compatible endpoint', () => 
       }
     },
   )
+
+  it('lets Claude prefer CLAUDE.md over AGENTS.md', async () => {
+    const server = await anthropicServer()
+    try {
+      await run('vendor-wire-model', server, { instructions: 'claude' })
+      const request = JSON.stringify(server.requests[0])
+      expect(request).toContain('Fixture CLAUDE project instructions.')
+      expect(request).not.toContain('Fixture AGENTS project instructions.')
+    } finally {
+      await server.close()
+    }
+  })
 
   it('keeps a [1m] context-window suffix local instead of sending it as the model ID', async () => {
     const server = await anthropicServer()

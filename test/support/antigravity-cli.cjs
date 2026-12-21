@@ -153,6 +153,14 @@ input.on('line', async (line) => {
       assert.equal(params.cwd, process.cwd())
       assert(!relative(dirname(profile), params.cwd).startsWith('..'))
       assert.equal(params.mcpServers.length, worker ? 1 : 0)
+      assert(existsSync(join(params.cwd, '.git', 'HEAD')))
+      assert(!existsSync(join(params.cwd, '.agents', 'mcp_config.json')))
+      if (scenario.instructions) {
+        for (const [path, text] of Object.entries(scenario.instructions))
+          assert.equal(readFileSync(join(params.cwd, path), 'utf8'), text)
+      } else {
+        assert(!existsSync(join(params.cwd, 'AGENTS.md')))
+      }
       if (!(api ? authenticatedWithKey : existsSync(login)))
         failure(id, -32000, 'Authentication required')
       else {

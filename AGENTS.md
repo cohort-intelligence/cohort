@@ -150,8 +150,13 @@ commands, and [architecture](docs/architecture.md) for detailed ownership and li
 ## LLM Provider support standard
 
 To qualify as a **supported LLM Provider**, the connection and its runtime must
-fully support all three capabilities in cohort's Project mode:
+fully support all four capabilities in cohort's Project mode:
 
+- **Project instructions:** Enable each Harness's own instruction discovery,
+  including `AGENTS.md`, when adding or updating a Harness. Keep native file
+  selection, scope and precedence within the selected workspace. Do not parse
+  the instructions in cohort or enable repository hooks, native MCP, Plugins
+  or tool access to discover them.
 - **Skills:** Load and use `SKILL.md` instructions and supporting resources for
   Skills assigned to the Agent. Importing or listing a Skill is not enough.
 - **MCP:** Discover and invoke tools from MCP services assigned to the Agent.
@@ -161,7 +166,9 @@ fully support all three capabilities in cohort's Project mode:
 Route MCP and project tool calls through the shared
 [tool runtime](src/main/tools/agent-runtime.ts) to enforce project scope and
 existing permissions and approvals. Skills do not grant tool permissions.
-Verify all three capabilities end to end, including tool approval and denial.
+Verify all four capabilities end to end, including tool approval and denial.
+Use a project fixture with only a root `AGENTS.md` to verify that the native
+runtime sends its contents to the model without manual prompting.
 If any capability is missing, label the integration partial rather than supported,
 even if login, model discovery and chat work.
 

@@ -23,6 +23,7 @@ import {
   MAX_REPLAY_CHARACTERS,
 } from '../../runtime/run-tracker'
 import { requestImages } from '../../runtime/images'
+import { stageInstructionWorkspace } from '../instruction-workspace'
 import { CodexClient, type CodexClientOptions, type CodexSession } from './client'
 import { codexConfiguration, codexConfigOverrides } from './provider'
 import { CODEX_HOST_TOOL_PREFIX, codexTools } from './tools'
@@ -138,6 +139,17 @@ export class CodexAdapter implements AgentRuntime {
       if (controller.signal.aborted) throw new InterruptedRun()
       await mkdir(this.directory, { recursive: true, mode: 0o700 })
       home = await mkdtemp(join(this.directory, 'run-'))
+      const discover = request.discoverProjectInstructions === true
+      const cwd = discover ? join(home, 'workspace') : home
+      if (discover) {
+        await stageInstructionWorkspace(
+          request.directory,
+          cwd,
+          { files: ['AGENTS.override.md', 'AGENTS.md'] },
+          controller.signal,
+        )
+        await untilAborted(() => options.validateContext?.(), controller.signal)
+      }
       const configuration = codexConfiguration(
         request.agent,
         home,
@@ -184,19 +196,28 @@ export class CodexAdapter implements AgentRuntime {
             controller.signal,
           )
         : undefined
+      // Native discovery requires a trusted environment. Trust only the staged workspace.
+      const threadConfig = discover
+        ? {
+            ...nativeConfig,
+            project_doc_max_bytes: 32 * 1024,
+            project_root_markers: [],
+            projects: { [cwd]: { trust_level: 'trusted' } },
+          }
+        : nativeConfig
       const thread = threadSchema.parse(
         await untilAborted(
           () =>
             client!.request('thread/start', {
               model: configuration.model,
               modelProvider: configuration.modelProvider,
-              ...(nativeConfig ? { config: nativeConfig } : {}),
+              ...(threadConfig ? { config: threadConfig } : {}),
               allowProviderModelFallback: false,
-              cwd: home,
+              cwd,
               approvalPolicy: 'on-request',
               sandbox: 'read-only',
               ephemeral: true,
-              environments: [],
+              ...(discover ? {} : { environments: [] }),
               selectedCapabilityRoots: [],
               baseInstructions: request.systemPrompt,
               developerInstructions: `Repository access and all actions must use the ${CODEX_HOST_TOOL_PREFIX} host tools. Native tools, native Skills, and native MCP are disabled.`,

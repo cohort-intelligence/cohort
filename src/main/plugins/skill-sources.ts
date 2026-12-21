@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { constants, type Stats } from 'node:fs'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
 import { isMap, parseDocument } from 'yaml'
@@ -7,6 +6,7 @@ import { z } from 'zod'
 import { pluginVersionSchema, type PluginLibraryEntry } from '../../shared/plugin-library'
 import { isWithin } from '../projects/project-files'
 import { readResponseBody } from '../network/response-body'
+import { readUnlinkedFile } from '../storage/file-operations'
 import { gitBlobHash, sourceRevisionReader } from './source-revision'
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -149,39 +149,18 @@ export async function readSkillResource(
   signal?.throwIfAborted()
   safePath(path)
   const file = join(canonicalDirectory, path)
-  const entry = await lstat(file)
-  if (relative(file, await realpath(file)) || entry.isSymbolicLink() || entry.nlink > 1)
-    throw new Error('Linked Skill resources are not allowed.')
-  if (!entry.isFile() || entry.size > MAX_FILE_BYTES)
-    throw new Error('A Skill resource must be a regular file no larger than 4 MiB.')
-  const isSameFile = (info: Stats) =>
-    info.isFile() &&
-    info.dev === entry.dev &&
-    info.ino === entry.ino &&
-    info.nlink === entry.nlink &&
-    info.size === entry.size &&
-    info.mtimeMs === entry.mtimeMs
-  const handle = await open(
+  return readUnlinkedFile(
     file,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    await lstat(file),
+    MAX_FILE_BYTES,
+    {
+      linked: 'Linked Skill resources are not allowed.',
+      invalid: 'A Skill resource must be a regular file no larger than 4 MiB.',
+      changedWhileOpening: 'The Skill resource changed while opening.',
+      changedWhileReading: 'The Skill resource changed while reading.',
+    },
+    signal,
   )
-  try {
-    if (!isSameFile(await handle.stat()))
-      throw new Error('The Skill resource changed while opening.')
-    signal?.throwIfAborted()
-    const content = Buffer.alloc(entry.size + 1)
-    const { bytesRead } = await handle.read(content, 0, content.length, 0)
-    if (
-      bytesRead !== entry.size ||
-      !isSameFile(await lstat(file)) ||
-      relative(file, await realpath(file))
-    )
-      throw new Error('The Skill resource changed while reading.')
-    signal?.throwIfAborted()
-    return content.subarray(0, bytesRead)
-  } finally {
-    await handle.close()
-  }
 }
 
 export class SkillSources {

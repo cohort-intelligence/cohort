@@ -4,6 +4,7 @@ import { hasErrorCode } from '../../projects/project-files'
 
 const STALE_RUNTIME_TARGETS: readonly { parent: readonly string[]; prefix: string }[] = [
   { parent: ['claude'], prefix: 'connection-' },
+  { parent: ['claude'], prefix: 'instructions-' },
   { parent: ['codex'], prefix: 'run-' },
   { parent: ['copilot'], prefix: 'connection-' },
   { parent: ['gemini'], prefix: 'session-' },

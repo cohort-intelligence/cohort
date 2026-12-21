@@ -44,6 +44,7 @@ export interface AgentRequest {
     reasoningEffort?: ReasoningEffort | null
   }
   directory: string
+  discoverProjectInstructions?: boolean
   systemPrompt: string
   prompt: string
   history: string

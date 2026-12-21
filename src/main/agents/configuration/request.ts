@@ -73,6 +73,7 @@ export function createAgentRequest(
       reasoningEffort: context.member.reasoningEffort,
     },
     directory: context.directory,
+    discoverProjectInstructions: !context.compaction && !isPersonal(context.project),
     systemPrompt: systemPrompt(context),
     prompt: inputPrompt(context, prompt),
     history: historyPrompt(context),

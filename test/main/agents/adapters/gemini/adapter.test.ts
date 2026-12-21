@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { delimiter, join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GeminiAccount } from '../../../../../src/main/agents/adapters/gemini/account'
@@ -223,7 +223,7 @@ describe('Gemini subscription account over Antigravity ACP', () => {
     await first
   })
 
-  it('uses a private MCP connection only for active, cohort-managed tool calls', async () => {
+  it('exposes native project rules and only the private, cohort-managed MCP connection', async () => {
     const { account, adapter, request, scenario, signal } = await fixture()
     await account.login(signal)
     const handler = vi.fn(async () => 'Managed result')
@@ -235,16 +235,28 @@ describe('Gemini subscription account over Antigravity ACP', () => {
     request.access.allowedHostTools = ['managed']
     await expect(adapter.invoke(request)).rejects.toThrow('must run through cohort ToolRuntime')
     request.access.managedTools = true
+    request.discoverProjectInstructions = true
+    const instructions = {
+      'AGENTS.md': 'Fixture Antigravity project instructions.\n',
+      'GEMINI.md': 'Fixture Antigravity Gemini instructions.\n',
+      [join('.agents', 'rules', 'testing.md')]: '---\ntrigger: always_on\n---\nFixture rule.\n',
+    }
+    await mkdir(join(request.directory, '.agents', 'rules'), { recursive: true })
+    for (const [path, content] of Object.entries(instructions))
+      await writeFile(join(request.directory, path), content)
+    await writeFile(join(request.directory, '.agents', 'mcp_config.json'), '{"mcpServers":{}}')
     const authorize = vi.fn(async () => ({ kind: 'approve-once' as const }))
     await scenario({
       checkLocalEndpoint: true,
       toolCalls: [{ name: 'managed', expectText: 'Managed result' }],
+      instructions,
     })
     await expect(adapter.invoke(request, { authorize })).resolves.toMatchObject({
       content: 'Gemini replied through the subscription account.',
     })
     const calls = await trace()
     expect(calls).toContainEqual({ method: 'fixture/tools', tools: ['managed'] })
+    expect(JSON.stringify(calls)).not.toContain('Fixture Antigravity project instructions.')
     expect(authorize).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         kind: 'custom-tool',
