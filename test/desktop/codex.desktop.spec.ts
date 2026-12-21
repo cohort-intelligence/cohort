@@ -16,8 +16,10 @@ test('named Codex connections persist in Team and Agent settings and run after r
 }, testInfo) => {
   const server = await codexServer(() => [codexResponse('Codex desktop result.')])
   const source = join(directory, 'source')
+  const projectInstructions = 'Fixture instructions for this Codex project.'
   await mkdir(source)
   await writeFile(join(source, 'feature.ts'), 'export const feature = true\n')
+  await writeFile(join(source, 'AGENTS.md'), `${projectInstructions}\n`)
   const git = async (...args: string[]) =>
     execute('git', [...(await gitArguments(source)), ...args], {
       cwd: source,
@@ -181,6 +183,7 @@ test('named Codex connections persist in Team and Agent settings and run after r
       expect.objectContaining({ role: 'assistant', content: 'Codex desktop result.' }),
     )
     expect(server.requests).toHaveLength(1)
+    expect(JSON.stringify(server.requests[0]!.input)).toContain(projectInstructions)
     expect(server.requests[0]!.model).toBe('gpt-5.3-codex')
     expect(server.requests[0]!.reasoning?.effort).toBe('high')
     expect(server.requests[0]!.tools.length).toBeGreaterThan(0)

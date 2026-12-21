@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- In Project discussions, each Harness discovers instructions such as
+  `AGENTS.md` using its own native rules.
 - Right-click files and groups in **Git Diffs** to stage or unstage them. Use
   **Push** with or without an upstream. It sends directly when Git selects a
   remote and prompts for one otherwise. The panel offers recovery for locked

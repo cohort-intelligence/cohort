@@ -22,6 +22,12 @@ implementation. SDK-specific imports stay in
 The [contracts aggregate](../src/shared/contracts.ts) preserves the common import
 surface while [domain modules](../src/shared/contracts/) own related schemas.
 
+Project turns enable the selected Harness's native instruction resolver, not a
+shared prompt loader. Where an adapter uses a private workspace, it stages
+bounded copies of recognized instruction files without repository settings,
+linked files or executable customizations. Each resolver selects and orders
+those files itself; actual project operations still use cohort's tool bridge.
+
 The [Codex adapter](../src/main/agents/adapters/codex/) uses the SDK-bundled native
 CLI's JSON-RPC app-server interface because the `exec` SDK API cannot bridge host
 tools and interactive approvals. Its bounded transport binds dynamic calls to
@@ -34,8 +40,9 @@ ChatGPT account before any model turn; it does not rewrite user config or copy
 tokens. A per-process Provider ID pins the official ChatGPT endpoint without
 overriding reserved built-in Providers. Thread configuration explicitly disables
 configured native MCP/Plugins and notification hooks and supplies cohort-owned
-instruction files. The native process uses an empty, per-invocation workspace, while real repository operations stay in
-`ToolAgentRuntime`. cohort replays its own history and image attachments rather
+instruction files. The native process uses a private per-invocation workspace;
+only the staged workspace is trusted for Project instruction discovery.
+cohort replays its own history and image attachments rather
 than resuming native threads. Cancellation closes the process, releases pending
 approvals, drains host handlers and removes the isolated home before the adapter
 releases its active run.
@@ -45,14 +52,15 @@ Antigravity CLI over ACP. The account adapter explicitly selects personal Google
 OAuth and verifies sign-out by opening a fresh ACP connection. The app records
 only that cohort sign-in was completed; the CLI manages credentials. Model turns
 select the account's advertised model and replay cohort history and imported
-images in a fresh, empty workspace. In Project and Instant discussions, ACP `session/new` registers
+images in a fresh, private workspace. In Project and Instant discussions, ACP `session/new` registers
 a single per-turn loopback HTTP MCP bridge when managed tools are enabled and
 uses Antigravity's worker mode.
 The bridge requires a random header credential and admits only the current
 `ToolAgentRuntime` registry during the prompt. cohort enforces assignment, scope
 and approvals before execution. The CLI receives neither the repository as its
-working directory nor the user's upstream MCP configuration. Native
-customizations are disabled; native file, terminal and permission requests
+working directory nor the user's upstream MCP configuration. Default
+customizations stay disabled; Antigravity discovers native rules in the staged
+workspace without scanning an enclosing repository. Native file, terminal and permission requests
 are declined. Teardown closes the listener,
 cancels and drains pending tool work, and reaps the CLI before deleting scratch
 data. These restrictions are not independent OS containment. Endpoint keys and

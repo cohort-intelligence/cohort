@@ -69,6 +69,7 @@ describe('application-to-runtime invocation boundary', () => {
       f.callbacks,
     )
     const request = vi.mocked(f.runtime.invoke).mock.calls[0]![0]
+    expect(request.discoverProjectInstructions).toBe(false)
     expect(request.prompt).toBe(prompt)
     expect(request.systemPrompt).toContain('CURRENT MODE: Instant chat')
     expect(request.systemPrompt).toContain(
@@ -92,6 +93,7 @@ describe('application-to-runtime invocation boundary', () => {
     const goal = 'Add a local status filter in feature.ts.'
     await f.harness.run(f.context, goal, [], f.callbacks)
     const request = vi.mocked(f.runtime.invoke).mock.calls[0]![0]
+    expect(request.discoverProjectInstructions).toBe(true)
     expect(request.prompt).toContain(`User -> Agent ${f.context.member.id}:\n${goal}`)
     expect(request.systemPrompt).toContain(f.context.member.prompt)
     expect(request.systemPrompt).toContain(
@@ -105,6 +107,13 @@ describe('application-to-runtime invocation boundary', () => {
     expect(request.systemPrompt).toContain('link to GitHub PRs in Markdown')
     expect(request.systemPrompt).not.toContain('propose_task')
     expect(f.context.member.prompt).toBe('Keep project-specific communication rules.')
+  })
+
+  it('does not discover project instructions for discussion compaction', async () => {
+    const f = fixture()
+    f.context.compaction = true
+    await f.harness.run(f.context, 'Summarize the prior discussion.', [], f.callbacks)
+    expect(vi.mocked(f.runtime.invoke).mock.calls[0]![0].discoverProjectInstructions).toBe(false)
   })
 
   it.each(['delegation', 'meeting', 'recovery'] as const)(

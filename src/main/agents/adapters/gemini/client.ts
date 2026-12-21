@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { constants, accessSync, statSync } from 'node:fs'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { providerProcessEnvironment } from '../../../providers/environment'
 import { atomicWrite } from '../../../storage/file-operations'
 import { InterruptedRun } from '../../runtime/errors'
 import { runtimeEnvironment } from '../../runtime/environment'
+import { stageInstructionWorkspace } from '../instruction-workspace'
 
 const INSTALL_HELP = 'Install or update Google Antigravity CLI (agy) to 1.5.14 or later.'
 const APP_DATA = 'cohort'
@@ -297,6 +298,7 @@ export async function withGeminiClient<T>(
   run: (client: GeminiClient, cwd: string) => Promise<T>,
   useMcp = false,
   api?: GeminiApiConnection,
+  instructionSource?: string,
 ): Promise<T> {
   if (signal.aborted) throw new InterruptedRun()
   const env = runtimeEnvironment()
@@ -332,12 +334,33 @@ export async function withGeminiClient<T>(
       ),
     ])
     const cwd = join(scratch, 'workspace')
+    const git = join(cwd, '.git')
     const childEnv = geminiChildEnvironment(env, scratch, api)
     await Promise.all(
-      [cwd, childEnv.APPDATA!, childEnv.LOCALAPPDATA!, childEnv.TMPDIR!].map((path) =>
-        mkdir(path, { recursive: true, mode: 0o700 }),
-      ),
+      [
+        join(git, 'objects'),
+        join(git, 'refs'),
+        childEnv.APPDATA!,
+        childEnv.LOCALAPPDATA!,
+        childEnv.TMPDIR!,
+      ].map((path) => mkdir(path, { recursive: true, mode: 0o700 })),
     )
+    // ACP discovers project rules even with default customizations disabled.
+    // Mark the scratch root so discovery can't pick up an enclosing repository.
+    await writeFile(join(git, 'HEAD'), 'ref: refs/heads/main\n', { mode: 0o600 })
+    if (instructionSource) {
+      const files = ['AGENTS.md', 'GEMINI.md']
+      const directories = ['.agents', '.agent', '_agents', '_agent']
+      await stageInstructionWorkspace(
+        instructionSource,
+        cwd,
+        {
+          files: [...files, ...directories.flatMap((dir) => files.map((name) => join(dir, name)))],
+          rules: directories.map((dir) => join(dir, 'rules')),
+        },
+        signal,
+      )
+    }
     if (signal.aborted) throw new InterruptedRun()
     const client = new AcpProcess(executable, profile, cwd, childEnv, useMcp)
     const abort = () => client.interrupt()

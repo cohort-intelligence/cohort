@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { constants, type Stats } from 'node:fs'
+import { lstat, mkdir, open, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, relative } from 'node:path'
 import type { z } from 'zod'
 import { hasErrorCode } from '../projects/project-files'
 
@@ -47,6 +48,51 @@ export type ReadBoundedUtf8Options = {
   maxBytesMessage?: string
   changedMessage?: string
   requireExactSize?: boolean
+}
+
+export async function readUnlinkedFile(
+  path: string,
+  entry: Stats,
+  maxBytes: number,
+  messages: {
+    linked: string
+    invalid: string
+    changedWhileOpening: string
+    changedWhileReading: string
+  },
+  signal?: AbortSignal,
+): Promise<Buffer> {
+  signal?.throwIfAborted()
+  if (entry.isSymbolicLink() || entry.nlink > 1 || relative(path, await realpath(path)))
+    throw new Error(messages.linked)
+  if (!entry.isFile() || entry.size > maxBytes) throw new Error(messages.invalid)
+  const isSameFile = (info: Stats) =>
+    info.isFile() &&
+    info.dev === entry.dev &&
+    info.ino === entry.ino &&
+    info.nlink === entry.nlink &&
+    info.size === entry.size &&
+    info.mtimeMs === entry.mtimeMs
+  const handle = await open(
+    path,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+  )
+  try {
+    if (!isSameFile(await handle.stat())) throw new Error(messages.changedWhileOpening)
+    signal?.throwIfAborted()
+    const bytes = Buffer.alloc(entry.size + 1)
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
+    if (
+      bytesRead !== entry.size ||
+      !isSameFile(await lstat(path)) ||
+      relative(path, await realpath(path))
+    )
+      throw new Error(messages.changedWhileReading)
+    signal?.throwIfAborted()
+    return bytes.subarray(0, bytesRead)
+  } finally {
+    await handle.close()
+  }
 }
 
 export async function readBoundedUtf8(
