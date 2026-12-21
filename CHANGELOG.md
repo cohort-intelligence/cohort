@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Instant and Project chats render Mermaid diagrams locally after the reply
+  finishes. Switch to **Source** to see or copy the original text.
 - In Project discussions, each Harness discovers instructions such as
   `AGENTS.md` using its own native rules.
 - Right-click files and groups in **Git Diffs** to stage or unstage them. Use

@@ -166,6 +166,16 @@ addresses are already available.
 - Remote HTTPS images embedded with `![alt](url)` render inline as Markdown.
   A regular link to a remote image behaves like any other web link.
 
+### Mermaid diagrams in chat
+
+Fenced `mermaid` blocks in Instant and Project show their source while the
+reply streams, then display a static diagram rendered locally. Use **Source**
+to see the original text, **Diagram** to switch back, or **Copy Mermaid source**
+to copy it from either view. If the diagram cannot render or exceeds preview
+limits, cohort shows the reason and keeps the source visible. Diagram previews
+do not load external assets or activate links, and Workbench file previews
+still show source text.
+
 ## Workbench: Files, Terminal, and Git Diffs
 
 Open **Tools** in the workspace header to launch **Files**, **Terminal**, or
