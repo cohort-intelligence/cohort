@@ -294,7 +294,8 @@ Desktop E2E tests hide app windows by default. To watch them run, use
 | [Packaging & Distribution](./docs/packaging.md)             | Windows and macOS packaging pipeline, data isolation, code-signing requirements ([macOS guide](./docs/packaging-macos.md)) |
 | [Releasing](./docs/releasing.md)                            | Release preparation, manual GitHub Actions release workflow, preview builds, and tag protection                            |
 | [Evaluation & Smoke Checks](./docs/evaluation.md)           | Opt-in live SDK and provider verification checks                                                                           |
-| [Agent Development Guide](./AGENTS.md)                      | Durable engineering, UI, and testing conventions for contributors and coding agents                                        |
+| [Agent Development Guide](./AGENTS.md)                      | Repository-wide rules and what to read before changing a domain                                                            |
+| [UI Guidelines](./docs/ui-guidelines.md)                    | Desktop design, layout, interaction and accessibility conventions                                                          |
 
 See [CHANGELOG.md](./CHANGELOG.md) for recent changes and
 [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) for community guidelines.

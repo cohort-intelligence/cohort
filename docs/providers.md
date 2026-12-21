@@ -47,15 +47,19 @@ never falls back to API keys or Vertex AI.
 
 ## Custom connections
 
-Create, edit, or remove custom connections under \*\*Settings > Global > Providers
-
-> Custom connections\*\* (available on Windows and macOS). Multiple named
-> connections can coexist alongside Built-in accounts.
+Create, edit, or remove custom connections only in **Settings > Global >
+Providers > Custom connections** (Windows and macOS). Multiple named connections
+can coexist alongside Built-in accounts.
 
 Click **New custom connection**, choose a display name, pick one of the four
 official **Harnesses**, optionally click a **Quick fill** template, enter
 credentials, and click **Save connection**. Use **Check** after saving to verify
 the connection by fetching its model catalogue (no chat message is sent).
+
+Keep the Harness selector one-to-one with the official Built-in accounts. Quick
+fill templates and environment variable shorthands only populate drafts for the
+selected Harness. Endpoints, protocols and authentication modes are immutable
+after saving; changing them requires creating a new connection.
 
 | Harness            | Supported custom connection modes                                                                                                                                                                              |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,8 +76,6 @@ the connection by fetching its model catalogue (no chat message is sent).
 - Set a **Model catalogue endpoint** when a compatible service lists models on a
   separate path on the same site. When set, **Check** and model pickers query
   only that endpoint using the same credential as a Bearer token.
-- Endpoints, protocols, and authentication modes are immutable after saving;
-  changing them requires creating a new connection.
 
 The **Quick fill** buttons only prefill a new Claude Code draft:
 
@@ -116,25 +118,32 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 To qualify as a **supported LLM Provider** in Project mode, a connection and
 harness must verify all four capabilities end to end:
 
-1. **Project instructions** — automatically discover a root `AGENTS.md` using
-   the Harness's native resolver. Each Harness keeps its own rules about which
-   files to read and in what order. For example, Codex prefers `AGENTS.override.md`
-   to `AGENTS.md`, and Claude Code defaults to its `CLAUDE.md` files when present.
+1. **Project instructions** — use the Harness's native resolver, including
+   discovery of a root `AGENTS.md`. Keep native file selection, scope and
+   precedence within the selected workspace. For example, Codex prefers
+   `AGENTS.override.md` to `AGENTS.md`, and Claude Code defaults to its `CLAUDE.md`
+   files when present. Use a fixture with only a root `AGENTS.md` to verify that
+   the model receives its contents without manual prompting (see
+   [live smoke checks](./evaluation.md#opt-in-live-smoke-checks)).
 2. **Skills** — load and follow `SKILL.md` instructions and supporting resources
-   assigned to the Agent.
+   assigned to the Agent. Importing or listing a Skill is not enough.
 3. **MCP** — discover and invoke tools from assigned MCP services.
-4. **Project tools** — execute enabled built-in workspace tools (Files, Shell,
-   project checks) under cohort's permission rules.
+4. **Project tools** — use the full set of enabled workspace tools, including
+   file reads and writes, Shell and project checks, under cohort's permission rules.
 
-Instructions are context, not permission grants. MCP and project tools still go
-through cohort's `ToolAgentRuntime`, including approval and denial. In isolated
-Harnesses, only recognized instruction files from the selected workspace root
-and its standard rule folders are staged. This does not load external imports,
-repository settings or custom discovery manifests. Rules triggered by native
-file operations are not triggered by cohort's tool bridge. Project instruction
-discovery does not apply to Instant, account/catalogue checks or compaction.
+Instructions are context, not permission grants. Do not parse them in cohort or
+enable repository hooks, native MCP, Plugins or native tool access for discovery.
+MCP and project tools still go through cohort's
+[ToolAgentRuntime](../src/main/tools/agent-runtime.ts); verify both approval and
+denial. In isolated Harnesses, only recognized instruction files from the selected
+workspace root and its standard rule folders are staged. This does not load
+external imports, repository settings or custom discovery manifests. Rules
+triggered by native file operations are not triggered by cohort's tool bridge.
+Project instruction discovery does not apply to Instant, account/catalogue checks
+or compaction.
 
-Integrations missing verified end-to-end coverage remain labeled **preview**.
+Integrations that lack any of the four capabilities or verified end-to-end
+coverage remain labeled **preview**, even if login, model discovery and chat work.
 
 ## Switching Providers and recovery
 

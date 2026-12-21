@@ -7,6 +7,8 @@ cohort separates **library management**, **per-Agent assignment**, and
   credentials, and updates. It never assigns capabilities to a specific Agent.
 - **Agent controls** (the composer **Skills** / **Tools** popovers or
   **Settings > Repository > Agent Team**) assign capabilities to an Agent.
+  Keep Team-wide definitions in Team settings; deselecting a capability does not
+  remove the shared definition.
 - **Tool permissions** govern when an assigned tool can actually run. Importing
   or selecting a Skill or MCP service never starts a server or grants execution
   permission.

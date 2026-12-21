@@ -1,8 +1,9 @@
 # Architecture
 
 cohort keeps desktop orchestration separate from SDK integrations and rendering.
-Structural refactors preserve command validation, permissions, cancellation,
-history formats, component identity and the CSS cascade.
+Split by responsibility, not arbitrary line counts. Structural refactors
+preserve command validation, permissions, cancellation, history formats,
+component keys and identity, effect dependencies and the CSS cascade.
 
 ## Module boundaries
 
@@ -19,6 +20,7 @@ Main, preload and renderer code may import shared contracts, not each other's
 implementation. SDK-specific imports stay in
 [adapters](../src/main/agents/adapters/); only the
 [runtime factory](../src/main/agents/runtime-factory.ts) selects concrete backends.
+Domain services do not depend on SDK sessions, events or backend-specific types.
 The [contracts aggregate](../src/shared/contracts.ts) preserves the common import
 surface while [domain modules](../src/shared/contracts/) own related schemas.
 
@@ -104,8 +106,9 @@ profile's catalogue and in-flight reads cannot publish stale results. These read
 use separate account and custom connection keys and do not count as Agent work. Reloading
 global settings clears saved-profile catalogues. The shared [model selector](../src/renderer/providers/ModelSelect.tsx)
 uses the chosen connection and serves Team defaults, member editors and
-conversation controls. It exposes loading, errors and retry, never a free-text
-model-ID fallback.
+conversation controls. Preserve loading, unavailable selections, errors and
+retry. Never add a free-text model-ID fallback or invent a catalogue from
+configuration hints.
 
 [Model account checks](../src/main/providers/model-accounts.ts) independently
 track Copilot, Codex, Claude Code and Gemini authentication through
@@ -126,9 +129,9 @@ and authenticated status; an API key alone does not count as connected.
 ## State and workflow ownership
 
 [WorkspaceController](../src/main/workspace/workspace-controller.ts) remains the
-application-facing state, persistence and orchestration facade. Its collaborators
-receive narrow dependencies and live state getters, with zero back-references to
-the controller:
+application-facing state, persistence and orchestration facade. Keep domain work
+in its collaborators. Pass narrow dependencies and live state getters, not the
+controller or a captured mutable-state snapshot:
 
 - [Execution](../src/main/workspace/workspace-execution.ts) owns input queues,
   operation launch/cancellation/draining, invocation preparation and Coordinator
@@ -231,22 +234,26 @@ the controller:
   [Instant scope](../src/shared/personal.ts) is a separate `state.personal`, not a
   registered repository in `state.projects`; a null active project selects it.
   Main reconstructs its private source-free Project and accepts one fixed
-  assistant that starts with no Skills or MCP services selected by default (matching
-  Project Agents; explicit selections or Select all persist in `personal/space.json`
-  and unchecking releases unused references), alongside session scratch file tools
-  and all cohort built-in tools (Files, Fetch, Git, GitHub, Shell enabled by default
-  under normal tool permissions and approvals; `normalizePersonalTeam` keeps
-  `team.tools.builtins` aligned to `BUILTIN_PROVIDERS`). Multi-Agent Team
+  assistant that starts with no Skills or MCP services selected by default, matching
+  Project Agents. Instant lists capabilities directly from the library; explicit
+  selections or Select all persist in `personal/space.json`, and unchecking
+  releases unused references. Instant has dedicated session scratch file tools.
+  All cohort built-in tools (Files, Fetch, Git, GitHub, Shell) are enabled by
+  default under normal tool permissions and approvals. `normalizePersonalTeam` keeps
+  `team.tools.builtins` aligned to `BUILTIN_PROVIDERS` so persisted team-level
+  state cannot lock out built-in controls. Multi-Agent Team
   management/delegation tools, project source paths, knowledge and project workspace
   commands still reject this scope. Instant invocations skip project
   inspection, Git evidence and Team startup instructions. Each chat runs in its
-  isolated per-session scratch directory `scratch/personal/<id>` under app data
-  (physically separated from host-owned `personal/sessions/<id>/` metadata), never
-  in the last project or the user's Home. Project discussions also receive an
-  isolated `scratch/repositories/<repoId>/<id>` directory via dedicated
-  `session_file_*` tools and `COHORT_SESSION_DIR` in Shell, keeping temporary
-  scripts and intermediate artifacts out of the Git working tree. Deleting a
-  discussion removes both `sessions/<id>` and its `scratch/.../<id>` directory.
+  isolated per-session scratch directory `scratch/personal/<id>` under app data,
+  never in the last project or the user's Home. Project discussions use
+  `scratch/repositories/<repoId>/<id>` via dedicated `session_file_*` tools and
+  `COHORT_SESSION_DIR` in Shell, keeping temporary artifacts out of the Git
+  working tree. [StoragePaths](../src/main/storage/paths.ts) keeps scratch
+  physically separate from host-owned `sessions/<id>/` metadata (`history.json`,
+  `tool-grants.json`, `attachments/` and `tool-results/`). Deleting a discussion
+  removes both directories. [Session file tools](../src/main/tools/storage/session-files.ts)
+  confine paths lexically to scratch and reject symlinks and hard links.
 
   Explicit Instant entry uses `start-instant`, which creates a clean chat and
   replaces idle, unrecorded scratch chats without touching recorded history.
@@ -254,8 +261,9 @@ the controller:
   selection still restore their saved conversation. Internal `select-personal`
   remains scope-only for navigation to the origin of a recorded run.
 
-  Native attachment pickers resolve both repositories and `state.personal` with
-  `workspaceContexts`; Instant pickers start in Home, not private app-data.
+  Use [workspaceContexts](../src/shared/personal.ts) for cross-space history and
+  references. Native attachment pickers use it to resolve both repositories and
+  `state.personal`; Instant pickers start in Home, not private app-data.
   Explicitly selected text Context files are immutable per-chat attachments,
   even if selected from a registered project directory. Instant accepts only
   imported attachment IDs, not source paths, and reads those copies into the
@@ -284,13 +292,15 @@ the controller:
   and removal keep the home open. Settings returns to the same Project home.
 
   [App](../src/renderer/App.tsx) retains top-level navigation, modal and layout
-  state. The transparent [workspace body helper](../src/renderer/workspace/WorkspaceBody.tsx)
+  state. [Workspace hooks](../src/renderer/workspace/) own derived data and
+  actions; views own presentation. Keep workflow state, selections and filters
+  that must survive step changes in the parent or controller hook. The
+  transparent [workspace body helper](../src/renderer/workspace/WorkspaceBody.tsx)
   returns the original hosts without adding a component boundary.
   [Focus recovery](../src/renderer/workspace/useWorkspaceFocus.ts),
   [dialog composition](../src/renderer/workspace/WorkspaceDialogs.tsx) and
   [stable contexts](../src/renderer/workspace/WorkspaceProviders.tsx) have separate
-  owners. [Workspace hooks](../src/renderer/workspace/) separate derived data and
-  actions; Plugin and source dialogs share the
+  owners. Plugin and source dialogs share the
   [native dialog lifecycle](../src/renderer/components/useNativeDialog.ts)
   while retaining their own cancellation, busy and initial-focus policies. Shared
   [async-action handling](../src/renderer/components/useAsyncAction.ts) owns busy
@@ -316,29 +326,37 @@ and its own session namespace, without a repository Team YAML file or a history
 version change. Shared conversation selection, drafts, images, unread receipts
 and Provider reference checks include both project and Instant contexts. Internal
 `personal` IDs and storage keys remain unchanged when the UI is named Instant.
+
+### Asynchronous work and persistence
+
 Storage validates cross-scope references and groups records once per save.
 Unchanged partitions reuse validated snapshots and serialized text; prepared
-content is not considered saved until atomic replacement succeeds. Queued saves
-capture immutable strings at call time and coalesce only work that has not begun.
+content is not considered saved until atomic replacement succeeds, and failed
+writes remain retryable. Queued saves capture immutable strings at call time
+and coalesce only work that has not begun.
 
-Text/reasoning deltas and check output publish with the existing 50 ms save
-window. Approvals, failures and non-streaming state still publish immediately;
-each subscriber receives an isolated snapshot. Agent project diffs reuse their
-initial inspection for file selection and untracked-file fallback, then compare
-against a final full-content Code State rather than relying on Git status alone.
+Coalesce text/reasoning deltas and check output in the existing 50 ms save window
+instead of publishing and saving a workspace per chunk. Approvals, failures and
+non-streaming state still publish immediately; each subscriber receives an
+isolated snapshot. Agent project diffs reuse the initial inspection for per-file
+Diff reads and untracked-file fallback. Keep the final full-content Code State
+check; Git status, revision and timestamps cannot prove the contents are unchanged.
 
 The renderer [reconciles equal snapshot objects](../src/renderer/workspace/reconcile-snapshot.ts)
 before updating state. Unchanged [message rows](../src/renderer/conversation/MessageItem.tsx)
-are memoized and unread fingerprints cache their exact inputs, including mutable
-content/status. Scroll positions are live layout refs, persisted at most once
-per 150 ms burst and flushed on unload, page hide and unmount. Drafts and
-navigation keep their immediate-save behavior.
+stay memoized with stable props and callbacks; keep draft and derived-data
+dependencies narrow. Unread fingerprints cache their exact inputs, including
+in-place changes to content and status. Scroll positions are live layout refs,
+persisted at most once per 150 ms burst and flushed on unload, page hide and
+unmount. Expose an immutable per-render scroll snapshot to layout observers:
+a live shared map lets browser scroll anchoring corrupt restoration and unread
+behavior. Drafts and navigation keep their immediate-save behavior.
 
-[Styles](../src/renderer/styles.css) imports ordered contiguous
-[modules](../src/renderer/styles/); late overrides remain last, without cascade
-layers or selector changes. Workbench layout, files, terminals, syntax and
-overrides remain in their original rule order; Vite resolves these imports at
-build time.
+Bound file and network reads, output, concurrency and cancellation. Reject
+obsolete asynchronous results with the existing scope or generation checks.
+Keep passive account, catalogue and Git reads cancellable and tracked for
+shutdown without counting them as active Agent work or triggering active-work
+quit confirmation.
 
 ### Conversation timeline
 
@@ -383,9 +401,11 @@ the actual workspace; layout constrains widths without overwriting the saved
 preference and reuses the existing accessible resize handle.
 
 [Scoped contracts](../src/shared/workbench.ts) distinguish the canonical actual
-directory key from the changing source token. File/context requests revalidate
-both project ownership and source before and after asynchronous work; the
-renderer also invalidates obsolete selection generations.
+directory key from repository identity and the changing source token.
+`SourceWorkspace.id` changes with source, branch or HEAD; do not use it as a
+stable terminal or process key. File/context requests revalidate both project
+ownership and source before and after asynchronous work; the renderer also
+invalidates obsolete selection generations.
 [Project files](../src/main/projects/project-files.ts) reads bounded UTF-8 content
 from an opened regular-file handle, including detecting growth beyond the limit.
 [Files](../src/renderer/workbench/FilesPane.tsx) reuses the project index, while
@@ -449,7 +469,8 @@ before Start, auto-starts a visible restored tab once without stealing focus
 (leaving hidden restored tabs prepared until selected), and refreshes xterm when
 returning to view. Data is separately streamed in bounded UTF-8 chunks with
 parser-completion ACKs and pause/resume watermarks, never embedded in workspace
-snapshots. Hidden hosts keep consuming output but never resize a PTY to zero.
+snapshots. Hidden hosts keep consuming and acknowledging output without
+stealing focus or resizing a PTY to zero.
 The host follows Electron's screen-reader state rather than forcing xterm's
 screen-reader input path for every user.
 
@@ -518,9 +539,10 @@ credential values or random IDs. Identical definitions are skipped; changed ones
 are independent copies. The existing
 [SkillImporter](../src/main/plugins/skill-importer.ts) prepares verified file
 snapshots and installs them through the same owned-copy/rollback kernel used by
-manual imports. Approved bytes remain available after persistence failure;
-in-flight previews cannot be evicted. Bounded local/GitHub reads, path and
-frontmatter validation, and pinned-blob verification belong to
+manual imports. Consume a preview only after persistence succeeds. Approved
+bytes remain available after failure; in-flight previews cannot be evicted.
+Bounded local/GitHub reads, path and frontmatter validation, and pinned-blob
+verification belong to
 [SkillSources](../src/main/plugins/skill-sources.ts); preview ownership and
 install/save/rollback remain in the importer. Provider JSON and Skill downloads
 reuse the [bounded response reader](../src/main/network/response-body.ts),
@@ -582,8 +604,9 @@ To add Pi or another source:
 
 ## Shared helpers and coding conventions
 
-Future changes should reuse these shared boundaries instead of introducing
-parallel helpers or per-adapter copies:
+Reuse these shared boundaries instead of introducing parallel helpers or
+per-adapter copies. Callers still own domain validation, error feedback,
+cancellation and rollback:
 
 - **Declarative IPC ([IPC contracts](../src/shared/ipc.ts)):** Register new
   desktop bridge operations in `ipcEndpoints` and push channels in `ipcEvents`,
@@ -598,6 +621,8 @@ parallel helpers or per-adapter copies:
   files with `flag: 'wx'` and `rename` inside `0o700` directories),
   `OperationQueue` for per-key serialization, and `commitWithRollback` for
   multi-file secret and settings updates.
+- **Process and network work:** Reuse the [process cleanup](../src/main/process-tree.ts)
+  and [bounded response reader](../src/main/network/response-body.ts) helpers.
 - **Provider error sanitization ([model provider](../src/main/providers/model-provider.ts)):**
   Route provider and account error strings through `sanitizeProviderError` (or
   `modelProviderError`) instead of duplicating token, URL or email redaction
