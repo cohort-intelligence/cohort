@@ -1,6 +1,6 @@
 {
   "name": "cohort-desktop",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "license": "Apache-2.0",
   "description": "A desktop coding workspace for agent teams",
