@@ -8,7 +8,6 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitCompareArrows,
-  RefreshCw,
   SquareTerminal,
 } from 'lucide-react'
 import { errorMessage } from '../../shared/contracts/errors'
@@ -376,20 +375,9 @@ export function GitDiffsPane({
         finish={finishWrite}
         refresh={() => void refreshAll()}
         reload={() => reload((value) => value + 1)}
+        refreshing={refreshing}
+        refreshDisabled={busy || refreshing}
         localRefreshNeeded={Boolean(readError) || actionError?.recovery === 'refresh'}
-        refreshControl={
-          <button
-            type="button"
-            className={`icon-button${refreshing ? ' refreshing' : ''}`}
-            aria-label="Refresh Git Diffs"
-            title="Refresh Git Diffs"
-            aria-busy={refreshing || undefined}
-            disabled={busy || refreshing}
-            onClick={() => void refreshAll()}
-          >
-            <RefreshCw size={15} />
-          </button>
-        }
         terminal={terminal}
         explain={(message, recovery) => {
           setSuccess(null)

@@ -2,12 +2,8 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  mutateGit,
-  parseGitSnapshot,
-  readGitDiff,
-  readGitSnapshot,
-} from '../../../src/main/projects/git-diffs'
+import { mutateGit, readGitDiff, readGitSnapshot } from '../../../src/main/projects/git-diffs'
+import { parseGitStatus } from '../../../src/main/projects/git-status-parser'
 import * as projectFiles from '../../../src/main/projects/project-files'
 import { inspectWorkspace } from '../../../src/main/projects/source-workspaces'
 import { GIT_DIFF_LIMITS, type GitReadySnapshot } from '../../../src/shared/git-diffs'
@@ -423,10 +419,8 @@ describe('Git Diffs working-tree operations', () => {
       Array.from({ length: GIT_DIFF_LIMITS.files }, (_, index) => `? bounded-${index}.txt\0`).join(
         '',
       )
-    expect(parseGitSnapshot(target, output).changes).toHaveLength(GIT_DIFF_LIMITS.files)
-    expect(() => parseGitSnapshot(target, output + '? extra.txt\0')).toThrow(
-      '5,000 files per group',
-    )
+    expect(parseGitStatus(target, output).snapshot.changes).toHaveLength(GIT_DIFF_LIMITS.files)
+    expect(() => parseGitStatus(target, output + '? extra.txt\0')).toThrow('5,000 files per group')
   })
 
   it('stages a batch larger than the Windows argv limit using literal NUL stdin pathspecs', async () => {
@@ -492,7 +486,7 @@ describe('Git Diffs working-tree operations', () => {
     await expect(
       mutateGit(target, { action: 'commit', revision: snapshot.revision, message: ' \n ' }),
     ).rejects.toThrow()
-    expect(() => parseGitSnapshot(target, '? .git/config\0')).toThrow('inside the selected')
+    expect(() => parseGitStatus(target, '? .git/config\0')).toThrow('inside the selected')
   })
 
   it('distinguishes a missing Git executable from a non-repository folder and actual Git errors', async () => {

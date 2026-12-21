@@ -9,7 +9,8 @@ import {
   type WorkspaceBase,
 } from '../../shared/contracts'
 import { CHECKOUT_CONFLICT_PREFIX } from '../../shared/project-workspace'
-import { git, hasErrorCode, isWithin } from './project-files'
+import { baseGitArguments, gitEnvironment } from './git-safety'
+import { git, hasErrorCode, isWithin, runGit } from './project-files'
 
 export interface WorkspaceInspection {
   path: string
@@ -21,6 +22,15 @@ export interface WorkspaceInspection {
 
 export function pathIdentity(path: string): string {
   return process.platform === 'win32' ? path.toLowerCase() : path
+}
+
+export async function verifyGitWorktreeRoot(directory: string): Promise<void> {
+  const root = await runGit(directory, ['rev-parse', '--show-toplevel'], {
+    env: { ...gitEnvironment(), LC_ALL: 'C' },
+    safeArgs: baseGitArguments(),
+  })
+  if (pathIdentity(await realpath(root.trim())) !== pathIdentity(directory))
+    throw new Error('The Git working directory changed. Refresh the selected source workspace.')
 }
 
 export function repositoryId(

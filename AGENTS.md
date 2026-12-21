@@ -188,6 +188,9 @@ even if login, model discovery and chat work.
 
 ## UI design and interaction
 
+- **UI feature requests:** Share a small ASCII sketch or other lightweight mockup,
+  then describe what the user will see and do. Wait for the developer to confirm
+  the proposed experience before writing code.
 - **Visual character:** a compact, quiet, monochrome desktop workbench, with reading
   and task controls ahead of introductory prose or decorative cards. Reserve color
   for meaningful status, errors, diffs and syntax rather than unrelated brand accents.

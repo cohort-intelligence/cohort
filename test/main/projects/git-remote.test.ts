@@ -2,12 +2,11 @@ import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readGitSnapshot } from '../../../src/main/projects/git-diffs'
+import { sendGitBranch, updateGitUpstream } from '../../../src/main/projects/git-remote'
 import {
   hasSeparateGitPush,
   readGitRemoteTargets,
-  sendGitBranch,
-  updateGitUpstream,
-} from '../../../src/main/projects/git-remote'
+} from '../../../src/main/projects/git-remote-repository'
 import * as transport from '../../../src/main/projects/git-transport'
 import type { GitRemoteBranch, GitUpstreamRequest } from '../../../src/shared/git-remote'
 import type { WorkbenchContext } from '../../../src/shared/workbench'
