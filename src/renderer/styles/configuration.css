@@ -63,7 +63,6 @@
   }
   .composer-wrap {
     --composer-inline-padding: 22px;
-    padding: 0 var(--composer-inline-padding) 16px;
   }
 }
 .error-banner {
