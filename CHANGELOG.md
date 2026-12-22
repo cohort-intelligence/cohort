@@ -19,7 +19,7 @@ and this project adheres to
 
 ### Changed
 
-- Chat shows the purpose of a shell command on up to three lines, followed by
+- Chat shows the purpose of a shell command on up to two lines, followed by
   a short inline command preview. File edits show a readable action and path.
 - The message box starts taller, grows with your draft before scrolling, and
   leaves more space below it.

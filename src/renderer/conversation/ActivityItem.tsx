@@ -75,7 +75,7 @@ function CommandSummary({ action, target }: { action: string; target?: string })
       width = row.clientWidth
       row.classList.remove('is-clamped')
       const lineHeight = parseFloat(getComputedStyle(row).lineHeight)
-      row.classList.toggle('is-clamped', text.getBoundingClientRect().height > 3 * lineHeight)
+      row.classList.toggle('is-clamped', text.getBoundingClientRect().height > 2 * lineHeight)
     }
     measure()
     const observer = new ResizeObserver(measure)

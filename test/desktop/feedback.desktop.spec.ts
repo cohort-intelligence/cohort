@@ -504,7 +504,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   const lines = await action.evaluate(
     (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
   )
-  expect(lines).toBeCloseTo(3, 1)
+  expect(lines).toBeCloseTo(2, 1)
   const [purposeBox, commandBox] = await Promise.all([action.boundingBox(), preview.boundingBox()])
   if (!purposeBox || !commandBox) throw new Error('Missing command summary bounds.')
   expect(commandBox.y).toBeGreaterThanOrEqual(purposeBox.y + purposeBox.height - 1)

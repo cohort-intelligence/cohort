@@ -287,7 +287,7 @@ the form in place. All three actions stay available while you fill in the form.
 
 - Tool calls appear as compact activity rows. Known tools show the action and
   its target when available, such as `Edit file` with a file path or `Preview edit`
-  for a dry run. Shell rows show up to three lines of the Agent's purpose (or
+  for a dry run. Shell rows show up to two lines of the Agent's purpose (or
   `Run command` if omitted), followed inline by a short command preview. A single
   successful step shows its own row without an extra completion summary.
   Adjacent successful reads from the same Agent run can share a summary.
