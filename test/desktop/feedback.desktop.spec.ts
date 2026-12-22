@@ -308,14 +308,17 @@ test('tool activity summaries disclose individual results in the transcript', as
     },
     {
       id: 'file-edit',
-      label: 'filesystem/edit_file',
-      args: { path: 'src/config.ts', dryRun: true },
+      label: 'filesystem_edit_file',
+      args: { path: 'src/config.ts' },
       result: '-export const pageSize = 20;\n+export const pageSize = 25;',
     },
     {
       id: 'shell-test',
       label: 'builtin/shell',
-      args: { command: 'npm test' },
+      args: {
+        description: 'Verify the updated page size',
+        command: 'npm test -- src/config.test.ts --run',
+      },
       status: 'failed',
       result: 'config.test.ts: expected 25, received 20\nExit code: 1',
       authorization: 'allow_all',
@@ -396,7 +399,8 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expect(groupTitle).toHaveCSS('font-weight', '400')
   await expect(groupTitle).toHaveCSS('font-size', '10px')
   await expect(group).not.toHaveAttribute('open')
-  await expect(edit).toContainText('Preview edit')
+  await expect(edit).toContainText('Edit file')
+  await expect(shellSummary).toContainText('Verify the updated page size')
   await expect(edit).toContainText('src/config.ts')
   await expect(shellSummary).toContainText('npm test')
   await expect(shellSummary).toContainText('Failed')
@@ -485,6 +489,40 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expect(shell.getByText('Exit code: 1')).toBeInViewport()
   await expect(shellAuthorization).toBeInViewport()
   await capture('05-failed-tool-narrow-dark')
+  await shellSummary.click()
+  const command = 'npm test -- src/config.test.ts --run'
+  const purpose = '重新构建并验证输入框布局，检查窄窗口下的换行和按钮对齐。'
+  const call = state.activities[4]!
+  call.status = 'running'
+  call.toolArguments = JSON.stringify({ description: purpose.repeat(10), command })
+  await updateFeedback(page, state)
+  await expect(shellSummary).toContainText('Running')
+  const action = shellSummary.locator('.tool-activity-action')
+  const preview = shellSummary.locator('.tool-activity-target')
+  await expect(action).toHaveText(purpose.repeat(10))
+  await expect(preview).toHaveText(/^npm test .*…$/)
+  const lines = await action.evaluate(
+    (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+  )
+  expect(lines).toBeCloseTo(2, 1)
+  const [purposeBox, commandBox] = await Promise.all([action.boundingBox(), preview.boundingBox()])
+  if (!purposeBox || !commandBox) throw new Error('Missing command summary bounds.')
+  expect(commandBox.y).toBeGreaterThanOrEqual(purposeBox.y + purposeBox.height - 1)
+  await shellSummary.scrollIntoViewIfNeeded()
+  await capture('06-running-narrow-dark')
+  call.toolArguments = JSON.stringify({ description: purpose.repeat(2), command: 'npm test' })
+  await updateFeedback(page, state)
+  await expect(preview).toHaveText('npm test')
+  const inline = await action.evaluate((el) => {
+    const last = Array.from(el.getClientRects()).at(-1)!
+    const code = el.nextElementSibling!.getBoundingClientRect()
+    return (
+      Math.abs(code.top + code.height / 2 - last.top - last.height / 2) < 3 &&
+      code.left >= last.right
+    )
+  })
+  expect(inline).toBe(true)
+  await capture('07-inline-narrow-dark')
   await nativeWindow.dispose()
 })
 

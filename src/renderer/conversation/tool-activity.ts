@@ -39,10 +39,15 @@ export function parseToolPreview(raw: string | undefined): Preview | undefined {
   }
 }
 
-function shortText(value: unknown): string | undefined {
+function displayText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
-  const text = value.replace(/[\s\u202a-\u202e\u2066-\u2069]+/g, ' ').trim()
-  return text.length > 100 ? `${text.slice(0, 97).trimEnd()}...` : text || undefined
+  return value.replace(/[\s\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() || undefined
+}
+
+function shortText(value: unknown): string | undefined {
+  const text = displayText(value)
+  if (!text) return undefined
+  return text.length > 100 ? `${text.slice(0, 97).trimEnd()}...` : text
 }
 
 function pathLabel(value: unknown, projectPath: string): string | undefined {
@@ -215,13 +220,18 @@ const rules: Readonly<Record<string, ToolRule>> = {
   'builtin/shell': {
     icon: 'terminal',
     action: 'Run command',
-    target: ({ command }) =>
-      typeof command === 'string' &&
-      /^(?:npm (?:test|run [a-z\d:_-]{1,60})|(?:pnpm|yarn) test|git (?:status|diff|log))$/i.test(
-        command,
+    target: ({ command, cmd }) => {
+      const text = displayText(command) ?? displayText(cmd)
+      if (
+        !text ||
+        /(?:password|passwd|token|secret|api[-_]?key|authorization|cookie)\b|:\/\/[^/\s]+@/i.test(
+          text,
+        )
       )
-        ? command
-        : undefined,
+        return undefined
+      const prefix = Array.from(text).slice(0, 32).join('')
+      return prefix === text ? text : `${prefix.trimEnd()}…`
+    },
   },
   [`app/${HOST_TOOL.projectDiff}`]: {
     icon: 'git',
@@ -273,6 +283,19 @@ const rules: Readonly<Record<string, ToolRule>> = {
   },
 }
 
+const aliases = new Map([
+  ['filesystem_edit_file', 'filesystem/edit_file'],
+  ['filesystem__edit_file', 'filesystem/edit_file'],
+  ['builtin__shell', 'builtin/shell'],
+  ['builtin_shell', 'builtin/shell'],
+  ['shell', 'builtin/shell'],
+  ['command', 'builtin/shell'],
+  ['command/shell', 'builtin/shell'],
+  ['powershell', 'builtin/shell'],
+  ['bash', 'builtin/shell'],
+  ['Bash', 'builtin/shell'],
+])
+
 function knownTool(label: string): ToolRule | undefined {
   return Object.hasOwn(rules, label) ? rules[label] : undefined
 }
@@ -287,7 +310,8 @@ export function describeToolCall(
   projectPath: string,
   provider?: string,
 ): { icon: ToolActivityIcon; action: string; target?: string } {
-  const rule = knownTool(label)
+  const canonical = aliases.get(label) ?? label
+  const rule = knownTool(canonical)
   if (!rule) {
     const mcpName = /^plugin_[a-f0-9]{16}\/(.+)$/.exec(label)?.[1]
     return mcpName
@@ -296,8 +320,11 @@ export function describeToolCall(
   }
   const args = rule.target ? parseToolPreview(preview) : undefined
   const target = args ? rule.target?.(args, projectPath) : undefined
+  if (canonical === 'builtin/shell') {
+    return { icon: rule.icon, action: displayText(args?.description) ?? rule.action, target }
+  }
   const action =
-    label === 'filesystem/edit_file' && args?.dryRun === true
+    canonical === 'filesystem/edit_file' && args?.dryRun === true
       ? 'Preview edit'
       : label === 'github/pull_request_read' && args?.method === 'get_files'
         ? 'View PR files'
