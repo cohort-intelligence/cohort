@@ -177,6 +177,31 @@ describe('compact conversation activity', () => {
     },
   )
 
+  it.each(['filesystem_edit_file', 'filesystem__edit_file'])(
+    'recognizes %s edits and previews',
+    (label) => {
+      expect(describeToolCall(label, '{"path":"src/app.ts"}', '')).toEqual({
+        icon: 'edit',
+        action: 'Edit file',
+        target: 'src/app.ts',
+      })
+      expect(describeToolCall(label, '{"dryRun":true}', '').action).toBe('Preview edit')
+    },
+  )
+
+  it.each(['builtin/shell', 'shell', 'command', 'powershell'])(
+    'keeps the purpose and a short command prefix for %s',
+    (label) => {
+      const description = 'Check the workspace layout and verify changes. '.repeat(4).trim()
+      const command = 'npm test -- ' + 'a'.repeat(80) + '\nsecond command'
+      const summary = describeToolCall(label, JSON.stringify({ description, command }), '')
+      expect(summary.action).toBe(description)
+      expect(summary.target).toMatch(/^npm test -- a+…$/)
+      expect(summary.target!.length).toBeLessThan(40)
+      expect(describeToolCall(label, '{"description":"  "}', '').action).toBe('Run command')
+    },
+  )
+
   it('keeps remote and command summaries bounded to known display fields', () => {
     expect(
       describeToolCall(
@@ -186,8 +211,11 @@ describe('compact conversation activity', () => {
       ),
     ).toMatchObject({ target: 'docs.example.test/guide' })
     expect(
+      describeToolCall('shell', '{"command":"curl --token sample"}', '').target,
+    ).toBeUndefined()
+    expect(
       describeToolCall('builtin/shell', '{"command":"npm test && npm run build"}', ''),
-    ).toMatchObject({ action: 'Run command', target: undefined })
+    ).toMatchObject({ action: 'Run command', target: 'npm test && npm run build' })
     expect(
       describeToolCall(
         'plugin_0123456789abcdef/read_file',

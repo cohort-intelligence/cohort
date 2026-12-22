@@ -10,6 +10,12 @@ import { ToolTextRedactor } from '../redaction'
 import { terminateProcessTree } from '../../process-tree'
 
 const parameters = z.object({
+  description: z
+    .string()
+    .optional()
+    .describe(
+      'Briefly explain the purpose of this command in the user’s language for the chat timeline. Do not include secrets.',
+    ),
   command: z
     .string()
     .min(1)

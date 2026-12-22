@@ -118,6 +118,29 @@
   white-space: nowrap;
 }
 
+.tool-activity-command {
+  display: block;
+  font-size: 10px;
+}
+
+.tool-activity-command .tool-activity-action {
+  text-box: normal;
+  padding-block: 0;
+}
+
+.tool-activity-command.is-clamped .tool-activity-action {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tool-activity-command .tool-activity-target {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: min(100%, 26ch);
+}
+
 .tool-activity-actor {
   max-width: 25%;
   overflow: hidden;

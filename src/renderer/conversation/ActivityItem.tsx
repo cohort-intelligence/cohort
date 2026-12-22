@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   BookOpen,
   Check,
@@ -61,6 +61,37 @@ const toolIcons = {
   mcp: Plug,
 }
 
+function CommandSummary({ action, target }: { action: string; target?: string }) {
+  const summary = useRef<HTMLSpanElement>(null)
+  const purpose = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const row = summary.current
+    const text = purpose.current
+    if (!row || !text) return
+    // Clamp only overflowing purposes so the command follows the last line of shorter ones.
+    let width = -1
+    const measure = () => {
+      if (row.clientWidth === width) return
+      width = row.clientWidth
+      row.classList.remove('is-clamped')
+      const lineHeight = parseFloat(getComputedStyle(row).lineHeight)
+      row.classList.toggle('is-clamped', text.getBoundingClientRect().height > 3 * lineHeight)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [action])
+  return (
+    <span ref={summary} className="tool-activity-description tool-activity-command">
+      <span ref={purpose} className="tool-activity-action">
+        {action}
+      </span>{' '}
+      {target && <code className="tool-activity-target">{target}</code>}
+    </span>
+  )
+}
+
 export function ActivityItem({
   activity,
   memberName,
@@ -104,12 +135,16 @@ export function ActivityItem({
         />
         {presentation ? (
           <>
-            <span className="tool-activity-description">
-              <span className="tool-activity-action">{presentation.action}</span>
-              {presentation.target && (
-                <code className="tool-activity-target">{presentation.target}</code>
-              )}
-            </span>
+            {presentation.icon === 'terminal' ? (
+              <CommandSummary action={presentation.action} target={presentation.target} />
+            ) : (
+              <span className="tool-activity-description">
+                <span className="tool-activity-action">{presentation.action}</span>
+                {presentation.target && (
+                  <code className="tool-activity-target">{presentation.target}</code>
+                )}
+              </span>
+            )}
             {!complete && <span className="tool-activity-status">{toolStatuses[status]}</span>}
             {showActor && <span className="tool-activity-actor">{memberName}</span>}
           </>
