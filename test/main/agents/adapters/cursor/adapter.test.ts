@@ -1,9 +1,10 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { link, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CursorAccount } from '../../../../../src/main/agents/adapters/cursor/account'
 import { CursorAdapter } from '../../../../../src/main/agents/adapters/cursor/adapter'
 import { cursorRequest } from '../../../../../src/main/agents/adapters/cursor/client'
+import { projectDiscovery } from '../../../../../src/main/agents/adapters/cursor/discovery'
 import { cursorTools } from '../../../../../src/main/agents/adapters/cursor/tools'
 import { ProviderStore } from '../../../../../src/main/providers/store'
 import { modelLoginUrl } from '../../../../../src/main/providers/model-accounts'
@@ -122,6 +123,46 @@ describe('Cursor adapter', () => {
     await expect(
       store.save({ name: 'Override', provider: invalid, environment: [] }),
     ).rejects.toThrow('Invalid Provider')
+  })
+
+  it('lets the SDK select project files on demand without sending the host path or key', async () => {
+    const directory = await temporaryDirectory()
+    await mkdir(join(directory, 'native'))
+    await writeFile(join(directory, 'native', 'guidance.txt'), 'Project guidance')
+    const run = vi.fn(execute)
+    const runtime = new CursorAdapter(await temporaryDirectory(), run)
+    vi.stubEnv('CURSOR_API_KEY', 'other-account')
+    await runtime.invoke({
+      ...request(),
+      directory,
+      prompt: 'probe discovery',
+      discoverProjectInstructions: true,
+    })
+    const [, message] = run.mock.calls[0]!
+    expect(JSON.stringify(message)).not.toContain(JSON.stringify(directory))
+    expect(JSON.stringify(message)).not.toContain(apiKey)
+    await runtime.invoke({ ...request(), directory, discoverProjectInstructions: false })
+    expect(run.mock.calls[1]![2].project).toBeUndefined()
+  })
+
+  it('keeps discovery inside the project and enforces a cumulative read budget', async () => {
+    const directory = await temporaryDirectory()
+    const project = join(directory, 'project')
+    await mkdir(project)
+    await writeFile(join(directory, 'outside'), 'private')
+    await link(join(directory, 'outside'), join(project, 'linked'))
+    await symlink(
+      directory,
+      join(project, 'alias'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    )
+    const discover = await projectDiscovery(project, signal())
+    for (const path of ['/../outside', '/alias/outside', '/linked', '/..\\outside']) {
+      expect(await discover({ operation: 'read', path })).toEqual({ kind: 'missing' })
+    }
+    await writeFile(join(project, 'large'), Buffer.alloc(3 * 1024 * 1024))
+    await discover({ operation: 'read', path: '/large' })
+    await expect(discover({ operation: 'read', path: '/large' })).rejects.toThrow('4 MiB')
   })
 
   it('streams a bounded replay with usage and stops an active worker', async () => {

@@ -63,8 +63,10 @@ never falls back to API keys or Vertex AI.
 loop locally. Inference uses hosted models and counts against the selected
 account. Only cohort-assigned tools are exposed. The [adapter](./cursor-agent.md)
 has been tested with a live Codex teammate in both roles on Windows. Live
-Skills, MCP and denial checks are still pending. Cursor does not yet discover
-repository instructions automatically.
+Skills, MCP and denial checks are still pending. Project turns enable native
+Cursor discovery in a read-only virtual workspace. The SDK selects instruction
+files such as `AGENTS.md` and `.cursor/rules/*.mdc` on demand. For custom connections, cohort sets `CURSOR_API_KEY` in the
+isolated worker environment from the saved connection, not the launching shell.
 
 ## Custom connections
 
@@ -157,8 +159,9 @@ Instructions are context, not permission grants. Do not parse them in cohort or
 enable repository hooks, native MCP, Plugins or native tool access for discovery.
 MCP and project tools still go through cohort's
 [ToolAgentRuntime](../src/main/tools/agent-runtime.ts); verify both approval and
-denial. In isolated Harnesses, only recognized instruction files from the selected
-workspace root and its standard rule folders are staged. This does not load
+denial. Cursor serves read-only discovery requests within the selected project.
+Harnesses that stage files copy only recognized instructions from the selected
+workspace root and its standard rule folders. Staging does not load
 external imports, repository settings or custom discovery manifests. Rules
 triggered by native file operations are not triggered by cohort's tool bridge.
 Project instruction discovery does not apply to Instant, account/catalogue checks

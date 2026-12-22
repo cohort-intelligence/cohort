@@ -135,6 +135,8 @@ npm run test:provider
 For Cursor, set `COHORT_SMOKE_PROVIDER_ENDPOINT` to the literal `cursor` and
 `COHORT_SMOKE_PROVIDER_TOKEN` to a Cursor API key. Leave the model unset to
 list available IDs first. Setting a model spends quota on synthetic requests.
+The Cursor check also verifies native Project discovery by asking for a random
+marker defined only in the temporary project's root `AGENTS.md`, with tools off.
 
 Optional environment variables for Anthropic-compatible services only:
 

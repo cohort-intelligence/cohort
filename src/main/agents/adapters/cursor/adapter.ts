@@ -106,14 +106,16 @@ export class CursorAdapter implements AgentRuntime {
             this.directory,
             {
               type: 'run',
-              apiKey,
+              apiKey: custom ? undefined : apiKey,
+              discoverProjectInstructions: request.discoverProjectInstructions,
               model,
               tools: bridge.tools,
               prompt: `Agent instructions:\n${request.systemPrompt}\n\n${formatReplayPrompt(request.history, `Message from cohort:\n${request.prompt}`)}`,
             },
             {
               signal,
-              environment,
+              project: request.discoverProjectInstructions ? request.directory : undefined,
+              environment: custom ? { ...environment, CURSOR_API_KEY: apiKey } : undefined,
               call: bridge.call,
               closeTools: () => tools.abort(),
               delta: (content, thinking) => {

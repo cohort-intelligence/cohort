@@ -8,17 +8,62 @@ import {
   RateLimitError,
   NetworkError,
   emptyFs,
+  FileNotFoundError,
+  type FileSystem,
+  readOnlyFs,
+  tempFs,
   JsonlLocalAgentStore,
   type SDKCustomTool,
   type Run,
 } from '@cursor/sdk'
-import type { CursorMessage, CursorReply, CursorRequest, CursorToolResult } from './protocol'
+import type {
+  CursorMessage,
+  CursorReply,
+  CursorRequest,
+  CursorToolResult,
+  DiscoveryResult,
+} from './protocol'
 
 function send(message: CursorMessage): Promise<void> {
   return new Promise((resolve, reject) => {
     process.send!(message, undefined, undefined, (error: Error | null) =>
       error ? reject(error) : resolve(),
     )
+  })
+}
+
+const lookups = new Map<string, (result: DiscoveryResult) => void>()
+
+async function lookup(operation: 'read' | 'list' | 'stat', path: string) {
+  const id = randomUUID()
+  const response = new Promise<DiscoveryResult>((resolve) => lookups.set(id, resolve))
+  try {
+    await send({ type: 'discovery', id, operation, path })
+    return await response
+  } finally {
+    lookups.delete(id)
+  }
+}
+
+function discoveryFs(): FileSystem {
+  return readOnlyFs({
+    ...emptyFs(),
+    async read(path) {
+      const result = await lookup('read', path)
+      if (result.kind !== 'content') throw new FileNotFoundError(path)
+      return result.text
+    },
+    async stat(path) {
+      const { kind } = await lookup('stat', path)
+      return { kind: kind === 'file' || kind === 'directory' ? kind : 'missing' }
+    },
+    async *list(prefix = '/', options) {
+      const result = await lookup('list', prefix)
+      if (result.kind === 'entries') {
+        const index = tempFs(Object.fromEntries(result.paths.map((path) => [path, ''])))
+        for await (const { path, kind } of index.list(prefix, options)) yield { path, kind }
+      }
+    },
   })
 }
 
@@ -46,7 +91,8 @@ async function execute(request: CursorRequest): Promise<CursorMessage> {
     })
     return { type: 'login', apiKey }
   }
-  const { apiKey } = request
+  const apiKey = request.apiKey ?? process.env.CURSOR_API_KEY
+  if (!apiKey) return { type: 'error', reason: 'auth' }
   if (request.type === 'catalogue') {
     await Cursor.me({ apiKey })
     try {
@@ -102,8 +148,8 @@ async function execute(request: CursorRequest): Promise<CursorMessage> {
     tools: tools.length ? ['mcp'] : [],
     local: {
       cwd,
-      fs: emptyFs(),
-      settingSources: [],
+      fs: request.discoverProjectInstructions ? discoveryFs() : emptyFs(),
+      settingSources: request.discoverProjectInstructions ? ['project'] : [],
       customTools,
       enableAgentRetries: false,
       store: new JsonlLocalAgentStore(join(cwd, 'state')),
@@ -149,6 +195,7 @@ async function execute(request: CursorRequest): Promise<CursorMessage> {
 process.once('message', (request: CursorRequest) => {
   process.on('message', (reply: CursorReply) => {
     if (reply.type === 'result') pending.get(reply.id)?.(reply.result)
+    else if (reply.type === 'discovery-result') lookups.get(reply.id)?.(reply.result)
   })
   // SDK errors may include a request body or key. Only send a fixed error category.
   void execute(request)

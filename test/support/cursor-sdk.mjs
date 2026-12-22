@@ -9,8 +9,14 @@ export class AuthenticationError extends Error {}
 export class RateLimitError extends Error {}
 export class JsonlLocalAgentStore {}
 export const emptyFs = () => 'empty'
+export class FileNotFoundError extends Error {}
+export const tempFs = (files) => ({
+  async *list() {
+    for (const path of Object.keys(files)) yield { path, kind: 'file' }
+  },
+})
+export const readOnlyFs = (fs) => fs
 
-assert.equal(process.env.CURSOR_API_KEY, undefined)
 assert.equal(process.env.CURSOR_BACKEND_URL, undefined)
 assert.equal(process.env.GITHUB_TOKEN, undefined)
 assert.ok(!JSON.stringify(process.argv).includes(loginKey))
@@ -18,6 +24,7 @@ assert.ok(!JSON.stringify(process.argv).includes(profileKey))
 assert.equal(process.env.HOME, process.env.USERPROFILE)
 
 function model(apiKey) {
+  assert.equal(process.env.CURSOR_API_KEY, apiKey === loginKey ? undefined : apiKey)
   if (apiKey === loginKey) return { id: 'cursor-fixture', displayName: 'Composer · Test' }
   if (apiKey === profileKey) return { id: 'api-fixture', displayName: 'Composer · API' }
   throw new AuthenticationError('Invalid key ' + apiKey)
@@ -25,6 +32,7 @@ function model(apiKey) {
 export const Cursor = {
   auth: {
     async login(options) {
+      assert.equal(process.env.CURSOR_API_KEY, undefined)
       assert.equal(options.store, null)
       await options.openBrowser('https://cursor.com/loginDeepControl?challenge=synthetic')
       if (scenario.hold) await new Promise(() => {})
@@ -44,16 +52,33 @@ export const Agent = {
   async create(options) {
     const { apiKey, tools, local } = options
     assert.equal(options.model.id, model(apiKey).id)
-    assert.deepEqual(local.settingSources, [])
     assert.equal(local.enableAgentRetries, false)
     assert.equal(local.cwd, process.cwd())
-    assert.equal(local.fs, 'empty')
+    if (local.fs === 'empty') {
+      assert.deepEqual(local.settingSources, [])
+      assert.ok(!scenario.instructions)
+    } else {
+      assert.deepEqual(local.settingSources, ['project'])
+      for (const [path, text] of Object.entries(scenario.instructions ?? {})) {
+        assert.equal(await local.fs.read(path), text)
+      }
+    }
     assert.ok(local.store instanceof JsonlLocalAgentStore)
     assert.equal(options.mcpServers, undefined)
     assert.deepEqual(tools, Object.keys(local.customTools).length ? ['mcp'] : [])
     assert.equal((await local.onToolApproval({ kind: 'shell' })).kind, 'rejected')
     return {
       async send(prompt, { onDelta }) {
+        if (prompt.includes('probe discovery')) {
+          assert.equal((await local.fs.stat('/native')).kind, 'directory')
+          const entries = await Array.fromAsync(local.fs.list('/native'))
+          assert.deepEqual(
+            entries.map((entry) => entry.path),
+            ['/native/guidance.txt'],
+          )
+          assert.equal(await local.fs.read(entries[0].path), 'Project guidance')
+          await assert.rejects(local.fs.read('/../outside'), FileNotFoundError)
+        }
         assert.match(prompt, /Agent instructions:/)
         assert.match(prompt, /Message from cohort:/)
         if (prompt.includes('Earlier messages')) assert.match(prompt, /prior message/)

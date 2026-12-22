@@ -57,10 +57,14 @@ export class CursorAccount extends ModelProviderAdapter {
 
   protected async readConnection(signal: AbortSignal) {
     const key = await this.key()
-    return key ? this.inspect(key, signal) : disconnected
+    return key ? this.catalogue(key, signal) : disconnected
   }
 
-  async inspect(
+  inspect(apiKey: string, signal: AbortSignal, environment?: Record<string, string>) {
+    return this.catalogue(apiKey, signal, { ...environment, CURSOR_API_KEY: apiKey })
+  }
+
+  private async catalogue(
     apiKey: string,
     signal: AbortSignal,
     environment?: Record<string, string>,
@@ -69,7 +73,7 @@ export class CursorAccount extends ModelProviderAdapter {
       throw new Error('Set a valid CURSOR_API_KEY for this connection.')
     const response = await this.execute(
       this.directory,
-      { type: 'catalogue', apiKey },
+      { type: 'catalogue', apiKey: environment ? undefined : apiKey },
       { signal, environment },
     )
     if (response.type !== 'catalogue') throw new Error('Cursor did not return a model catalogue.')
@@ -101,7 +105,7 @@ export class CursorAccount extends ModelProviderAdapter {
       },
     )
     if (response.type !== 'login') throw new Error('Cursor sign-in did not finish.')
-    const status = await this.inspect(response.apiKey, signal)
+    const status = await this.catalogue(response.apiKey, signal)
     if (signal.aborted) throw new InterruptedRun()
     const previous = await readBoundedUtf8(this.path, 128000)
     if (signal.aborted) throw new InterruptedRun()

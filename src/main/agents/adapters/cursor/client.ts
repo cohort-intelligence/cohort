@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { projectDiscovery } from './discovery'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,6 +31,7 @@ const failures = {
 
 interface CursorOptions {
   signal: AbortSignal
+  project?: string
   environment?: Record<string, string>
   openUrl?(url: string): Promise<void>
   delta?(text: string, thinking: boolean): void
@@ -57,8 +59,12 @@ export async function cursorRequest(
     const temp = join(scratch, 'temp')
     await Promise.all([cwd, temp, home].map((path) => mkdir(path, { mode: 0o700 })))
     if (signal.aborted) throw new InterruptedRun()
+    const discover =
+      request.type === 'run' && request.discoverProjectInstructions && options.project
+        ? await projectDiscovery(options.project, signal)
+        : undefined
+    signal.throwIfAborted()
     const env = providerProcessEnvironment(runtimeEnvironment(), options.environment)
-    delete env.CURSOR_API_KEY
     Object.assign(env, {
       HOME: home,
       USERPROFILE: home,
@@ -123,6 +129,12 @@ export async function cursorRequest(
                 if (output > 2_097_152)
                   throw new Error('The Cursor response exceeded the output limit.')
                 options.delta?.(event.text, event.thinking)
+                return
+              case 'discovery':
+                if (!discover) return failed()
+                void discover(event)
+                  .then((result) => send({ type: 'discovery-result', id: event.id, result }))
+                  .catch(reject)
                 return
               case 'call':
                 if (request.type !== 'run' || !options.call) return failed()

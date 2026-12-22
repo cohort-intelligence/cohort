@@ -10,10 +10,24 @@ export type CursorToolResult = {
 
 export type CursorRequest =
   | { type: 'login' }
-  | { type: 'catalogue'; apiKey: string }
-  | { type: 'run'; apiKey: string; model: string; prompt: string; tools: CursorTool[] }
+  | { type: 'catalogue'; apiKey?: string }
+  | {
+      type: 'run'
+      apiKey?: string
+      model: string
+      prompt: string
+      tools: CursorTool[]
+      discoverProjectInstructions?: boolean
+    }
 
-export type CursorReply = { type: 'result'; id: string; result: CursorToolResult }
+export type DiscoveryResult =
+  | { kind: 'missing' | 'directory' | 'file' }
+  | { kind: 'entries'; paths: string[] }
+  | { kind: 'content'; text: string }
+
+export type CursorReply =
+  | { type: 'result'; id: string; result: CursorToolResult }
+  | { type: 'discovery-result'; id: string; result: DiscoveryResult }
 
 export const cursorKey = z
   .string()
@@ -21,6 +35,12 @@ export const cursorKey = z
   .max(28000)
   .regex(/^[\x21-\x7e]+$/)
 export const cursorMessage = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('discovery'),
+    id: z.string().uuid(),
+    operation: z.enum(['read', 'list', 'stat']),
+    path: z.string().max(4096),
+  }),
   z.object({ type: z.literal('login-url'), url: z.string().url().max(4096) }),
   z.object({ type: z.literal('login'), apiKey: cursorKey }),
   z.object({

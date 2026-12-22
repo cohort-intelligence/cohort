@@ -14,7 +14,8 @@ and this project adheres to
 
 - Cursor (Preview) is available in Instant and Project. Sign in through the
   browser or save a Cursor API key, then choose a model for your Agent.
-  Cursor uses cohort permissions for project tools and MCP calls.
+  Project turns discover `AGENTS.md` and Cursor rules automatically. Cursor
+  uses cohort permissions for project tools and MCP calls.
 
 ## [0.0.4] - 2026-12-21
 

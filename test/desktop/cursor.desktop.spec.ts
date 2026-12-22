@@ -72,6 +72,7 @@ test('Cursor signs in and runs only cohort tools in a Project', async ({
   expect(JSON.stringify(await snapshot())).not.toContain('fixture-cursor-browser-key')
   const root = join(directory, 'release')
   await mkdir(root)
+  await writeFile(join(root, 'AGENTS.md'), 'Review the release guide.')
   await writeFile(
     join(root, 'guide.txt'),
     'Project guide.\n' + '版本说明'.repeat(3600) + '\nEnd of guide.',
@@ -169,6 +170,7 @@ test('Cursor signs in and runs only cohort tools in a Project', async ({
     scenario,
     JSON.stringify({
       reply,
+      instructions: { '/AGENTS.md': 'Review the release guide.' },
       calls: [
         { name: 'read_skill', args: { skillId, path: 'SKILL.md' }, contains: 'criteria.md' },
         {

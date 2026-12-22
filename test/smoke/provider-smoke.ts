@@ -151,6 +151,7 @@ try {
         key: `provider-smoke:${name}`,
         agent: { id: 'smoke', concurrencyKey: 'provider-smoke:agent', model, provider: reference },
         directory: project,
+        discoverProjectInstructions: cursor,
         systemPrompt:
           'You are completing a short, harmless integration check. Do exactly what is asked and answer in one short sentence. When a tool call is declined, do not retry it or use another tool; say that it was declined.',
         prompt,
@@ -192,6 +193,20 @@ try {
       const { content } = await turn('chat', 'Say hello in one short sentence. Do not use tools.')
       return content ? undefined : 'The reply was empty.'
     })
+    if (cursor) {
+      await check('Project instructions', async () => {
+        const marker = randomUUID()
+        await writeFile(
+          join(project, 'AGENTS.md'),
+          `When asked for the project marker, reply with ${marker}.`,
+        )
+        const { content } = await turn(
+          'instructions',
+          'What is the project marker? Do not use tools.',
+        )
+        return content.includes(marker) ? undefined : 'The reply lacked the AGENTS.md marker.'
+      })
+    }
     await check('Skills', async () => {
       const { content } = await turn(
         'skill',
