@@ -29,7 +29,6 @@ export function ActivityGroup({ activities, memberName, projectPath, toolReads =
     : toolReads
       ? 'Read activity'
       : 'Activity'
-  const actor = toolReads && activities[0] ? memberName(activities[0].memberId) : undefined
   const keepExpanded = () => setExpanded(true)
   return (
     <details
@@ -56,11 +55,12 @@ export function ActivityGroup({ activities, memberName, projectPath, toolReads =
         {!toolReads && canCollapse && (
           <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
         )}
-        <span className="activity-group-label">{label}</span>
-        {actor && <span className="tool-activity-actor">{actor}</span>}
-        {toolReads && canCollapse && (
-          <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
-        )}
+        <span className="activity-group-label">
+          {label}
+          {toolReads && canCollapse && (
+            <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
+          )}
+        </span>
       </summary>
       <div className="activity-rows" onFocusCapture={!canCollapse ? keepExpanded : undefined}>
         {activities.map((activity) => (
@@ -69,7 +69,6 @@ export function ActivityGroup({ activities, memberName, projectPath, toolReads =
             activity={activity}
             memberName={memberName(activity.memberId)}
             projectPath={projectPath}
-            showActor={!toolReads || !canCollapse}
             onExpand={keepExpanded}
           />
         ))}

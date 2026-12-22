@@ -396,6 +396,8 @@ test('tool activity summaries disclose individual results in the transcript', as
   const shellAuthorization = shell.getByText('Allow all for this discussion', { exact: true })
   const groupTitle = groupSummary.locator('.activity-group-label')
   await expect(groupTitle).toHaveText('Read files · Searched files · Checked Git status')
+  await expect(groupSummary).not.toContainText('Coordinator')
+  await expect(shellSummary).not.toContainText('Coordinator')
   await expect(groupTitle).toHaveCSS('font-weight', '400')
   await expect(groupTitle).toHaveCSS('font-size', '10px')
   await expect(group).not.toHaveAttribute('open')
@@ -409,6 +411,16 @@ test('tool activity summaries disclose individual results in the transcript', as
   await expect(ticketSummary).not.toContainText('plugin_0123456789abcdef')
   await expectToolSummaryAxis(groupSummary, '.activity-group-label')
   await expectToolSummaryAxis(shellSummary, '.tool-activity-status')
+  for (const row of [groupSummary, edit, shellSummary]) {
+    const gap = await row.evaluate((summary) => {
+      const arrow = summary.querySelector('.timeline-chevron')!
+      const range = document.createRange()
+      range.selectNode(arrow.previousSibling!)
+      return arrow.getBoundingClientRect().left - range.getBoundingClientRect().right
+    })
+    expect(gap).toBeGreaterThanOrEqual(4)
+    expect(gap).toBeLessThanOrEqual(6)
+  }
   await capture('01-overview')
   await groupSummary.click()
   const fileTitle = fileSummary.locator('.tool-activity-action')
@@ -428,6 +440,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   await capture('02-actions')
   await fileSummary.press('Enter')
   await expect(file.getByText('filesystem__read_text_file', { exact: true })).toBeVisible()
+  await expect(file.getByText('Coordinator', { exact: true })).toBeVisible()
   await expect(fileResult).toBeVisible()
   await expect(fileResult).toBeInViewport()
   await expect(fileAuthorization).toBeInViewport()
@@ -465,7 +478,7 @@ test('tool activity summaries disclose individual results in the transcript', as
   if (!actionBox || !targetBox) throw new Error('Missing wrapped tool summary bounds.')
   expect(targetBox.y).toBeGreaterThanOrEqual(actionBox.y + actionBox.height)
   await expectToolSummaryAxis(edit, '.tool-activity-action')
-  await expectToolSummaryAxis(ticketSummary, '.tool-activity-actor')
+  await expectToolSummaryAxis(ticketSummary, '.tool-activity-action')
   await expect(edit).toBeInViewport()
   await capture('alignment-narrow-dark')
   await ticketSummary.click()
@@ -510,15 +523,19 @@ test('tool activity summaries disclose individual results in the transcript', as
   expect(commandBox.y).toBeGreaterThanOrEqual(purposeBox.y + purposeBox.height - 1)
   await shellSummary.scrollIntoViewIfNeeded()
   await capture('06-running-narrow-dark')
-  call.toolArguments = JSON.stringify({ description: purpose.repeat(2), command: 'npm test' })
+  call.toolArguments = JSON.stringify({ description: purpose.repeat(3), command: 'npm test' })
   await updateFeedback(page, state)
   await expect(preview).toHaveText('npm test')
   const inline = await action.evaluate((el) => {
     const last = Array.from(el.getClientRects()).at(-1)!
-    const code = el.nextElementSibling!.getBoundingClientRect()
+    const code = el.parentElement!.querySelector('code')!.getBoundingClientRect()
+    const arrow = el.parentElement!.querySelector('.timeline-chevron')!.getBoundingClientRect()
+    const status = el.parentElement!.querySelector('.tool-activity-status')!.getBoundingClientRect()
     return (
       Math.abs(code.top + code.height / 2 - last.top - last.height / 2) < 3 &&
-      code.left >= last.right
+      code.left >= last.right &&
+      Math.abs(arrow.top + arrow.height / 2 - code.top - code.height / 2) < 1 &&
+      arrow.left - status.right <= 6
     )
   })
   expect(inline).toBe(true)

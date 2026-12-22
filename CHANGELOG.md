@@ -19,6 +19,8 @@ and this project adheres to
 
 ### Changed
 
+- Tool summaries place the expand arrow next to the action or status instead of
+  repeating the current Agent's name. Expand a tool call to see who ran it.
 - Chat shows the purpose of a shell command on up to two lines, followed by
   a short inline command preview. File edits show a readable action and path.
 - The message box starts taller, grows with your draft before scrolling, and
