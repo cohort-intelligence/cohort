@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openAgentSettings, openSettings } from '../support/settings'
+import { openAgentSettings, openSettings, setAppearance } from '../support/settings'
 import { openWorkspaceTool, resizeWorkbench, setWorkspaceWidth } from '../support/workbench'
 import type { FileSelection } from '../../src/shared/attachments'
 import { DISCUSSION_LIMITS } from '../../src/shared/conversation-values'
@@ -14,6 +14,45 @@ import {
 } from '../support/workspace-fixture'
 
 setupWorkspaceSuite()
+
+test('UX composer grows before scrolling and shrinks when cleared', async ({}, testInfo) => {
+  const fixture = await fixtureWindow(
+    interactionState(await page.evaluate(() => window.cohort.bootstrap())),
+  )
+  try {
+    const message = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    const size = () =>
+      message.evaluate((box) => ({ height: box.clientHeight, content: box.scrollHeight }))
+    for (const theme of ['light', 'dark']) {
+      await fixture.setViewportSize({ width: theme === 'light' ? 1360 : 980, height: 800 })
+      await setAppearance(fixture, theme)
+      await expect(fixture.locator('html')).toHaveAttribute('data-theme', theme)
+      const capture = (step: string) =>
+        fixture.screenshot({ path: testInfo.outputPath(`${theme}-${step}.png`) })
+      const initial = await size()
+      await capture('1-empty')
+      const draft =
+        'Review the changes for the next release.\n\nCheck the desktop layout.\nVerify keyboard navigation.\nSummarize any remaining issues.'
+      await message.fill(draft)
+      const grown = await size()
+      expect(grown.height).toBeGreaterThan(initial.height)
+      expect(grown.content).toBe(grown.height)
+      await capture('2-grown')
+      await message.fill(
+        draft +
+          '\n' +
+          'Include the expected behavior and steps to reproduce each issue. '.repeat(30),
+      )
+      const capped = await size()
+      expect(capped.content).toBeGreaterThan(capped.height)
+      await capture('3-scroll')
+      await message.clear()
+      expect(await size()).toEqual(initial)
+    }
+  } finally {
+    await fixture.close()
+  }
+})
 
 test('UX adjustable panes keep conversation primary and offer full-width workspace tools', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))

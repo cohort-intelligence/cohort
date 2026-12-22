@@ -520,7 +520,7 @@
 }
 .composer-wrap {
   --composer-inline-padding: 36px;
-  padding: 0 var(--composer-inline-padding) 16px;
+  padding: 0 var(--composer-inline-padding) 28px;
   width: 100%;
   max-width: 820px;
   margin: 0 auto;
@@ -631,8 +631,10 @@
   padding: 0;
   outline: none;
   resize: none;
-  min-height: 40px;
-  max-height: 160px;
+  field-sizing: content;
+  min-height: 3lh;
+  max-height: 8lh;
+  overflow-y: auto;
   line-height: 1.6;
   font-size: 13.5px;
 }

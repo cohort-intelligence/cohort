@@ -120,6 +120,8 @@ Describe your goal in a discussion to the **Coordinator**:
 
 ### Message composer and slash commands
 
+- The message box grows as you type or paste text, including when lines wrap.
+  Longer drafts scroll inside the box. Shortening or clearing the draft shrinks it.
 - Press **Enter** or click **Send** to submit. While the Agent is busy, new
   instructions queue until the next conversation boundary (**Sending…** →
   **Queued**). **Stop response** cancels the active run and its children
