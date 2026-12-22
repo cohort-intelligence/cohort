@@ -540,6 +540,7 @@
   white-space: nowrap;
 }
 .composer-wrap {
+  container: composer / inline-size;
   --composer-inline-padding: 36px;
   padding: 0 var(--composer-inline-padding) 28px;
   width: 100%;
@@ -658,6 +659,13 @@
   overflow-y: auto;
   line-height: 1.6;
   font-size: 13.5px;
+}
+@media (height > 760px) {
+  @container composer (width >= 740px) {
+    .composer textarea {
+      min-height: calc(3lh + 14px);
+    }
+  }
 }
 .composer textarea:focus-visible {
   outline: none;
