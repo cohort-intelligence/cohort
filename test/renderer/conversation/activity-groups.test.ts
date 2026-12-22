@@ -4,6 +4,7 @@ import { conversationTimeline } from '../../../src/shared/conversation-timeline'
 import {
   activitySections,
   activitySummary,
+  conversationSections,
   toolReadSummary,
 } from '../../../src/renderer/conversation/activity-groups'
 import { describeToolCall } from '../../../src/renderer/conversation/tool-activity'
@@ -25,6 +26,45 @@ function activity(id: string, overrides: Partial<Activity> = {}): Activity {
 }
 
 describe('compact conversation activity', () => {
+  it('folds only finished work before text from the same run and leaves exceptions outside', () => {
+    const answer: Message = {
+      id: 'answer',
+      role: 'assistant',
+      memberId: 'agent',
+      runId: 'run',
+      content: 'Result',
+      status: 'streaming',
+      createdAt: 4000,
+    }
+    const tool = activity('first', { kind: 'tool', runId: 'run' })
+    const sections = conversationSections(
+      conversationTimeline(
+        [answer],
+        [
+          tool,
+          { ...tool, id: 'failed', status: 'failed' },
+          { ...tool, id: 'denied', status: 'denied' },
+          { ...tool, id: 'approval', kind: 'approval' },
+          { ...tool, id: 'other', runId: 'different' },
+          { ...tool, id: 'busy', status: 'running' },
+          { ...tool, id: 'later', createdAt: 5000 },
+        ],
+      ),
+    )
+    expect(
+      sections.map((section) => (section.kind === 'work' ? section.elapsed : section.kind)),
+    ).toEqual([
+      3000,
+      'activity',
+      'activity',
+      'activity',
+      undefined,
+      undefined,
+      'message',
+      undefined,
+    ])
+  })
+
   it('groups adjacent tools without hiding decisions or changing chronological order', () => {
     const message: Message = {
       id: 'answer',

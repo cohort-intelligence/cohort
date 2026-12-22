@@ -372,6 +372,11 @@ describe('Agent invocation lifecycle', () => {
         id: 'second-thought',
         content: 'Another display-only thought',
       })
+      callbacks.event({ type: 'reasoning', id: 'second-thought', content: '' })
+      expect(f.request.messages.at(-1)).toMatchObject({
+        content: 'Another display-only thought',
+        status: 'complete',
+      })
       callbacks.event({ type: 'message', id: 'same-id', content: 'Final answer' })
       callbacks.event({
         type: 'activity',

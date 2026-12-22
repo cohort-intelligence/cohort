@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { formatDuration } from '../../shared/usage'
 import type { Activity, Message, Project, TeamMember } from '../../shared/contracts'
 import type { ToolCatalogEntry } from '../../shared/tool-settings'
 import {
@@ -12,7 +14,7 @@ import { ActivityItem } from './ActivityItem'
 import { AgentCallCard } from './AgentCallCard'
 import { AgentCreatedCard } from './AgentCreatedCard'
 import { parseAgentCallActivity } from './agent-calls'
-import { activitySections } from './activity-groups'
+import { activitySections, conversationSections, type ActivitySection } from './activity-groups'
 import { agentMessagePreview, describeTimelineMessage } from './agent-messages'
 import { isMessageVisible } from './message-visibility'
 import { MessageItem } from './MessageItem'
@@ -52,7 +54,7 @@ export function renderConversationTimeline({
   const entries = conversationTimeline(visibleMessages, activities)
   const providers = new Map(toolCatalog?.map(({ id, provider }) => [id, provider]))
   let previousMessage: Message | undefined
-  return activitySections(entries).map((entry) => {
+  const renderEntry = (entry: ActivitySection) => {
     if ('items' in entry) {
       return (
         <ActivityGroup
@@ -142,5 +144,59 @@ export function renderConversationTimeline({
         openExternal={openExternal}
       />
     )
+  }
+  return conversationSections(entries).map((section) => {
+    if (section.kind !== 'work') return renderEntry(section)
+    const { entries: work, elapsed, reasoning } = section
+    return (
+      <WorkGroup
+        key={work[0]!.item.id}
+        elapsed={elapsed}
+        reasoning={reasoning}
+        tools={work.length - reasoning}
+      >
+        {activitySections(work).map(renderEntry)}
+      </WorkGroup>
+    )
   })
+}
+
+function WorkGroup({
+  elapsed,
+  reasoning,
+  tools,
+  children,
+}: {
+  elapsed?: number
+  reasoning: number
+  tools: number
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  const fold = elapsed !== undefined
+  useLayoutEffect(() => {
+    const group = ref.current!
+    if (fold && group.contains(group.ownerDocument.activeElement))
+      group.querySelector('summary')?.focus({ preventScroll: true })
+    group.open = !fold
+  }, [fold])
+  const label = [
+    reasoning && `${reasoning} reasoning ${reasoning === 1 ? 'summary' : 'summaries'}`,
+    tools && `${tools} tool ${tools === 1 ? 'call' : 'calls'}`,
+    fold && formatDuration(elapsed),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <details
+      ref={ref}
+      className={`activity-group work-group${fold ? '' : ' activity-group-inline'}`}
+    >
+      <summary hidden={!fold}>
+        <ChevronRight className="timeline-chevron" size={14} aria-hidden="true" />
+        {label}
+      </summary>
+      <div className="activity-rows">{children}</div>
+    </details>
+  )
 }

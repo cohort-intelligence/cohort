@@ -294,8 +294,10 @@ the form in place. All three actions stay available while you fill in the form.
   `Run command` if omitted), followed inline by a short command preview. A single
   successful step shows its own row without an extra completion summary.
   Adjacent successful reads from the same Agent run can share a summary.
-  Changes, running or unsuccessful calls, and unrecognized MCP tools stay
-  visible as individual rows. MCP rows show the service name when available.
+  When the same Agent starts its next reply in a run, consecutive completed
+  tool calls and reasoning summaries fold into a row showing counts and elapsed
+  time. Expand it to review the original entries. Running, failed and denied
+  calls and approvals stay separate. MCP rows show the service name when available.
 - Expand a summary or activity row by mouse or keyboard to see individual calls
   or their tool names, executing Agent, argument previews, and results. Tool
   summaries omit the Agent name because the chat is already filtered by Agent.

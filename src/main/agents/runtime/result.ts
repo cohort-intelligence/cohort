@@ -1,5 +1,12 @@
 import type { AgentEvent, AgentOutput, AgentResult, AgentWarning } from './interfaces/events'
 
+export function completedText(
+  event: Extract<AgentEvent, { type: 'message' | 'reasoning' }>,
+  streamed: string,
+): string {
+  return event.type === 'reasoning' && !event.content.trim() ? streamed : event.content
+}
+
 export class AgentResultCollector {
   private readonly messages = new Map<string, AgentOutput>()
   private readonly reasoning = new Map<string, AgentOutput>()
@@ -19,7 +26,9 @@ export class AgentResultCollector {
     const previous = outputs.get(event.id)
     outputs.set(event.id, {
       id: event.id,
-      content: complete ? event.content : (previous?.content ?? '') + event.content,
+      content: complete
+        ? completedText(event, previous?.content ?? '')
+        : (previous?.content ?? '') + event.content,
     })
     if (complete) this.completed.add(key)
   }

@@ -33,6 +33,7 @@ import { MEMBER_ROLE } from '../../shared/team-values'
 import type { ApprovalBroker } from '../approvals/approval-broker'
 import type { Harness, HarnessEvent, HarnessTools, RunContext } from './interfaces/invocation'
 import { InterruptedRun } from './runtime/errors'
+import { completedText } from './runtime/result'
 import type { Operation, OperationRegistry } from './operations'
 import type { Attachment } from '../../shared/attachments'
 import { toolSessionId } from '../storage/paths'
@@ -467,7 +468,7 @@ export class AgentInvocation {
       this.messageIds.add(item.id)
       if (event.type === 'delta' || event.type === 'reasoning_delta') item.content += event.content
       else {
-        item.content = event.content
+        item.content = completedText(event, item.content)
         item.status = MESSAGE_STATUS.complete
       }
     }
