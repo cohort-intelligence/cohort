@@ -259,6 +259,33 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.image-preview-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.image-step {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  padding: 7px;
+  box-shadow: var(--card-shadow);
+}
+.image-step.previous {
+  left: 12px;
+}
+.image-step.next {
+  right: 16px;
+}
+.image-preview-viewport:not([data-scale='fit']) img {
+  cursor: grab;
+}
+.image-preview-viewport:active img {
+  cursor: grabbing;
+}
 .image-preview-viewport {
   min-block-size: 0;
   display: flex;

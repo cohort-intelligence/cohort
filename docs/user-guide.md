@@ -155,15 +155,18 @@ addresses are already available.
 
 - Local PNG, JPEG, and WebP image links use centered thumbnails that fit within 65%
   of the message column width and 35% of the visible chat history height, up to
-  480 by 270 pixels. Hover over a thumbnail to see its label. Link a local file
+  480 by 270 pixels. The filename appears below each thumbnail. Hover over a
+  shortened name to see it in full. Link a local file
   with Markdown or put its path on a line of its own. Relative paths start at the
   selected project workspace or the Instant discussion's scratch folder. Images
   in the selected workspace or the current discussion's scratch folder show
   thumbnails automatically. For other local images, click **Open local image**
   to preview the file without moving, importing, or confirming it again.
-- Click a local thumbnail or image card to open one reusable Workbench preview. **Fit**,
-  **Fit width**, and **100%** let you inspect wide images and long screenshots
-  without changing the chat layout. Local images above 20 megapixels or 20 MiB
+- Click a local thumbnail, filename, or image card to open the Workbench preview.
+  Use the mouse wheel or pinch on a trackpad to zoom around the pointer. Drag the
+  image to pan, or choose **Fit**, **Fit width**, or **100%**. When multiple local
+  images appear in the conversation, use the left and right arrows to browse them
+  in order. Each image opens in **Fit**. Local images above 20 megapixels or 20 MiB
   cannot be previewed. Previewing an image does not grant Agents access to the file.
 - Remote HTTPS images embedded with `![alt](url)` render inline as Markdown.
   A regular link to a remote image behaves like any other web link.

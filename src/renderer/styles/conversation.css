@@ -494,16 +494,37 @@
   position: relative;
   inline-size: 100%;
   min-inline-size: 0;
-  aspect-ratio: 16 / 9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   padding: 0;
+  border: none;
+  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
-.conversation-image > button > img {
-  position: absolute;
-  inset: 0;
+.conversation-image > button > img,
+.conversation-image-placeholder {
   inline-size: 100%;
-  block-size: 100%;
+  aspect-ratio: 16 / 9;
+  align-content: center;
   object-fit: scale-down;
+}
+.conversation-image-caption {
+  display: flex;
+  align-items: baseline;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  overflow: hidden;
+}
+.conversation-image-caption > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conversation-image > button:is(:hover, :focus-visible) .conversation-image-caption {
+  color: var(--bright);
 }
 .conversation-image-placeholder {
   display: grid;
