@@ -29,8 +29,8 @@ and this project adheres to
   repeating the current Agent's name. Expand a tool call to see who ran it.
 - Chat shows the purpose of a shell command on up to two lines, followed by
   a short inline command preview. File edits show a readable action and path.
-- The message box starts taller, grows with your draft before scrolling, and
-  leaves more space below it.
+- The message box gives short drafts more room on larger screens while keeping
+  the Send button in place. It stays compact in narrow or short windows.
 - Codex and Claude Code now use cohort-specific sign-ins, like Google Gemini.
   Signing out of cohort does not sign out your CLI or browser.
 
