@@ -294,8 +294,10 @@ the form in place. All three actions stay available while you fill in the form.
   Changes, running or unsuccessful calls, and unrecognized MCP tools stay
   visible as individual rows. MCP rows show the service name when available.
 - Expand a summary or activity row by mouse or keyboard to see individual calls
-  or their tool names, argument previews, and results. Reasoning still collapses
-  on completion and can be expanded independently.
+  or their tool names, executing Agent, argument previews, and results. Tool
+  summaries omit the Agent name because the chat is already filtered by Agent.
+  The arrow follows the summary or status, but the whole row remains clickable.
+  Reasoning still collapses on completion and can be expanded independently.
 - Pending tool permission requests and explicit user questions appear in a
   queue above the composer, one card at a time (use previous/next controls or
   arrow keys to navigate). Pending requests from other projects remain
