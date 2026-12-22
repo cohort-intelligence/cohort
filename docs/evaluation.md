@@ -40,8 +40,65 @@ The offline test suite validates the tasks and runner without an account via
 
 ## Opt-in live smoke checks
 
-All scripts under [test/smoke/](../test/smoke/) use disposable application data
-and synthetic fixtures—never this repository's source.
+The [smoke checks](../test/smoke/) use disposable workspaces and synthetic
+fixtures. The role swap uses the selected development profile for sign-in.
+
+### Codex and Cursor role swap
+
+The [two-Agent smoke test](../test/smoke/codex-cursor-review.ts) runs through
+the real workspace controller. Use an existing development profile with a
+built-in Cursor sign-in and a signed-in native Codex account. Quit the app
+using that profile first. Electron needs the profile for credential decryption.
+The Node evaluation runner uses disposable data and cannot restore that login.
+
+In PowerShell, after `npm run setup:electron` and `npm run build`, run
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE = $null
+$profileDir = '<absolute path to the development user-data directory>'
+$reports = Join-Path $env:TEMP 'cohort-review'
+$entry = 'out/main/codex-cursor-review.mjs'
+.\node_modules\.bin\esbuild.cmd test/smoke/codex-cursor-review.ts --bundle --format=esm --platform=node --packages=external --target=node24 --outfile=$entry
+.\node_modules\electron\dist\electron.exe $entry $profileDir $reports catalogue
+```
+
+Use the IDs in `catalogue.jsonl`. Each of the next commands spends quota
+on both accounts. The first argument after the output directory selects
+the supervisor. Model arguments always use Codex then Cursor order.
+
+```powershell
+.\node_modules\electron\dist\electron.exe $entry $profileDir $reports codex '<codex-model>' '<cursor-model>'
+.\node_modules\electron\dist\electron.exe $entry $profileDir $reports cursor '<codex-model>' '<cursor-model>'
+```
+
+Each run creates a temporary Git repository with the same pagination bug.
+The supervisor delegates the implementation, rereads the source and runs
+the test script. The runner limits writes to the rounding function in the
+fixture and automatically approves that write and the fixture test. It
+checks the delegation, tool order and hidden tests. Reports include the
+temporary workspace path, model replies, diff, checks and usage. Both the
+reports and temporary workspaces remain available for inspection.
+
+### Codex, Cursor and Gemini review
+
+Use the same profile and build as the role swap above, with Google Gemini
+also signed in. The first command checks the three built-in catalogues.
+Use the returned model IDs in the second command, which consumes quota on
+all three accounts.
+
+```powershell
+.\node_modules\electron\dist\electron.exe $entry $profileDir $reports trio-catalogue
+.\node_modules\electron\dist\electron.exe $entry $profileDir $reports trio '<codex-model>' '<cursor-model>' '<gemini-model>'
+```
+
+Codex delegates the edit to Cursor, then asks Gemini for a read-only review
+of the changed source and public tests. Codex reads the file and runs the
+project check. Inspect `trio.jsonl` for the temporary workspace and report
+paths. The discussion's `history.json` records each `app/call_agent` request,
+the returned conclusion and its message IDs. Match the child runs to the
+coordinator using `parentRunId` and compare the recorded replies with the
+returned conclusions. The runner checks the three runs and source reads,
+then tests the fix against both public and hidden cases.
 
 ### `npm run test:copilot`
 
@@ -59,7 +116,7 @@ Verifies live baseline tool providers. Optional flags:
 
 ### `npm run test:provider`
 
-Checks a custom Anthropic-compatible service against cohort's
+Checks Cursor or a custom Anthropic-compatible service against cohort's
 [Provider support standard](./providers.md#provider-support-standard):
 
 ```sh
@@ -75,7 +132,13 @@ COHORT_SMOKE_PROVIDER_MODEL="<model-id>" \
 npm run test:provider
 ```
 
-Optional environment variables:
+For Cursor, set `COHORT_SMOKE_PROVIDER_ENDPOINT` to the literal `cursor` and
+`COHORT_SMOKE_PROVIDER_TOKEN` to a Cursor API key. Leave the model unset to
+list available IDs first. Setting a model spends quota on synthetic requests.
+The Cursor check also verifies native Project discovery by asking for a random
+marker defined only in the temporary project's root `AGENTS.md`, with tools off.
+
+Optional environment variables for Anthropic-compatible services only:
 
 - `COHORT_SMOKE_PROVIDER_CATALOGUE` — same-origin catalogue endpoint if models
   are listed on a separate path

@@ -9,6 +9,8 @@ export const MODEL_PROVIDER = {
   openai: 'openai',
   anthropic: 'anthropic',
   gemini: 'gemini',
+  cursor: 'cursor',
+  cursorApi: 'cursor-api',
   copilotToken: 'copilot-token',
   geminiApi: 'gemini-api',
   profile: 'profile',
@@ -18,6 +20,7 @@ export const NATIVE_MODEL_PROVIDER = {
   codex: MODEL_PROVIDER.codex,
   claudeCode: MODEL_PROVIDER.claudeCode,
   gemini: MODEL_PROVIDER.gemini,
+  cursor: MODEL_PROVIDER.cursor,
 } as const
 export const nativeModelProviderKindSchema = z.enum(NATIVE_MODEL_PROVIDER)
 export type NativeModelProviderKind = z.infer<typeof nativeModelProviderKindSchema>
@@ -106,6 +109,7 @@ export const customModelProviderSchema = z.discriminatedUnion('type', [
       { path: ['catalogUrl'], message: 'Use a model catalogue endpoint on the same origin.' },
     ),
   z.object({ type: z.literal(MODEL_PROVIDER.copilotToken) }).strict(),
+  z.object({ type: z.literal(MODEL_PROVIDER.cursorApi) }).strict(),
   z
     .object({ type: z.literal(MODEL_PROVIDER.geminiApi), baseUrl: z.literal(GEMINI_ENDPOINT) })
     .strict(),
@@ -131,6 +135,8 @@ export function isNativeAccountProvider(
 
 export function providerCredentialName(provider: CustomModelProvider): string | undefined {
   switch (provider.type) {
+    case MODEL_PROVIDER.cursorApi:
+      return 'CURSOR_API_KEY'
     case MODEL_PROVIDER.copilotToken:
       return 'COPILOT_GITHUB_TOKEN'
     case MODEL_PROVIDER.geminiApi:
@@ -150,7 +156,8 @@ export function sameProvider(
   if (isNativeAccountProvider(left)) return true
   if (left.type === MODEL_PROVIDER.profile && right.type === MODEL_PROVIDER.profile)
     return left.id === right.id
-  if (left.type === MODEL_PROVIDER.copilotToken) return true
+  if (left.type === MODEL_PROVIDER.copilotToken || left.type === MODEL_PROVIDER.cursorApi)
+    return true
   if (left.type === MODEL_PROVIDER.geminiApi && right.type === MODEL_PROVIDER.geminiApi)
     return left.baseUrl === right.baseUrl
   if (left.type === MODEL_PROVIDER.anthropic && right.type === MODEL_PROVIDER.anthropic)

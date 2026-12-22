@@ -15,7 +15,11 @@ import { useProviderModels, useProviderProfiles } from '../providers/ProviderCon
 import { resolveProvider } from '../providers/provider-settings'
 import { withMemberProvider } from '../providers/runtime-settings'
 import { ProviderFields } from '../providers/ProviderFields'
-import { GEMINI_DEFAULT_EFFORT_ERROR, providerRuntime } from '../../shared/provider-runtime'
+import {
+  CURSOR_DEFAULT_EFFORT_ERROR,
+  GEMINI_DEFAULT_EFFORT_ERROR,
+  providerRuntime,
+} from '../../shared/provider-runtime'
 import {
   catalogModel,
   providerModelConnection,
@@ -53,6 +57,8 @@ export function effortError(
   const model = catalogModel(models, modelId)
   if (modelId && models.length && !model)
     return `${member.name}: choose an available model from this Provider's list.`
+  if (runtime === HARNESS_KIND.cursor && member.reasoningEffort)
+    return `${member.name}: ${CURSOR_DEFAULT_EFFORT_ERROR}`
   if (runtime === HARNESS_KIND.gemini && member.reasoningEffort)
     return `${member.name}: ${GEMINI_DEFAULT_EFFORT_ERROR}`
   if (
@@ -111,7 +117,7 @@ export function MemberRuntimeFields({
   const discoveredEfforts =
     model?.supportsReasoningEffort === true ? (model.supportedReasoningEfforts ?? []) : []
   const efforts =
-    !runtime || runtime === HARNESS_KIND.gemini
+    !runtime || runtime === HARNESS_KIND.gemini || runtime === HARNESS_KIND.cursor
       ? []
       : provider && isNativeAccountProvider(provider)
         ? discoveredEfforts.filter((effort) => effort !== MODEL_REASONING_EFFORT.none)

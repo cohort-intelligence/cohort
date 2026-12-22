@@ -118,6 +118,13 @@ export const providerPresets = {
     preview: true,
     provider: { type: 'gemini-api', baseUrl: GEMINI_ENDPOINT },
   },
+  cursor: {
+    harness: MODEL_PROVIDER.cursor,
+    label: 'Cursor',
+    logo: MODEL_PROVIDER.cursor,
+    preview: true,
+    provider: { type: 'cursor-api' },
+  },
   copilot: {
     harness: MODEL_PROVIDER.copilot,
     label: 'GitHub Copilot token',
@@ -134,7 +141,7 @@ export const providerPresets = {
 
 export type ProviderPresetId = keyof typeof providerPresets
 
-// Matches the four official harnesses in Built-in accounts, in the same order.
+// Matches the official harnesses in Built-in accounts, in the same order.
 export const customHarnesses = {
   [MODEL_PROVIDER.codex]: {
     label: 'Codex',
@@ -152,6 +159,7 @@ export const customHarnesses = {
     label: 'GitHub Copilot',
     defaultPreset: 'copilot',
   },
+  [MODEL_PROVIDER.cursor]: { label: 'Cursor (Preview)', defaultPreset: 'cursor' },
 } as const satisfies Record<CustomHarnessId, { label: string; defaultPreset: ProviderPresetId }>
 
 export const harnessEnvironmentShorthands: Record<
@@ -178,6 +186,7 @@ export const harnessEnvironmentShorthands: Record<
   ],
   [MODEL_PROVIDER.gemini]: [],
   [MODEL_PROVIDER.copilot]: [],
+  [MODEL_PROVIDER.cursor]: [],
 }
 
 export function isCustomHarnessId(value: string): value is CustomHarnessId {
@@ -227,6 +236,8 @@ export function providerPresetFor(provider: CustomModelProvider): ProviderPreset
     }
     case 'copilot-token':
       return 'copilot'
+    case 'cursor-api':
+      return 'cursor'
     case 'gemini-api':
       return 'gemini'
   }

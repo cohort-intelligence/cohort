@@ -66,14 +66,21 @@ This avoids a recovery deadlock if OS Keychain or DPAPI state is invalidated
 recover by re-entering or removing the affected variables, or by removing the
 connection, without old undecryptable ciphertexts blocking the save.
 
+The [Cursor built-in account](../src/main/agents/adapters/cursor/account.ts)
+uses browser sign-in with SDK storage disabled. The main process stores only
+a bound, encrypted v1 credential in `cursor/account.enc` under application data.
+Sign-out removes that file. Named API key connections use the Provider store
+and remain independent of this sign-in.
+
 ## 4. Child process isolation and reserved blocklist
 
 Custom Provider child environments are constructed by
 [providerProcessEnvironment](../src/main/providers/environment.ts) and used
-across all four harness adapters
+across all five harness adapters
 ([Claude](../src/main/agents/adapters/claude/provider.ts),
 [Codex](../src/main/agents/adapters/codex/provider.ts),
-[Copilot](../src/main/agents/adapters/copilot/client.ts), and
+[Copilot](../src/main/agents/adapters/copilot/client.ts),
+[Cursor](../src/main/agents/adapters/cursor/client.ts), and
 [Gemini](../src/main/agents/adapters/gemini/client.ts)):
 
 - **Narrow allowlist, never mutating `process.env`:** Child environments start
@@ -98,7 +105,8 @@ across all four harness adapters
   overrides (`SSL_*`, `OPENSSL_*`, `CURL_*`, `REQUESTS_*`,
   `GRPC_DEFAULT_SSL_ROOTS_FILE_PATH`, `AWS_CA_BUNDLE`), proxies (`*_PROXY`,
   `PROXY`), and Git/CLI/package-manager overrides. Provider-prefixed keys are
-  also blocked except the connection's primary credential and explicit tuning
+  also blocked, including `CURSOR_*` and `GROK_*`, except for the connection's
+  primary credential and explicit tuning
   allowlist entries (`API_TIMEOUT_MS`, `CLAUDE_CODE_MAX_RETRIES` and
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` for Anthropic). The compaction window must
   be a whole number of at most seven digits. Model-routing and context-window
@@ -168,13 +176,14 @@ Output and error redaction uses
   ([Claude](../src/main/agents/adapters/claude/adapter.ts),
   [Codex](../src/main/agents/adapters/codex/adapter.ts),
   [Copilot](../src/main/agents/adapters/copilot/adapter.ts),
+  [Cursor](../src/main/agents/adapters/cursor/client.ts), and
   [Gemini](../src/main/agents/adapters/gemini/client.ts)) create isolated
   per-run directories with `0o700` and await child process exit before deleting
   them. To recover from hard crashes or power loss,
   [WorkspaceController](../src/main/workspace/workspace-controller.ts) runs
   [cleanupStaleRuntimeDirectories](../src/main/agents/runtime/cleanup.ts) at
   startup to sweep orphaned `claude/connection-*`, `codex/run-*`,
-  `copilot/connection-*`, `gemini/session-*`, and `copilot-catalog-*`
+  `copilot/connection-*`, `gemini/session-*`, `cursor/session-*`, and `copilot-catalog-*`
   directories on a best-effort basis while checking `lstat`/`Dirent` so symlinks
   are never followed.
 

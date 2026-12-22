@@ -28,6 +28,7 @@ export const modelConnectionSchema = connectionSchema.extend({
     ...NATIVE_MODEL_PROVIDER,
     copilotToken: MODEL_PROVIDER.copilotToken,
     geminiApi: MODEL_PROVIDER.geminiApi,
+    cursorApi: MODEL_PROVIDER.cursorApi,
     openai: MODEL_PROVIDER.openai,
     anthropic: MODEL_PROVIDER.anthropic,
   }),

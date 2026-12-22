@@ -941,6 +941,7 @@ describe('Coordinator Agent capability setup', () => {
         codex: account(disconnected),
         'claude-code': account(claudeStatus),
         gemini: account(disconnected),
+        cursor: account(disconnected),
       },
     )
     controllers.push(controller)
@@ -1070,7 +1071,10 @@ describe('Coordinator Agent capability setup', () => {
       error: null,
       models: [{ id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex' }],
     }
-    const adapters: Record<'copilot' | 'codex' | 'claude-code' | 'gemini', ModelAccountAdapter> = {
+    const adapters: Record<
+      'copilot' | 'codex' | 'claude-code' | 'gemini' | 'cursor',
+      ModelAccountAdapter
+    > = {
       copilot: {
         check: vi.fn(async () => disconnected),
         logout: vi.fn(async () => disconnected),
@@ -1088,6 +1092,11 @@ describe('Coordinator Agent capability setup', () => {
           return disconnected
         }),
         login: vi.fn(async () => claudeStatus),
+      },
+      cursor: {
+        check: vi.fn(async () => disconnected),
+        logout: vi.fn(async () => disconnected),
+        login: vi.fn(async () => disconnected),
       },
       gemini: {
         check: vi.fn(async () => disconnected),
@@ -1359,6 +1368,7 @@ describe('Coordinator Agent capability setup', () => {
         codex: account(codexStatus),
         'claude-code': account(claudeStatus),
         gemini: account(disconnected),
+        cursor: account(disconnected),
       },
     )
     controllers.push(controller)

@@ -22,6 +22,7 @@ export function modelLoginUrl(provider: NativeModelProviderKind, value: string):
     codex: ['auth.openai.com'],
     'claude-code': ['claude.ai', 'console.anthropic.com'],
     gemini: ['accounts.google.com'],
+    cursor: ['cursor.com'],
   }
   if (!URL.canParse(value)) throw new Error('The model provider returned an invalid sign-in URL.')
   const url = new URL(value)

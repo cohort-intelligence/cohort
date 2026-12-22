@@ -69,6 +69,11 @@ data. These restrictions are not independent OS containment. Endpoint keys and
 ADC are not inherited or used as fallbacks. The separate API-key connection
 selects ACP's `gemini-api-key` auth method in a fresh profile.
 
+The [Cursor adapter](../src/main/agents/adapters/cursor/) runs the local SDK
+in a per-operation child process. Both browser and API key connections use
+this same adapter. Only the worker imports the SDK at runtime. See
+[Cursor Agent](./cursor-agent.md) for isolation and tool handling.
+
 ### Provider connections
 
 Team and Agent configuration stores either a built-in account reference or a
@@ -111,7 +116,7 @@ retry. Never add a free-text model-ID fallback or invent a catalogue from
 configuration hints.
 
 [Model account checks](../src/main/providers/model-accounts.ts) independently
-track Copilot, Codex, Claude Code and Gemini authentication through
+track Copilot, Codex, Claude Code, Gemini and Cursor authentication through
 SDK-specific adapters selected by the runtime factory. Checks, background
 browser sign-in, cancellation and shutdown are bounded and drained. Native
 account checks are coalesced but do not count as Agent work or trigger the
@@ -120,7 +125,8 @@ logging out. Startup and opening Global Providers do not probe native accounts.
 Codex, Claude Code, and Gemini use cohort-owned profiles for sign-in, account
 checks, catalogue reads, and model turns. Explicit sign-out is guarded against
 active work, uses native logout APIs on those profiles, and verifies the
-resulting unauthenticated state.
+resulting unauthenticated state. Cursor sign-out removes the local SDK key
+without revoking it in the Cursor dashboard.
 
 Built-in Copilot is an exception: **Connect** validates an existing Copilot CLI
 or `gh` login and records permission under the application data directory. Both

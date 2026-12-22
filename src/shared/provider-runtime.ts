@@ -2,6 +2,7 @@ import { MODEL_PROVIDER, type DirectModelProvider, type ModelProvider } from './
 import type { ProviderProfile } from './provider-profiles'
 import { HARNESS_KIND, type HarnessKind } from './team-values'
 
+export const CURSOR_DEFAULT_EFFORT_ERROR = "Cursor uses the model's default reasoning effort."
 export const GEMINI_DEFAULT_EFFORT_ERROR = "Gemini uses the model's default reasoning effort."
 
 export function providerRuntime(provider: DirectModelProvider): HarnessKind {
@@ -14,6 +15,8 @@ export function providerRuntime(provider: DirectModelProvider): HarnessKind {
       return HARNESS_KIND.copilot
     case MODEL_PROVIDER.geminiApi:
       return HARNESS_KIND.gemini
+    case MODEL_PROVIDER.cursorApi:
+      return HARNESS_KIND.cursor
     default:
       return provider.type
   }
@@ -49,6 +52,10 @@ export function providerLabel(
       return 'Claude Code'
     case MODEL_PROVIDER.gemini:
       return 'Google Gemini'
+    case MODEL_PROVIDER.cursor:
+      return 'Cursor (Preview)'
+    case MODEL_PROVIDER.cursorApi:
+      return 'Cursor · API Key'
     case MODEL_PROVIDER.openai:
       return provider.wireApi === 'responses' ? 'Codex · Responses' : 'OpenAI Chat Completions'
     case MODEL_PROVIDER.anthropic:

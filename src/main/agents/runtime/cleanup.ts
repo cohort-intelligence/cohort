@@ -8,6 +8,7 @@ const STALE_RUNTIME_TARGETS: readonly { parent: readonly string[]; prefix: strin
   { parent: ['codex'], prefix: 'run-' },
   { parent: ['copilot'], prefix: 'connection-' },
   { parent: ['gemini'], prefix: 'session-' },
+  { parent: ['cursor'], prefix: 'session-' },
   { parent: [], prefix: 'copilot-catalog-' },
 ]
 

@@ -26,7 +26,9 @@ test.describe('first-run Providers', () => {
     const settings = await openSettings(page, 'global', 'providers')
     const accounts = settings.getByRole('region', { name: 'Built-in accounts', exact: true })
     const rows = accounts.getByRole('listitem')
-    await expect(rows.getByRole('status')).toHaveText(Array(4).fill('Not connected'))
+    await expect(rows.getByRole('status')).toHaveText(
+      initialModelConnections().map(() => 'Not connected'),
+    )
     await expect(accounts.getByRole('alert')).toHaveCount(0)
     await expect(accounts.getByRole('button', { name: 'Sign in to Codex' })).toBeEnabled()
     await accounts.screenshot({ path: info.outputPath('providers-first-open.png'), scale: 'css' })
@@ -137,7 +139,9 @@ test('isolated accounts support confirmed sign-out, retain profiles, and allow s
     const dialog = page.getByRole('dialog', { name: `Sign out of ${source.name}?`, exact: true })
     await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
     await expect(dialog).toHaveAccessibleDescription(
-      'This signs you out of cohort only. Your CLI and browser sessions stay signed in.',
+      source.provider === 'cursor'
+        ? 'This removes the key from cohort. To revoke it, open API Keys in your Cursor dashboard.'
+        : 'This signs you out of cohort only. Your CLI and browser sessions stay signed in.',
     )
     await expect(dialog).toHaveAttribute('closedby', 'closerequest')
     await expect(dialog).toHaveCSS('overscroll-behavior', 'contain')
@@ -374,7 +378,7 @@ test('built-in accounts have roomier rows with status in the middle at wide and 
   openFeedback,
 }, info) => {
   const page = await openFeedback(state())
-  const names = ['Codex', 'Claude Code', 'Google Gemini', 'GitHub Copilot']
+  const names = ['Codex', 'Claude Code', 'Google Gemini', 'GitHub Copilot', 'Cursor (Preview)']
 
   for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize(
@@ -425,7 +429,7 @@ test('built-in accounts have roomier rows with status in the middle at wide and 
       firstRowHeight ??= rowBox!.height
       expect(statusBox!.x).toBeCloseTo(statusColumn, 0)
       if (copilot) expect(rowBox!.height).toBeGreaterThanOrEqual(firstRowHeight)
-      else expect(rowBox!.height).toBeCloseTo(firstRowHeight, 0)
+      else expect(rowBox!.height).toBeCloseTo(Math.max(firstRowHeight, identityBox!.height + 24), 0)
       expect(buttonBox!.y - rowBox!.y).toBeGreaterThanOrEqual(10)
       expect(rowBox!.y + rowBox!.height - buttonBox!.y - buttonBox!.height).toBeGreaterThanOrEqual(
         10,
@@ -484,7 +488,7 @@ test('Providers opens before any project and sign-in flows remain source-specifi
   await expect(
     accounts.getByRole('button', { name: 'Connect GitHub Copilot', exact: true }),
   ).toBeEnabled()
-  for (const name of ['Codex', 'Claude Code', 'Google Gemini'])
+  for (const name of ['Codex', 'Claude Code', 'Google Gemini', 'Cursor (Preview)'])
     await expect(
       accounts.getByRole('button', { name: `Sign in to ${name}`, exact: true }),
     ).toBeEnabled()
@@ -618,7 +622,7 @@ test('multiple account statuses remain usable at minimum size and in forced colo
   await window.evaluate((window) => window.setSize(900, 620))
   await openSettings(page, 'global', 'providers')
   const accounts = page.locator('.model-connections')
-  await expect(accounts.getByRole('status').filter({ hasText: 'Connected' })).toHaveCount(3)
+  await expect(accounts.getByRole('status').filter({ hasText: 'Connected' })).toHaveCount(4)
   await expect(accounts.getByRole('alert')).toHaveText('Check the native Claude Code sign-in.')
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
@@ -631,7 +635,7 @@ test('multiple account statuses remain usable at minimum size and in forced colo
   for (const width of widths) expect(width.content).toBeLessThanOrEqual(width.width)
   await page.screenshot({ path: info.outputPath('model-connections-minimum.png') })
   await page.emulateMedia({ forcedColors: 'active' })
-  await expect(accounts.getByRole('status').filter({ hasText: 'Connected' })).toHaveCount(3)
+  await expect(accounts.getByRole('status').filter({ hasText: 'Connected' })).toHaveCount(4)
   await expect(accounts.locator('.model-connection-dot').first()).not.toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',

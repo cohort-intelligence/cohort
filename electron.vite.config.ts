@@ -9,6 +9,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve('src/main/index.ts'),
+          'cursor-worker': resolve('src/main/agents/adapters/cursor/worker.ts'),
         },
         output: { format: 'es', entryFileNames: '[name].js' },
       },

@@ -1,7 +1,10 @@
 import { reasoningEffortSchema } from '../../../shared/contracts'
 import type { AgentModel, AgentRequest } from './interfaces/runtime'
 import { MODEL_PROVIDER } from '../../../shared/model-provider'
-import { GEMINI_DEFAULT_EFFORT_ERROR } from '../../../shared/provider-runtime'
+import {
+  CURSOR_DEFAULT_EFFORT_ERROR,
+  GEMINI_DEFAULT_EFFORT_ERROR,
+} from '../../../shared/provider-runtime'
 
 export function validateAgentModel(
   agent: Pick<AgentRequest['agent'], 'model' | 'reasoningEffort' | 'provider'>,
@@ -10,6 +13,14 @@ export function validateAgentModel(
 ): void {
   if (agent.provider?.type === MODEL_PROVIDER.profile)
     throw new Error('Resolve the Provider profile before validating its model.')
+  if (
+    agent.provider?.type === MODEL_PROVIDER.cursor ||
+    agent.provider?.type === MODEL_PROVIDER.cursorApi
+  ) {
+    if (!agent.model?.trim()) throw new Error('Choose a model from the Cursor catalogue.')
+    if (agent.reasoningEffort != null) throw new Error(CURSOR_DEFAULT_EFFORT_ERROR)
+    return
+  }
   if (
     agent.provider?.type === MODEL_PROVIDER.gemini ||
     agent.provider?.type === MODEL_PROVIDER.geminiApi

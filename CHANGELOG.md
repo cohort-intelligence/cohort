@@ -10,6 +10,13 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Added
+
+- Cursor (Preview) is available in Instant and Project. Sign in through the
+  browser or save a Cursor API key, then choose a model for your Agent.
+  Project turns discover `AGENTS.md` and Cursor rules automatically. Cursor
+  uses cohort permissions for project tools and MCP calls.
+
 ### Changed
 
 - Codex and Claude Code now use cohort-specific sign-ins, like Google Gemini.

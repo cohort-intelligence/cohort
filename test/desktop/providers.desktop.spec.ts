@@ -228,6 +228,7 @@ for (const theme of ['light', 'dark'] as const) {
         'Claude Code',
         'Google Gemini',
         'GitHub Copilot',
+        'Cursor (Preview)',
       ])
       await expect(harness).toHaveValue('claude-code')
       const quickFill = form.getByRole('group', { name: 'Quick fill', exact: true })

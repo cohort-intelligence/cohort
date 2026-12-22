@@ -226,6 +226,9 @@ export function ProviderConnectionEditor({
             )}
           </div>
         )}
+        {provider.type === 'cursor-api' && (
+          <p className="muted">Cursor preview uses a user or service account API key.</p>
+        )}
         {provider.type === 'gemini-api' && (
           <p className="muted">Preview: uses Google’s Gemini API endpoint only.</p>
         )}

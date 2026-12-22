@@ -25,11 +25,14 @@ native subscriptions in the following order:
    Google OAuth.
 4. **GitHub Copilot** — uses `@github/copilot-sdk` with your existing GitHub
    Copilot CLI or `gh` login after you choose **Connect**.
+5. **Cursor (Preview)** — runs the local `@cursor/sdk` Agent with its own
+   browser sign-in.
 
 Codex, Claude Code, and Gemini use cohort-specific sign-ins that persist across
 restarts. **Sign out** asks for confirmation and only ends the cohort session.
 It does not sign out your CLI or browser, or delete saved Providers, Team
-bindings, or discussion history.
+bindings, or discussion history. Cursor sign-out removes the local SDK key
+from cohort without revoking it in the Cursor dashboard.
 
 ### Connecting GitHub Copilot
 
@@ -59,13 +62,33 @@ cohort-managed MCP and built-in tools over Antigravity's ACP HTTP MCP bridge
 (omitting project-only Git and Team tools in Instant). The built-in account
 never falls back to API keys or Vertex AI.
 
+### Setting up Cursor (Preview)
+
+1. Choose **Sign in** on **Cursor (Preview)** and complete the browser flow.
+   The SDK creates a user API key for cohort. It does not reuse the editor login.
+   To revoke a key before expiry, use API Keys in the account dashboard.
+2. Alternatively, choose **New custom connection** and select **Cursor (Preview)** as
+   the Harness. Enter a name and a user or service account `CURSOR_API_KEY`,
+   save and choose **Check** to load the account catalogue.
+3. Choose the account or saved connection and a listed model in Agent or Team
+   settings. The preview accepts text with the model's default reasoning effort.
+
+[Cursor's local SDK](https://cursor.com/docs/sdk/typescript) runs the Agent
+loop locally. Inference uses hosted models and counts against the selected
+account. Only cohort-assigned tools are exposed. The [adapter](./cursor-agent.md)
+has been tested with a live Codex teammate in both roles on Windows. Live
+Skills, MCP and denial checks are still pending. Project turns enable native
+Cursor discovery in a read-only virtual workspace. The SDK selects instruction
+files such as `AGENTS.md` and `.cursor/rules/*.mdc` on demand. For custom connections, cohort sets `CURSOR_API_KEY` in the
+isolated worker environment from the saved connection, not the launching shell.
+
 ## Custom connections
 
 Create, edit, or remove custom connections only in **Settings > Global >
 Providers > Custom connections** (Windows and macOS). Multiple named connections
 can coexist alongside Built-in accounts.
 
-Click **New custom connection**, choose a display name, pick one of the four
+Click **New custom connection**, choose a display name, pick one of the five
 official **Harnesses**, optionally click a **Quick fill** template, enter
 credentials, and click **Save connection**. Use **Check** after saving to verify
 the connection by fetching its model catalogue (no chat message is sent).
@@ -75,12 +98,13 @@ fill templates and environment variable shorthands only populate drafts for the
 selected Harness. Endpoints, protocols and authentication modes are immutable
 after saving; changing them requires creating a new connection.
 
-| Harness            | Supported custom connection modes                                                                                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Codex**          | **OpenAI Responses** (compatible Responses endpoint with a named API-key variable) or **Ollama** (local Responses endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable)                    |
-| **Claude Code**    | Compatible Anthropic Messages endpoint (optional same-origin **Model catalogue endpoint**) with **API key** (`ANTHROPIC_API_KEY`) or **Bearer token** (`ANTHROPIC_AUTH_TOKEN`), plus Quick fill templates      |
-| **Google Gemini**  | `GEMINI_API_KEY` via Antigravity ACP (preview; restricted to Google's Gemini API; real-CLI Project-mode coverage not yet verified)                                                                             |
-| **GitHub Copilot** | **GitHub Copilot token** (`COPILOT_GITHUB_TOKEN`, separate from the signed-in account) or **Ollama / OpenAI Chat** (Chat Completions endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable) |
+| Harness              | Supported custom connection modes                                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Codex**            | **OpenAI Responses** (compatible Responses endpoint with a named API-key variable) or **Ollama** (local Responses endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable)                    |
+| **Claude Code**      | Compatible Anthropic Messages endpoint (optional same-origin **Model catalogue endpoint**) with **API key** (`ANTHROPIC_API_KEY`) or **Bearer token** (`ANTHROPIC_AUTH_TOKEN`), plus Quick fill templates      |
+| **Google Gemini**    | `GEMINI_API_KEY` via Antigravity ACP (preview; restricted to Google's Gemini API; real-CLI Project-mode coverage not yet verified)                                                                             |
+| **GitHub Copilot**   | **GitHub Copilot token** (`COPILOT_GITHUB_TOKEN`, separate from the signed-in account) or **Ollama / OpenAI Chat** (Chat Completions endpoint, default `http://127.0.0.1:11434/v1`, optional API-key variable) |
+| **Cursor (Preview)** | Cursor SDK user or service account key (`CURSOR_API_KEY`)                                                                                                                                                      |
 
 ### Claude Code custom endpoints and Quick fill previews
 
@@ -149,8 +173,9 @@ Instructions are context, not permission grants. Do not parse them in cohort or
 enable repository hooks, native MCP, Plugins or native tool access for discovery.
 MCP and project tools still go through cohort's
 [ToolAgentRuntime](../src/main/tools/agent-runtime.ts); verify both approval and
-denial. In isolated Harnesses, only recognized instruction files from the selected
-workspace root and its standard rule folders are staged. This does not load
+denial. Cursor serves read-only discovery requests within the selected project.
+Harnesses that stage files copy only recognized instructions from the selected
+workspace root and its standard rule folders. Staging does not load
 external imports, repository settings or custom discovery manifests. Rules
 triggered by native file operations are not triggered by cohort's tool bridge.
 Project instruction discovery does not apply to Instant, account/catalogue checks

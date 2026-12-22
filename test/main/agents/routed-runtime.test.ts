@@ -31,8 +31,9 @@ function fixture() {
   const copilot = backend()
   const claude = backend()
   const codex = backend()
+  const cursor = backend()
   const gemini = backend()
-  const runtimes = { copilot, 'claude-code': claude, codex, gemini }
+  const runtimes = { copilot, 'claude-code': claude, codex, gemini, cursor }
   const resolver: ProviderResolver = {
     resolve: vi.fn(async (provider) => {
       if (provider.type === 'profile') throw new Error('Unknown Provider profile.')
@@ -44,6 +45,7 @@ function fixture() {
     claude,
     codex,
     gemini,
+    cursor,
     runtimes,
     resolver,
     runtime: new RoutedAgentRuntime(runtimes, resolver),
@@ -139,6 +141,51 @@ describe('per-invocation Provider and Harness routing', () => {
       }
     },
   )
+
+  it.each(['codex', 'claude-code', 'copilot', 'gemini', 'cursor'] as const)(
+    'dispatches and cancels only the selected %s adapter',
+    async (type) => {
+      const f = fixture()
+      const selected = f.runtimes[type]
+      vi.mocked(selected.invoke).mockImplementationOnce(async (_request, options) => {
+        await new Promise<void>((resolve) =>
+          options!.signal!.addEventListener('abort', () => resolve(), { once: true }),
+        )
+        return result
+      })
+      const request = agentRequest({ agent: { ...agentRequest().agent, provider: { type } } })
+      const failed = expect(f.runtime.invoke(request)).rejects.toThrow('Stopped by the user')
+      await vi.waitFor(() => expect(selected.invoke).toHaveBeenCalledOnce())
+      await f.runtime.abort(request.key)
+      await failed
+      for (const adapter of Object.values(f.runtimes)) {
+        expect(adapter.invoke).toHaveBeenCalledTimes(adapter === selected ? 1 : 0)
+        expect(adapter.abort).toHaveBeenCalledTimes(adapter === selected ? 1 : 0)
+      }
+      await f.runtime.stop()
+    },
+  )
+
+  it('routes a custom Cursor key without falling back when Cursor fails', async () => {
+    const f = fixture()
+    vi.mocked(f.resolver.resolve).mockResolvedValueOnce({
+      provider: { type: 'cursor-api' },
+      apiKey: 'fixture-cursor-key',
+      id: 'custom',
+    })
+    vi.mocked(f.cursor.invoke).mockRejectedValueOnce(new Error('failed fixture-cursor-key'))
+    const request = agentRequest({
+      agent: { ...agentRequest().agent, provider: { type: 'profile', id: 'custom' } },
+    })
+    await expect(f.runtime.invoke(request)).rejects.toThrow('failed [redacted]')
+    expect(f.cursor.invoke).toHaveBeenCalledOnce()
+    for (const type of ['codex', 'claude-code', 'gemini', 'copilot'] as const) {
+      expect(f.runtimes[type].invoke).not.toHaveBeenCalled()
+      await f.runtime.invoke(agentRequest({ agent: { ...request.agent, provider: { type } } }))
+      expect(f.runtimes[type].invoke).toHaveBeenCalledOnce()
+    }
+    await f.runtime.stop()
+  })
 
   it('retains the Copilot connection catalog and legacy default routing', async () => {
     const f = fixture()
