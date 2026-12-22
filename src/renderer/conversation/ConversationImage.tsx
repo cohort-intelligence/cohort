@@ -3,10 +3,10 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ContextType,
-  type MouseEvent,
   type ReactNode,
 } from 'react'
 import { LINK_URL_LIMIT } from '../../shared/attachments'
@@ -16,6 +16,12 @@ import type { ImagePreview, ImagePreviewScope, ImageReference } from '../../shar
 export interface ImageSelection {
   label: string
   request: Promise<ImagePreview>
+  navigation?: {
+    index: number
+    count: number
+    previous?: () => void
+    next?: () => void
+  }
 }
 
 export const ConversationImages = createContext<{
@@ -50,12 +56,15 @@ export function localImageReference(href: string): ImageReference | null {
   return imageExtension.test(path) ? { kind: 'file', path } : null
 }
 
+const previewActions = new WeakMap<HTMLButtonElement, () => void>()
+
 function ImageTile({
+  name,
   label,
   reference,
   scope,
   open,
-}: ImageSelectionContext & { label: string; reference: ImageReference }) {
+}: ImageSelectionContext & { name: string; label: string; reference: ImageReference }) {
   const button = useRef<HTMLButtonElement>(null)
   const opening = useRef(false)
   const [busy, setBusy] = useState(false)
@@ -89,8 +98,9 @@ function ImageTile({
     }
   }, [path, scope])
 
-  const select = (event: MouseEvent<HTMLButtonElement>): void => {
-    if (!event.isTrusted || opening.current) return
+  const select = (): void => {
+    const current = button.current
+    if (!current || opening.current) return
     opening.current = true
     setBusy(true)
     setError(undefined)
@@ -110,8 +120,36 @@ function ImageTile({
         setError(errorMessage(failure))
       },
     )
-    open({ label, request })
+    const history = current.closest('.conversation-scroll')
+    const tiles = Array.from(
+      history?.querySelectorAll<HTMLButtonElement>('.conversation-image > button') ?? [],
+    ).filter((tile) => previewActions.has(tile) && !tile.closest('details:not([open])'))
+    const index = tiles.indexOf(current)
+    const adjacent = (tile?: HTMLButtonElement) => tile && (() => previewActions.get(tile)?.())
+    open({
+      label,
+      request,
+      navigation:
+        index >= 0 && tiles.length > 1
+          ? {
+              index,
+              count: tiles.length,
+              previous: adjacent(tiles[index - 1]),
+              next: adjacent(tiles[index + 1]),
+            }
+          : undefined,
+    })
   }
+  useLayoutEffect(() => {
+    const tile = button.current
+    if (!tile) return
+    previewActions.set(tile, select)
+    return () => {
+      previewActions.delete(tile)
+    }
+  })
+
+  const suffix = Array.from(name).slice(-10).join('')
   return (
     <span className="conversation-image">
       <button
@@ -121,10 +159,18 @@ function ImageTile({
         aria-busy={busy || undefined}
         aria-description={clickToOpen && !thumbnail ? path : undefined}
         title={clickToOpen && !thumbnail ? path : label}
-        onClick={select}
+        onClick={(event) => {
+          if (event.isTrusted) select()
+        }}
       >
         {thumbnail ? (
-          <img src={thumbnail} alt="" />
+          <>
+            <img src={thumbnail} alt="" />
+            <span className="conversation-image-caption" title={name} dir="ltr">
+              <span>{name.slice(0, -suffix.length)}</span>
+              {suffix}
+            </span>
+          </>
         ) : (
           <span className="conversation-image-placeholder">
             <ImageIcon size={20} aria-hidden="true" />
@@ -159,10 +205,14 @@ export function ConversationImage({
 }) {
   const context = useContext(ConversationImages)
   if (!context) return fallback
-  const name = decodePath(reference.path.split(/[\\/]/).at(-1) || 'Image')
+  const path = /^file:/i.test(reference.path)
+    ? decodePath(new URL(reference.path).pathname)
+    : reference.path
+  const name = path.split(/[\\/]/).at(-1) || 'Image'
   return (
     <ImageTile
       key={`${context.scope.discussionId}\0${context.scope.sourceId}\0${JSON.stringify(reference)}`}
+      name={name}
       label={label || name}
       reference={reference}
       {...context}

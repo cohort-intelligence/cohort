@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, open, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { StoragePaths } from '../../src/main/storage/paths'
@@ -25,6 +25,12 @@ import {
 } from '../support/workspace-fixture'
 
 setupWorkspaceSuite()
+
+async function writePreviewFixture(path: string, bytes: Buffer) {
+  await writeFile(path, bytes)
+  // Some Windows volumes update ctime on the first read-only open after creation.
+  if (process.platform === 'win32') await (await open(path, 'r')).close()
+}
 
 test('local image links resize with both chat dimensions and reuse the right-side preview', async ({}, testInfo) => {
   await newTopic('Image preview')
@@ -57,7 +63,7 @@ test('local image links resize with both chat dimensions and reuse the right-sid
     context.fillRect(464, 1290, 1800, 360)
     return canvas.toDataURL()
   })
-  await writeFile(file, Buffer.from(dataUrl.split(',')[1]!, 'base64'))
+  await writePreviewFixture(file, Buffer.from(dataUrl.split(',')[1]!, 'base64'))
   const local = pathToFileURL(file).href
   const preview = await page.evaluate(
     ({ scope, local }) =>
@@ -95,7 +101,7 @@ test('local image links resize with both chat dimensions and reuse the right-sid
     const localImage = fixture.getByRole('button', { name: 'Preview Local overview', exact: true })
     const detail = fixture.getByRole('button', { name: 'Preview Local detail', exact: true })
     const tileLayout = (button: Element) => {
-      const thumbnail = button.getBoundingClientRect()
+      const thumbnail = button.querySelector('img')!.getBoundingClientRect()
       const message = button.closest('.markdown')!.getBoundingClientRect()
       const history = button.closest('.conversation-scroll')!.getBoundingClientRect()
       return {
@@ -118,7 +124,8 @@ test('local image links resize with both chat dimensions and reuse the right-sid
         thumbnail.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]),
       )
       .toEqual([480, 270])
-    await expect(localImage).toHaveText('')
+    await expect(localImage).toHaveText(filename)
+    await expect(detail).toHaveText(filename)
     await fixture.screenshot({ path: testInfo.outputPath('01-height-limited-chat-light.png') })
 
     const normalSize = fixture.viewportSize()!
@@ -159,6 +166,24 @@ test('local image links resize with both chat dimensions and reuse the right-sid
     expect((await original.boundingBox())?.width).toBe(3840)
     await fixture.screenshot({ path: testInfo.outputPath('04-right-preview-original-dark.png') })
 
+    await viewport.hover()
+    await fixture.mouse.wheel(0, -100)
+    await expect.poll(async () => (await original.boundingBox())?.width).toBeGreaterThan(3840)
+    await original.dispatchEvent('wheel', { deltaY: 60, ctrlKey: true })
+    await expect.poll(async () => (await original.boundingBox())?.width).toBeLessThan(3840)
+    await fixture.screenshot({ path: testInfo.outputPath('04b-zoom-dark.png') })
+    const previous = pane.getByRole('button', { name: 'Previous image' })
+    const next = pane.getByRole('button', { name: 'Next image' })
+    await expect(previous).toBeDisabled()
+    await next.click()
+    await expect(pane.getByRole('img', { name: 'Local detail' })).toBeVisible()
+    await expect(next).toBeDisabled()
+    await expect(pane.getByRole('button', { name: 'Fit', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await previous.click()
+    await expect(original).toBeVisible()
     await detail.click()
     await expect(pane).toHaveCount(1)
     await expect(pane.getByRole('img', { name: 'Local detail' })).toBeVisible()
@@ -598,7 +623,7 @@ test('discussion screenshots get thumbnails and other local images open in one c
     return canvas.toDataURL()
   })
   const bytes = Buffer.from(image.split(',')[1]!, 'base64')
-  await writeFile(path, bytes)
+  await writePreviewFixture(path, bytes)
 
   await application.close()
   const store = new WorkspaceStore(data)
@@ -607,7 +632,7 @@ test('discussion screenshots get thumbnails and other local images open in one c
   const scratch = new StoragePaths(data).discussionScratch(discussion.projectId, discussion.id)
   await mkdir(scratch, { recursive: true })
   const screenshot = join(scratch, 'discussion screenshot.png')
-  await writeFile(screenshot, bytes)
+  await writePreviewFixture(screenshot, bytes)
   discussion.messages.push({
     id: 'outside-image-message',
     role: 'assistant',

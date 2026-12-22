@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Local image thumbnails in conversations now show filenames. Zoom with the
+  mouse wheel or trackpad, drag to pan, and use the arrows to browse images
+  without leaving the Workbench preview.
 - Cursor (Preview) is available in Instant and Project. Sign in through the
   browser or save a Cursor API key, then choose a model for your Agent.
   Project turns discover `AGENTS.md` and Cursor rules automatically. Cursor
