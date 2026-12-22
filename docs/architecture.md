@@ -382,7 +382,11 @@ keys preserve focus and open disclosures across updates.
   the catalog service name (`MCP` when unavailable) and the actual tool name.
 - [Read groups](../src/renderer/conversation/activity-groups.ts) combine adjacent
   allowlisted reads from the same Agent run. A group of multiple reads can
-  collapse once every call completes. Other calls stay visible as individual rows.
+  collapse once every call completes. When nonblank reply text arrives, the
+  timeline folds adjacent completed tools and reasoning for that Agent run
+  together. Manual expansion survives subsequent text deltas. Approval, error
+  and setup cards stay outside these groups. A blank reasoning completion keeps
+  the streamed summary, including any remaining redacted output.
 - [Expanded rows](../src/renderer/conversation/ActivityItem.tsx) show the original
   tool identity and available argument and result previews.
 

@@ -41,10 +41,13 @@ export class CredentialEvents {
       return
     }
     if (event.type === 'message' || event.type === 'reasoning') {
-      // Completed messages replace their streamed content, so do not append its buffered tail.
-      this.streams.delete(
-        JSON.stringify([event.type === 'message' ? 'delta' : 'reasoning_delta', event.id]),
-      )
+      const key = JSON.stringify([event.type === 'message' ? 'delta' : 'reasoning_delta', event.id])
+      const stream = this.streams.get(key)
+      this.streams.delete(key)
+      if (stream && event.type === 'reasoning' && !event.content.trim()) {
+        const content = stream.redactor.append('', true)
+        if (content) this.emit({ ...stream.event, id: this.redact(event.id), content })
+      }
       this.emit({ ...event, id: this.redact(event.id), content: this.redact(event.content) })
     } else if (event.type === 'activity') {
       this.emit({

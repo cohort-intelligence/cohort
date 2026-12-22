@@ -22,6 +22,9 @@ and this project adheres to
 
 ### Changed
 
+- When an Agent starts its next reply, completed tool calls and reasoning
+  summaries fold into one expandable row. A blank final reasoning event no
+  longer clears a streamed summary.
 - Tool summaries place the expand arrow next to the action or status instead of
   repeating the current Agent's name. Expand a tool call to see who ran it.
 - Chat shows the purpose of a shell command on up to two lines, followed by

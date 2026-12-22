@@ -1,10 +1,78 @@
 import type { Activity } from '../../shared/contracts'
 import type { ConversationEntry } from '../../shared/conversation-timeline'
+import { MESSAGE_KIND, MESSAGE_ROLE, MESSAGE_STATUS } from '../../shared/conversation-values'
 import { ACTIVITY_KIND, ACTIVITY_STATUS } from '../../shared/runtime-values'
 import { isAgentCallActivity } from './agent-calls'
 import { toolReadBatch } from './tool-activity'
 
-type ActivitySection = ConversationEntry | { kind: 'activities' | 'tool-reads'; items: Activity[] }
+export type ActivitySection =
+  | ConversationEntry
+  | { kind: 'activities' | 'tool-reads'; items: Activity[] }
+
+interface WorkSection {
+  kind: 'work'
+  entries: ConversationEntry[]
+  reasoning: number
+  elapsed?: number
+}
+
+function isWork(entry: ConversationEntry): boolean {
+  if (!entry.item.runId) return false
+  if (entry.kind === 'message')
+    return (
+      entry.item.kind === MESSAGE_KIND.reasoning &&
+      (entry.item.status === MESSAGE_STATUS.complete ||
+        entry.item.status === MESSAGE_STATUS.streaming)
+    )
+  const item = entry.item
+  return (
+    item.kind === ACTIVITY_KIND.tool &&
+    !item.agentCreation &&
+    !item.agentUpdate &&
+    !item.pluginSetup &&
+    !item.mcpIssue &&
+    !isAgentCallActivity(item) &&
+    (item.status === ACTIVITY_STATUS.complete || item.status === ACTIVITY_STATUS.running)
+  )
+}
+
+export function conversationSections(
+  entries: ConversationEntry[],
+): (ActivitySection | WorkSection)[] {
+  const sections: (ActivitySection | WorkSection)[] = []
+  const pending = new Map<string, WorkSection[]>()
+  let start = 0
+  for (const [index, entry] of entries.entries()) {
+    const { runId, memberId } = entry.item
+    const key = JSON.stringify([runId, memberId])
+    if (isWork(entry)) {
+      if (start < index) sections.push(...activitySections(entries.slice(start, index)))
+      start = index + 1
+      const groups = pending.get(key) ?? []
+      let group = groups.at(-1)
+      if (!group || group !== sections.at(-1)) {
+        group = { kind: 'work', entries: [], reasoning: 0 }
+        groups.push(group)
+        pending.set(key, groups)
+        sections.push(group)
+      }
+      group.entries.push(entry)
+      if (entry.kind === 'message') group.reasoning++
+    } else if (entry.kind === 'message') {
+      const message = entry.item
+      if (message.role === MESSAGE_ROLE.user) pending.clear()
+      else if ((!message.kind || message.kind === MESSAGE_KIND.text) && message.content.trim()) {
+        for (const group of pending.get(key) ?? []) {
+          if (group.entries.every(({ item }) => item.status === MESSAGE_STATUS.complete))
+            group.elapsed = message.createdAt - group.entries[0]!.item.createdAt
+        }
+        pending.delete(key)
+      }
+    }
+  }
+  sections.push(...activitySections(entries.slice(start)))
+  return sections
+}
 
 export function activitySections(entries: ConversationEntry[]): ActivitySection[] {
   const sections: ActivitySection[] = []

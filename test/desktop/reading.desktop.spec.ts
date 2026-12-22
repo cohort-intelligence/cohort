@@ -104,6 +104,102 @@ test('external conversation links are recognizable before hover and keep their d
   }
 })
 
+test('work folds at the next reply and stays open after a manual review', async ({}, testInfo) => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Review the setup guide'
+  const runId = 'setup-run'
+  const memberId = topic.memberId
+  const reasoning: Message = {
+    id: 'summary',
+    runId,
+    memberId,
+    role: 'assistant',
+    kind: 'reasoning',
+    content: 'Checking whether both setup sections install the same dependencies.',
+    createdAt: 2000,
+    status: 'streaming',
+  }
+  const reply: Message = {
+    id: 'answer',
+    runId,
+    memberId,
+    role: 'assistant',
+    content: '',
+    createdAt: 6000,
+    status: 'streaming',
+  }
+  topic.messages = [
+    {
+      ...reply,
+      id: 'intro',
+      content: 'I’ll compare the two setup sections.',
+      createdAt: 1000,
+      status: 'complete',
+    },
+    reasoning,
+  ]
+  state.activities = [
+    {
+      id: 'read',
+      memberId,
+      runId,
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      kind: 'tool',
+      label: 'read_file',
+      toolArguments: '{"path":"README.md"}',
+      detail: 'Read setup guide',
+      status: 'complete',
+      createdAt: 3000,
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    const update = () =>
+      fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    const capture = (name: string) =>
+      fixture.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
+    await setAppearance(fixture, 'dark')
+    state.settings = (await fixture.evaluate(() => window.cohort.bootstrap())).settings
+    const group = fixture.locator('.work-group')
+    const summary = group.locator(':scope > summary')
+    const tool = group.locator('[data-timeline-id="read"] > summary')
+    await expect(fixture.getByText(reasoning.content)).toBeVisible()
+    await expect(tool).toBeVisible()
+    await capture('01-live-dark')
+    reasoning.status = 'complete'
+    topic.messages.push(reply)
+    await update()
+    await expect(tool).toBeVisible()
+    await tool.focus()
+    reply.content = 'Both sections install the same packages.'
+    await update()
+    await expect(summary).toHaveText('1 reasoning summary · 1 tool call · 4s')
+    await expect(summary).toBeFocused()
+    await expect(tool).toBeHidden()
+    await expect(fixture.getByText(reply.content)).toBeVisible()
+    await capture('02-folded-dark')
+    await summary.press('Enter')
+    await group.locator('.reasoning > summary').click()
+    reply.content += ' Keep just the first command.'
+    await update()
+    await expect(fixture.getByText(reply.content)).toBeVisible()
+    await expect(fixture.getByText(reasoning.content)).toBeVisible()
+    await expect(tool).toBeVisible()
+    await capture('03-reviewed-dark')
+    await fixture.setViewportSize({ width: 900, height: 620 })
+    await setAppearance(fixture, 'light')
+    await expect(fixture.locator('html')).toHaveAttribute('data-theme', 'light')
+    await summary.click()
+    await expect(tool).toBeHidden()
+    await expect(summary).toBeInViewport()
+    await capture('04-folded-light')
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('reasoning folds into a compact row and consecutive replies keep one nameplate', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const topic = state.discussions[0]!
