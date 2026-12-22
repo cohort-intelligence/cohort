@@ -62,20 +62,18 @@ export class ClaudeAccount extends ModelProviderAdapter {
   }
 
   private async options(signal: AbortSignal) {
-    await mkdir(this.directory, { recursive: true })
-    return {
-      cwd: this.directory,
-      env: claudeEnvironment(
-        {
-          id: 'account',
-          concurrencyKey: 'account',
-          model: null,
-          provider: { type: 'claude-code' },
-        },
-        this.environment(),
-      ),
-      signal,
-    }
+    const env = claudeEnvironment(
+      {
+        id: 'account',
+        concurrencyKey: 'account',
+        model: null,
+        provider: { type: 'claude-code' },
+      },
+      this.environment(),
+      this.directory,
+    )
+    await mkdir(env.TMPDIR!, { recursive: true, mode: 0o700 })
+    return { cwd: this.directory, env, signal }
   }
 
   private async accountStatus(signal: AbortSignal): Promise<ModelAccountStatus> {
@@ -99,8 +97,7 @@ export class ClaudeAccount extends ModelProviderAdapter {
       throw new Error(`Claude Code account check failed (exit code ${result.code}).`)
     if (
       status.loggedIn &&
-      (status.apiProvider !== 'firstParty' ||
-        !['claude.ai', 'console', 'oauth_token'].includes(status.authMethod))
+      (status.apiProvider !== 'firstParty' || !['claude.ai', 'console'].includes(status.authMethod))
     )
       throw new Error(
         'Claude Code is using an API or gateway credential. Choose that Provider or sign in to a native Claude account.',
@@ -178,7 +175,7 @@ export class ClaudeAccount extends ModelProviderAdapter {
       throw new Error(`Claude Code sign-out failed (exit code ${result.code}).`)
     const status = await this.accountStatus(signal)
     if (status.authenticated)
-      throw new Error('Claude Code is still signed in. Check the Claude Code CLI account.')
+      throw new Error('Claude Code is still signed in to cohort. Retry sign-out.')
     return status
   }
 

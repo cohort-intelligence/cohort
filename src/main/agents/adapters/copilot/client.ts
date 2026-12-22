@@ -7,9 +7,14 @@ import { writeDiagnostic } from '../../../diagnostics'
 import { runtimeEnvironment } from '../../runtime/environment'
 import type { AgentConnection } from '../../runtime/interfaces/runtime'
 import { copilotModels } from './models'
-import { providerProcessEnvironment } from '../../../providers/environment'
+import {
+  isolatedProviderEnvironment,
+  providerProcessEnvironment,
+} from '../../../providers/environment'
 import { redactToolText } from '../../../tools/redaction'
 import { untilAborted } from '../../runtime/cancellation'
+
+export const COPILOT_LOGIN_REQUIRED = 'Sign in with the GitHub Copilot CLI or gh.'
 
 export function copilotClientOptions(
   directory: string,
@@ -18,13 +23,11 @@ export function copilotClientOptions(
   environment?: Record<string, string>,
   token?: string,
 ): CopilotClientOptions {
-  const env = providerProcessEnvironment(inherited, environment)
-  if (!useLoggedInUser) {
-    env.HOME = env.USERPROFILE = directory
-    env.APPDATA = env.LOCALAPPDATA = directory
-    env.TEMP = env.TMP = env.TMPDIR = directory
-    env.XDG_CONFIG_HOME = join(directory, 'config')
-  }
+  const env = useLoggedInUser
+    ? providerProcessEnvironment(inherited)
+    : isolatedProviderEnvironment(inherited, directory, environment)
+  env.TEMP = env.TMP = env.TMPDIR = join(directory, 'temp')
+  env.COPILOT_DISABLE_LOGIN_SHELL_ENV = '1'
   if (token) env.COPILOT_GITHUB_TOKEN = token
   return {
     mode: 'empty',
@@ -37,6 +40,11 @@ export function copilotClientOptions(
     }),
     logLevel: 'error',
   }
+}
+
+export async function hasNativeCopilotAuth(client: CopilotClient): Promise<boolean> {
+  const { isAuthenticated, authType } = await client.getAuthStatus()
+  return isAuthenticated && (authType === 'user' || authType === 'gh-cli')
 }
 
 export async function closeCopilotClient(
@@ -95,33 +103,35 @@ export class CopilotConnection {
   }
 
   private async start(signal?: AbortSignal): Promise<AgentConnection> {
-    await mkdir(this.directory, { recursive: true, mode: 0o700 })
+    const native = this.requireAuthentication && !this.token
+    const options = copilotClientOptions(
+      this.directory,
+      native,
+      runtimeEnvironment(),
+      this.environment,
+      this.token,
+    )
+    await mkdir(options.env!.TMPDIR!, { recursive: true, mode: 0o700 })
     if (this.client) {
       const errors = await this.closeClient(this.client)
       if (errors.length) throw new Error(errors.join('\n'))
     }
-    this.client = new CopilotClient(
-      copilotClientOptions(
-        this.directory,
-        this.requireAuthentication && !this.token,
-        runtimeEnvironment(),
-        this.environment,
-        this.token,
-      ),
-    )
+    this.client = new CopilotClient(options)
     this.generation++
     try {
       const client = this.client
       const run = <T>(work: () => Promise<T>) => (signal ? untilAborted(work, signal) : work())
       await run(() => client.start())
       const authenticated = this.requireAuthentication
-        ? (await run(() => client.getAuthStatus())).isAuthenticated
+        ? native
+          ? await run(() => hasNativeCopilotAuth(client))
+          : (await run(() => client.getAuthStatus())).isAuthenticated
         : false
       if (this.requireAuthentication && !authenticated)
         throw new Error(
           this.token
             ? 'The configured GitHub Copilot token was not accepted.'
-            : 'GitHub Copilot authentication is required. Sign in with the Copilot CLI or gh, then reconnect.',
+            : COPILOT_LOGIN_REQUIRED,
         )
       this.connection = connectionSchema.parse({
         status: CONNECTION_STATUS.ready,

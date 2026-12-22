@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { readFile, writeFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { idleEvent, sdk } from '../agents/adapters/copilot/test-support'
+import { idleEvent, sdk, seedCopilotConnection } from '../agents/adapters/copilot/test-support'
 import { makeRepository, temporaryDirectory } from '../../support/project'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import { untilAborted } from '../../../src/main/agents/runtime/cancellation'
@@ -11,6 +11,8 @@ import type { NativeModelProviderKind } from '../../../src/shared/model-provider
 import { testCredentialCipher } from '../../support/credential-cipher'
 import { ProviderStore } from '../../../src/main/providers/store'
 import { SettingsStore } from '../../../src/main/storage/settings-store'
+import { StoragePaths } from '../../../src/main/storage/paths'
+import { CopilotAccount } from '../../../src/main/agents/adapters/copilot/account'
 
 const endpoint = {
   type: 'openai',
@@ -55,6 +57,7 @@ function adapters() {
 
 async function fixture(sources = adapters()) {
   const directory = join(await temporaryDirectory(), 'app-data')
+  seedCopilotConnection(new StoragePaths(directory).modelAccount('copilot'))
   const providers = new ProviderStore(
     join(directory, 'providers'),
     testCredentialCipher(),
@@ -316,7 +319,69 @@ describe('workspace model source connections', () => {
     expect(logout).toHaveBeenCalledExactlyOnceWith('codex')
   })
 
-  it('updates legacy Copilot status after sign-out and blocks new work while credentials are changing', async () => {
+  it('keeps Copilot disconnected across checks, catalogue reads, and restart until Connect', async () => {
+    const directory = await temporaryDirectory()
+    const reopen = async () => {
+      const controller = new WorkspaceController(
+        directory,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          ...adapters(),
+          copilot: new CopilotAccount(
+            new StoragePaths(directory).modelAccount('copilot'),
+            () => ({}),
+          ),
+        },
+      )
+      controllers.push(controller)
+      await controller.initialize()
+      return controller
+    }
+    const provider = { type: 'copilot' } as const
+    const openBrowser = vi.fn(async () => {})
+    const connect = async (controller: WorkspaceController) => {
+      controller.startModelLogin(provider.type, openBrowser)
+      await vi.waitFor(() => expect(controller.snapshot().connection.authenticated).toBe(true))
+      expect(openBrowser).not.toHaveBeenCalled()
+    }
+    sdk.authType = 'gh-cli'
+    const first = await reopen()
+    await first.checkModelConnections()
+    await first.listProviderModels(provider)
+    expect(first.snapshot().connection).toMatchObject(disconnected)
+    expect(sdk.clients).toHaveLength(0)
+
+    await connect(first)
+    await expect(first.connect()).resolves.toMatchObject({ connection: { authenticated: true } })
+    const clients = sdk.clients.length
+    const stopped = sdk.stop.mock.calls.length
+    await expect(first.signOutModel(provider.type)).resolves.toMatchObject({
+      connection: disconnected,
+    })
+    expect(sdk.stop).toHaveBeenCalledTimes(stopped + 1)
+    await first.checkModelConnections()
+    expect(first.snapshot().connection).toMatchObject(disconnected)
+    await first.shutdown()
+
+    const next = await reopen()
+    await next.checkModelConnections()
+    await next.listProviderModels(provider)
+    expect(next.snapshot().connection).toMatchObject(disconnected)
+    await expect(next.connect()).resolves.toMatchObject({
+      connection: {
+        authenticated: false,
+        error: expect.stringContaining('Connect GitHub Copilot'),
+      },
+    })
+    expect(sdk.clients).toHaveLength(clients)
+    await connect(next)
+    expect(next.snapshot().connection.models).toMatchObject([{ id: 'model-1', name: 'Model 1' }])
+  })
+
+  it('updates legacy Copilot status after disconnect and blocks new work during the change', async () => {
     const sources = adapters()
     sources.copilot.check = vi.fn(async () => ready)
     let release!: () => void

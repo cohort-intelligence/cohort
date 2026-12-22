@@ -131,6 +131,12 @@ across all five harness adapters
   paths, and reports a successful response without a model list as a fixed
   error that does not echo the body.
 
+Built-in Copilot may reuse an existing Copilot CLI or `gh` login only after the
+user chooses **Connect**. Its SDK process can discover those CLI accounts but
+still does not inherit ambient tokens or load a login shell's environment.
+cohort records only permission to use the login; **Disconnect** removes that
+permission without modifying the CLI credentials.
+
 ## 5. Redaction rules
 
 Output and error redaction uses

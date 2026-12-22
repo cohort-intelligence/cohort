@@ -421,6 +421,7 @@ export class AgentInvocation {
             }
           : {}),
         ...(event.toolResult !== undefined ? { toolResult: event.toolResult } : {}),
+        ...(event.toolAuthorization ? { toolAuthorization: event.toolAuthorization } : {}),
         ...(issue && !repeated ? { mcpIssue: issue } : {}),
       }
       const existing = activities.find((activity) => activity.id === id)

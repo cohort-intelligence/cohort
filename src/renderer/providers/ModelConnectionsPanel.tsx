@@ -62,7 +62,7 @@ function SignOutConfirmation({
       <p id="model-sign-out-description">
         {provider === MODEL_PROVIDER.cursor
           ? 'This removes the key from cohort. To revoke it, open API Keys in your Cursor dashboard.'
-          : 'This also signs out the native CLI account. Saved Providers and Teams stay unchanged.'}
+          : 'This signs you out of cohort only. Your CLI and browser sessions stay signed in.'}
       </p>
       <form method="dialog" className="actions modal-actions">
         <button type="submit" value="cancel" autoFocus>
@@ -98,6 +98,18 @@ export function ModelConnectionsPanel({
   const checking = accounts.some(
     ({ connection }) => connection.status === CONNECTION_STATUS.connecting && !connection.signingIn,
   )
+
+  function signOutAccount(provider: NativeModelProviderKind) {
+    run(async () => {
+      setSigningOut(provider)
+      try {
+        updateSnapshot(await window.cohort.signOutModel(provider))
+      } finally {
+        setSigningOut(null)
+      }
+    })
+  }
+
   return (
     <section
       className="model-connections provider-section"
@@ -121,18 +133,37 @@ export function ModelConnectionsPanel({
       )}
       <ul className="provider-list" role="list">
         {accounts.map(({ provider, connection }) => {
+          const copilot = provider === MODEL_PROVIDER.copilot
           const pending = connection.status === CONNECTION_STATUS.connecting
           const code = connection.login?.userCode
           const url = connection.login?.url
+          const connectLabel = copilot
+            ? `Connect ${connection.name}`
+            : `Sign in to ${connection.name}`
+          const disconnectLabel = copilot
+            ? `Disconnect ${connection.name}`
+            : `Sign out of ${connection.name}`
+          const [connectAction, disconnectAction] = copilot
+            ? ['Connect', 'Disconnect']
+            : ['Sign in', 'Sign out']
           return (
             <li className="model-account" key={connection.id}>
               <ProviderConnectionRow
                 name={connection.name}
                 logo={<ProviderLogo provider={provider} />}
+                detail={copilot ? 'Uses your existing CLI login' : undefined}
                 connection={connection}
-                activity={signingOut === provider ? 'Signing out...' : undefined}
+                activity={
+                  signingOut === provider
+                    ? copilot
+                      ? 'Disconnecting...'
+                      : 'Signing out...'
+                    : copilot && connection.signingIn
+                      ? 'Connecting...'
+                      : undefined
+                }
                 actions={
-                  connection.signingIn ? (
+                  connection.signingIn && !copilot ? (
                     <button
                       type="button"
                       disabled={busy}
@@ -149,21 +180,20 @@ export function ModelConnectionsPanel({
                     <button
                       type="button"
                       disabled={busy || pending || running}
-                      aria-label={
-                        connection.authenticated
-                          ? `Sign out of ${connection.name}`
-                          : `Sign in to ${connection.name}`
-                      }
+                      aria-label={connection.authenticated ? disconnectLabel : connectLabel}
                       onClick={() => {
-                        if (connection.authenticated)
-                          setSignOut({ provider, name: connection.name })
-                        else
+                        if (!connection.authenticated) {
                           run(async () =>
                             updateSnapshot(await window.cohort.startModelLogin(provider)),
                           )
+                        } else if (copilot) {
+                          signOutAccount(provider)
+                        } else {
+                          setSignOut({ provider, name: connection.name })
+                        }
                       }}
                     >
-                      {connection.authenticated ? 'Sign out' : 'Sign in'}
+                      {connection.authenticated ? disconnectAction : connectAction}
                     </button>
                   )
                 }
@@ -206,16 +236,7 @@ export function ModelConnectionsPanel({
           blocked={busy || running}
           close={(confirmed) => {
             setSignOut(null)
-            if (!confirmed) return
-            const provider = signOut.provider
-            setSigningOut(provider)
-            run(async () => {
-              try {
-                updateSnapshot(await window.cohort.signOutModel(provider))
-              } finally {
-                setSigningOut(null)
-              }
-            })
+            if (confirmed) signOutAccount(signOut.provider)
           }}
         />
       )}

@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import {
   ANTHROPIC_AUTH_ENV,
   MODEL_PROVIDER,
@@ -149,5 +150,24 @@ export function providerProcessEnvironment(
   }
   for (const [name, value] of Object.entries(values))
     child[process.platform === 'win32' ? name.toUpperCase() : name] = value
+  return child
+}
+
+export function isolatedProviderEnvironment(
+  parent: NodeJS.ProcessEnv,
+  directory: string,
+  values?: Readonly<Record<string, string>>,
+): NodeJS.ProcessEnv {
+  const child = providerProcessEnvironment(parent, values)
+  const home = join(directory, 'home')
+  const temp = join(directory, 'temp')
+  child.HOME = child.USERPROFILE = home
+  child.APPDATA = join(home, 'Roaming')
+  child.LOCALAPPDATA = join(home, 'Local')
+  child.XDG_CONFIG_HOME = join(home, '.config')
+  child.XDG_DATA_HOME = join(home, '.local', 'share')
+  child.XDG_CACHE_HOME = join(home, '.cache')
+  child.XDG_STATE_HOME = join(home, '.local', 'state')
+  child.TEMP = child.TMP = child.TMPDIR = temp
   return child
 }

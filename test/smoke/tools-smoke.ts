@@ -6,8 +6,9 @@ import { promisify } from 'node:util'
 import { isToolResult, type ToolRunContext, type ToolResult } from '../../src/main/tools/interfaces'
 import { ToolServices } from '../../src/main/tools/services'
 import { createAgentRuntime } from '../../src/main/agents/runtime-factory'
+import { CopilotAccount } from '../../src/main/agents/adapters/copilot/account'
 import { gitArguments, gitEnvironment } from '../../src/main/projects/git-safety'
-import { toolSessionId } from '../../src/main/storage/paths'
+import { StoragePaths, toolSessionId } from '../../src/main/storage/paths'
 
 const execute = promisify(execFile)
 const root = await mkdtemp(join(tmpdir(), 'cohort-tools-smoke-'))
@@ -139,7 +140,8 @@ try {
       const title: unknown = titleMatch ? JSON.parse(titleMatch[1]!) : undefined
       if (typeof title !== 'string' || !title.trim())
         throw new Error('GitHub PR metadata did not contain its title.')
-      const managedServices = new ToolServices(join(root, 'agent-data'), {
+      const data = join(root, 'agent-data')
+      const managedServices = new ToolServices(data, {
         hooks: {
           before: async (tool, args) => {
             if (
@@ -163,7 +165,10 @@ try {
           },
         },
       })
-      runtime = createAgentRuntime(join(root, 'agent-data'), managedServices)
+      await new CopilotAccount(new StoragePaths(data).modelAccount('copilot')).login(
+        AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      )
+      runtime = createAgentRuntime(data, managedServices)
       const connection = await runtime.connect()
       if (connection.status !== 'ready' || !connection.authenticated)
         throw new Error(connection.error ?? 'Copilot authentication required.')

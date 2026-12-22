@@ -104,7 +104,7 @@ export class ToolAgentRuntime implements AgentRuntime {
         directory: request.directory,
         signal,
         permissions: settings.permissions,
-        approvedCalls: new Set(),
+        approvedCalls: new Map(),
         approvalRequired,
         ask: options.ask,
         validateContext: options.validateContext,

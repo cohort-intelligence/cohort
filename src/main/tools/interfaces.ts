@@ -2,7 +2,7 @@ import type { AgentEvent } from '../agents/runtime/interfaces/events'
 import type { AgentTool, AgentToolInvocation } from '../agents/runtime/interfaces/tools'
 import type { HumanPrompt } from '../agents/runtime/interfaces/permissions'
 import type { ApprovalAnswer } from '../../shared/contracts'
-import type { ToolPermission } from '../../shared/tool-settings'
+import type { ToolAuthorizationSource, ToolPermission } from '../../shared/tool-settings'
 import type { McpIssue } from '../../shared/conversation-plugins'
 
 type ActivityEvent = Extract<AgentEvent, { type: 'activity' }>
@@ -14,6 +14,7 @@ export type ToolContent =
   | { type: 'resource'; resource: { uri: string; mimeType?: string; text?: string; blob?: string } }
 
 export type ToolStatus = 'success' | 'error' | 'denied'
+export type ToolAllowance = true | ToolAuthorizationSource
 
 export interface ToolPage {
   resultId: string
@@ -69,7 +70,7 @@ export interface ToolRunContext {
   directory: string
   signal: AbortSignal
   permissions: Record<string, ToolPermission>
-  approvedCalls?: Set<string>
+  approvedCalls?: Map<string, ToolAllowance>
   approvalRequired?: Set<string>
   ask?(prompt: HumanPrompt): Promise<ApprovalAnswer>
   validateContext?(): Promise<void>
@@ -78,7 +79,10 @@ export interface ToolRunContext {
     label: string,
     detail: string,
     status: ActivityEvent['status'],
-    preview?: Pick<ActivityEvent, 'toolArguments' | 'toolResult' | 'mcpIssue'>,
+    preview?: Pick<
+      ActivityEvent,
+      'toolArguments' | 'toolResult' | 'toolAuthorization' | 'mcpIssue'
+    >,
   ): void
 }
 

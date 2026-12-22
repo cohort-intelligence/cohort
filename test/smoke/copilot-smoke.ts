@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAgentRuntime } from '../../src/main/agents/runtime-factory'
+import { CopilotAccount } from '../../src/main/agents/adapters/copilot/account'
+import { StoragePaths } from '../../src/main/storage/paths'
 import type { AgentRequest } from '../../src/main/agents/runtime/interfaces/runtime'
 
 async function smoke(): Promise<void> {
@@ -11,11 +13,15 @@ async function smoke(): Promise<void> {
   for (const name of Object.keys(process.env)) {
     if (name.toLowerCase() === 'copilot_cli_path') delete process.env[name]
   }
-  const runtime = createAgentRuntime(join(root, 'sdk-state'))
+  const data = join(root, 'sdk-state')
+  const runtime = createAgentRuntime(data)
   try {
     await mkdir(workspace)
     console.log(
       'Using the portable Agent runtime with the bundled Copilot backend in an empty workspace; no project files are sent.',
+    )
+    await new CopilotAccount(new StoragePaths(data).modelAccount('copilot')).login(
+      AbortSignal.timeout(15_000),
     )
     const connection = await runtime.connect()
     if (!connection.authenticated || connection.status !== 'ready')

@@ -9,6 +9,7 @@ import type { Harness } from './interfaces/invocation'
 import type { AgentRuntime } from './runtime/interfaces/runtime'
 import { join } from 'node:path'
 import { ToolServices } from '../tools/services'
+import { StoragePaths } from '../storage/paths'
 import { ToolAgentRuntime } from '../tools/agent-runtime'
 import { ProviderStore, type ResolvedProvider } from '../providers/store'
 import { RoutedAgentRuntime } from './routed-runtime'
@@ -99,11 +100,12 @@ export async function inspectCustomProvider(
 }
 
 export function createModelAccounts(directory: string, changed: () => void): ModelAccounts {
+  const paths = new StoragePaths(directory)
   return new ModelAccounts(
     {
-      copilot: new CopilotAccount(join(directory, 'copilot', 'accounts')),
-      'claude-code': new ClaudeAccount(join(directory, 'claude', 'accounts')),
-      codex: new CodexAccount(join(directory, 'codex', 'accounts')),
+      copilot: new CopilotAccount(paths.modelAccount('copilot')),
+      'claude-code': new ClaudeAccount(paths.modelAccount('claude-code')),
+      codex: new CodexAccount(paths.modelAccount('codex')),
       gemini: new GeminiAccount(join(directory, 'gemini')),
       cursor: new CursorAccount(join(directory, 'cursor')),
     },
@@ -116,12 +118,17 @@ export function createAgentRuntime(
   tools = new ToolServices(directory),
   providers = new ProviderStore(join(directory, 'providers')),
 ): AgentRuntime {
+  const paths = new StoragePaths(directory)
   return new AgentExecutable(
     new RoutedAgentRuntime(
       {
-        copilot: new CopilotAdapter(join(directory, 'copilot')),
-        'claude-code': new ClaudeAdapter(join(directory, 'claude')),
-        codex: new CodexAdapter(join(directory, 'codex')),
+        copilot: new CopilotAdapter(join(directory, 'copilot'), paths.modelAccount('copilot')),
+        'claude-code': new ClaudeAdapter(
+          join(directory, 'claude'),
+          {},
+          paths.modelAccount('claude-code'),
+        ),
+        codex: new CodexAdapter(join(directory, 'codex'), {}, paths.modelAccount('codex')),
         gemini: new GeminiAdapter(join(directory, 'gemini')),
         cursor: new CursorAdapter(join(directory, 'cursor')),
       },

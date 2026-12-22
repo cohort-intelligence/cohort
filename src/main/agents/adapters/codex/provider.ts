@@ -1,10 +1,8 @@
-import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
-import { join, resolve } from 'node:path'
 import type { AgentRequest } from '../../runtime/interfaces/runtime'
 import { directModelProviderSchema } from '../../../../shared/model-provider'
 import { reasoningEffortSchema } from '../../../../shared/contracts'
-import { providerProcessEnvironment } from '../../../providers/environment'
+import { isolatedProviderEnvironment } from '../../../providers/environment'
 
 export const CODEX_API_KEY_ENV = 'COHORT_CODEX_API_KEY'
 export const CODEX_PROVIDER = 'cohort'
@@ -30,7 +28,8 @@ function guardedConfiguration(native: boolean) {
     model_provider: native ? CODEX_NATIVE_PROVIDER : CODEX_PROVIDER,
     approval_policy: 'on-request',
     sandbox_mode: 'read-only',
-    cli_auth_credentials_store: native ? 'auto' : 'ephemeral',
+    // Codex namespaces its keyring entry by CODEX_HOME. Do not fall back to auth.json.
+    cli_auth_credentials_store: native ? 'keyring' : 'ephemeral',
     project_doc_max_bytes: 0,
     instructions: '',
     developer_instructions: '',
@@ -80,20 +79,12 @@ export function codexAccountConfiguration(provider = `${CODEX_NATIVE_PROVIDER}-$
   }
 }
 
-export function codexAccountHome(inherited: NodeJS.ProcessEnv): string {
-  if (inherited.CODEX_HOME !== undefined && !inherited.CODEX_HOME.trim())
-    throw new Error('CODEX_HOME must be a non-empty directory for the native Codex account.')
-  return resolve(
-    inherited.CODEX_HOME ?? join(inherited.USERPROFILE ?? inherited.HOME ?? homedir(), '.codex'),
-  )
-}
-
 export function codexEnvironment(
   home: string,
   inherited: NodeJS.ProcessEnv,
   values?: Record<string, string>,
 ): NodeJS.ProcessEnv {
-  const env = providerProcessEnvironment(inherited, values)
+  const env = isolatedProviderEnvironment(inherited, home, values)
   env.CODEX_HOME = home
   env.RUST_LOG = 'error'
   env.OTEL_SDK_DISABLED = 'true'
@@ -104,6 +95,7 @@ export function codexConfiguration(
   agent: AgentRequest['agent'],
   home: string,
   inherited: NodeJS.ProcessEnv,
+  accountHome?: string,
 ) {
   const provider = directModelProviderSchema.parse(agent.provider)
   if (provider.type !== 'codex' && (provider.type !== 'openai' || provider.wireApi !== 'responses'))
@@ -122,8 +114,9 @@ export function codexConfiguration(
   if (apiKey !== undefined && !apiKey.trim())
     throw new Error('The Codex Provider API key is empty.')
 
+  if (native && !accountHome) throw new Error('Codex requires a private cohort account directory.')
   const env = codexEnvironment(
-    native ? codexAccountHome(inherited) : home,
+    native ? accountHome! : home,
     inherited,
     native ? undefined : agent.environment,
   )

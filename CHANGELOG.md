@@ -17,6 +17,20 @@ and this project adheres to
   Project turns discover `AGENTS.md` and Cursor rules automatically. Cursor
   uses cohort permissions for project tools and MCP calls.
 
+### Changed
+
+- Codex and Claude Code now use cohort-specific sign-ins, like Google Gemini.
+  Signing out of cohort does not sign out your CLI or browser.
+
+### Fixed
+
+- For GitHub Copilot, **Connect** uses an existing Copilot CLI or `gh` login.
+  **Disconnect** takes effect without a confirmation dialog and leaves your CLI
+  signed in. Checking accounts does not connect Copilot on its own.
+- Tool calls already permitted by **Allow all**, saved grants, or a configured
+  Auto rule no longer add an approval message to the conversation. Expand the
+  tool row to see the recorded authorization source and the actual result.
+
 ## [0.0.4] - 2026-12-21
 
 ### Added

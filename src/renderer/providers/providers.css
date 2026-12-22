@@ -58,7 +58,7 @@
 }
 .model-account > .provider-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) clamp(4rem, 20%, 10.5rem);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) clamp(5rem, 20%, 10.5rem);
   row-gap: 8px;
   padding-block: 12px;
   padding-inline: clamp(14px, 2.5cqi, 20px);
@@ -343,6 +343,9 @@
   }
   .model-account > .provider-row {
     column-gap: 6px;
+  }
+  .model-account .provider-row-actions button {
+    padding-inline: 6px;
   }
 }
 @media (pointer: coarse) {

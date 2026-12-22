@@ -24,7 +24,7 @@ const modelQuery: ClaudeModelQueryFactory = () => ({
 })
 
 describe('Claude native account', () => {
-  it('runs official logout against the selected native home and checks that authentication was removed', async () => {
+  it('logs out of the cohort profile without using an inherited Claude or Keychain profile', async () => {
     let loggedIn = true
     const command = vi.fn<typeof accountCommand>(async (_path, args) => {
       if (args.includes('logout')) {
@@ -40,9 +40,14 @@ describe('Claude native account', () => {
         }),
       }
     })
+    const profile = await temporaryDirectory()
     const account = new ClaudeAccount(
-      await temporaryDirectory(),
-      () => ({ CLAUDE_CONFIG_DIR: 'chosen-native-home', ANTHROPIC_API_KEY: 'unselected-key' }),
+      profile,
+      () => ({
+        CLAUDE_CONFIG_DIR: 'external-config',
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: 'external-keychain',
+        ANTHROPIC_API_KEY: 'unselected-key',
+      }),
       command,
       () => 'bundled-claude',
       modelQuery,
@@ -57,7 +62,8 @@ describe('Claude native account', () => {
       ['--setting-sources', '', 'auth', 'status', '--json'],
     ])
     for (const call of command.mock.calls) {
-      expect(call[2].env.CLAUDE_CONFIG_DIR).toBe('chosen-native-home')
+      expect(call[2].env.CLAUDE_CONFIG_DIR).toBe(profile)
+      expect(call[2].env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe(profile)
       expect(call[2].env).not.toHaveProperty('ANTHROPIC_API_KEY')
     }
   })
@@ -124,10 +130,11 @@ describe('Claude native account', () => {
           apiProvider: 'firstParty',
         }),
       }))
+      const profile = await temporaryDirectory()
       const account = new ClaudeAccount(
-        await temporaryDirectory(),
+        profile,
         () => ({
-          CLAUDE_CONFIG_DIR: 'chosen-native-home',
+          CLAUDE_CONFIG_DIR: 'external-config',
           ANTHROPIC_BASE_URL: 'https://wrong.invalid',
           ANTHROPIC_API_KEY: 'unselected-key',
         }),
@@ -148,7 +155,8 @@ describe('Claude native account', () => {
         expect.objectContaining({
           env: expect.objectContaining({
             ANTHROPIC_BASE_URL: 'https://api.anthropic.com',
-            CLAUDE_CONFIG_DIR: 'chosen-native-home',
+            CLAUDE_CONFIG_DIR: profile,
+            CLAUDE_SECURESTORAGE_CONFIG_DIR: profile,
           }),
         }),
       )
@@ -204,10 +212,14 @@ describe('Claude native account', () => {
 
   it('routes an explicitly selected native account to the official service only', () => {
     const agent = { ...agentRequest().agent, provider: { type: 'claude-code' as const } }
-    const env = claudeEnvironment(agent, {
-      ANTHROPIC_AUTH_TOKEN: 'unselected-token',
-      ANTHROPIC_BASE_URL: 'https://wrong.invalid',
-    })
+    const env = claudeEnvironment(
+      agent,
+      {
+        ANTHROPIC_AUTH_TOKEN: 'unselected-token',
+        ANTHROPIC_BASE_URL: 'https://wrong.invalid',
+      },
+      'cohort-profile',
+    )
     expect(env.ANTHROPIC_BASE_URL).toBe('https://api.anthropic.com')
     expect(env).not.toHaveProperty('ANTHROPIC_AUTH_TOKEN')
     expect(() => claudeEnvironment({ ...agent, apiKey: 'unselected-key' }, {})).toThrow(

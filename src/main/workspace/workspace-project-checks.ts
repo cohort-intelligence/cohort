@@ -104,16 +104,6 @@ export class WorkspaceProjectChecks {
             this.services.operations.lease(operation.projectId, member.id)?.workspace ??
               operation.sourceWorkspace,
           ),
-        activity: (_id, label, detail, status) =>
-          this.host.activity(
-            project.id,
-            operation.discussionId,
-            runId,
-            member.id,
-            label,
-            detail,
-            status,
-          ),
       },
       {
         prompt: {

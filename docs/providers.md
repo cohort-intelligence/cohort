@@ -8,8 +8,9 @@ fallback to another connection.
 
 cohort does not check accounts at startup or when opening Settings. Open
 **Settings > Global > Providers** (or **Manage providers** from the composer
-Model popover) and choose **Check accounts** to detect existing native logins
-without sending prompts or repository content.
+Model popover) and choose **Check accounts** to verify existing connections
+without sending prompts or repository content. This never connects GitHub Copilot
+on its own.
 
 ## Built-in accounts
 
@@ -22,15 +23,28 @@ native subscriptions in the following order:
    login.
 3. **Google Gemini** — uses Google's Antigravity CLI over ACP with personal
    Google OAuth.
-4. **GitHub Copilot** — uses `@github/copilot-sdk` with your authenticated
-   GitHub Copilot account.
+4. **GitHub Copilot** — uses `@github/copilot-sdk` with your existing GitHub
+   Copilot CLI or `gh` login after you choose **Connect**.
 5. **Cursor (Preview)** — runs the local `@cursor/sdk` Agent with its own
    browser sign-in.
 
-Existing native logins are reused across restarts. **Sign out** asks for
-confirmation and keeps saved Providers, Team bindings and discussion history.
-It signs out the underlying CLI for the first four accounts. Cursor sign-out
-removes the local SDK key from cohort.
+Codex, Claude Code, and Gemini use cohort-specific sign-ins that persist across
+restarts. **Sign out** asks for confirmation and only ends the cohort session.
+It does not sign out your CLI or browser, or delete saved Providers, Team
+bindings, or discussion history. Cursor sign-out removes the local SDK key
+from cohort without revoking it in the Cursor dashboard.
+
+### Connecting GitHub Copilot
+
+Click **Connect** in the GitHub Copilot row. If there is no eligible CLI login,
+sign in through the GitHub Copilot CLI or `gh`, then click **Connect** again.
+cohort records only whether you let it use the existing login, not the credentials.
+
+Click **Disconnect** to stop using that login and clear cohort's cached Copilot
+sessions without a confirmation dialog. Your CLI and browser sessions stay signed
+in. Restarting cohort, checking accounts, and loading models cannot restore access
+after you disconnect; only **Connect** can. Saved custom Copilot connections are
+unaffected.
 
 ### Setting up Google Gemini
 
