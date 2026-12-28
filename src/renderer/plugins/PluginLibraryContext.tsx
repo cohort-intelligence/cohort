@@ -1,10 +1,16 @@
 import { createContext, useContext } from 'react'
-import type { PluginCheck, PluginLibraryEntry, PluginTarget } from '../../shared/plugin-library'
+import type {
+  McpPlugin,
+  PluginCheck,
+  PluginLibraryEntry,
+  PluginTarget,
+} from '../../shared/plugin-library'
 import type { PluginImportTarget } from './plugin-import-target'
 
 export interface PluginDialogOptions {
   mode?: 'chat'
   source?: HTMLElement
+  configure?(plugin: McpPlugin): void
 }
 
 export interface PluginLibraryActions {
@@ -13,7 +19,10 @@ export interface PluginLibraryActions {
   add(type: 'skill' | 'mcp', target?: PluginImportTarget, options?: PluginDialogOptions): void
   enable(id: string, target: PluginTarget): Promise<boolean>
   enableAll(ids: string[], target: PluginTarget): Promise<boolean>
-  importFromTools(target?: PluginImportTarget, options?: PluginDialogOptions): void
+  importFromTools(
+    target?: PluginImportTarget,
+    options?: PluginDialogOptions & { kind?: 'skill' | 'mcp' },
+  ): void
   update(pluginId?: string, source?: HTMLElement): void
   manage(source?: HTMLElement): void
 }

@@ -22,6 +22,7 @@ interface Props {
   reportError(error: unknown): void
   target?: PluginImportTarget
   direct: boolean
+  kind?: ToolImportCandidate['kind']
   completed(): void
 }
 function defaultCandidate(candidate: ToolImportCandidate): boolean {
@@ -43,6 +44,7 @@ export function useToolImport({
   reportError,
   target,
   direct,
+  kind,
   completed,
 }: Props) {
   const [step, setStep] = useState<'sources' | 'review' | 'done'>('sources')
@@ -103,10 +105,11 @@ export function useToolImport({
     perform('discover', async () => {
       const result = await window.cohort.discoverToolImportSources(projectId)
       if (disposed.current) return
-      setCatalogue(result)
+      const sources = result.sources.filter((source) => !kind || source.kinds.includes(kind))
+      setCatalogue({ ...result, sources })
       if (!direct)
         setSourceIds(
-          result.sources
+          sources
             .filter(
               (source) =>
                 source.status === 'detected' &&
@@ -166,21 +169,20 @@ export function useToolImport({
       }
       const previous = previewRef.current
       previewRef.current = result.id
-      setPreview(result)
+      const candidates = result.candidates.filter((candidate) => !kind || candidate.kind === kind)
+      setPreview({ ...result, candidates })
       setPreviewSources(sourceIds)
-      const nextSelected = result.candidates
+      const nextSelected = candidates
         .filter(
           (candidate) =>
             candidate.availability !== 'unsupported' &&
             (candidate.duplicate !== 'existing' || Boolean(target)) &&
-            (prior.get(identity(candidate))?.selected ??
-              (defaultCandidate(candidate) ||
-                Boolean(target && candidate.enabled && candidate.duplicate === 'existing'))),
+            (prior.get(identity(candidate))?.selected ?? (!target && defaultCandidate(candidate))),
         )
         .map((candidate) => candidate.id)
       setSelected(nextSelected)
       setCopyConfiguredValues(
-        result.candidates
+        candidates
           .filter(
             (candidate) =>
               nextSelected.includes(candidate.id) && prior.get(identity(candidate))?.copy,
@@ -212,6 +214,8 @@ export function useToolImport({
         completed()
         return
       }
+      if (selected.some((id) => !preview.candidates.some((candidate) => candidate.id === id)))
+        throw new Error('Review the selected items before importing.')
       let next: WorkspaceSnapshot
       try {
         next = await window.cohort.command({
@@ -255,6 +259,7 @@ export function useToolImport({
     step,
     setStep,
     catalogue,
+    kind,
     sourceIds,
     preview,
     selected,

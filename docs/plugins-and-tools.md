@@ -24,7 +24,7 @@ cohort separates **library management**, **per-Agent assignment**, and
   commands, `args`, `env`, HTTP `headers`, and environment variable references).
 - **From chat / Coordinator:** Ask the Coordinator to prepare a setup card for a
   Skill, Skill collection, or HTTPS MCP service, or click **Add Skill** /
-  **Connect tools** directly in the composer popover or Agent/Team editor.
+  **Add tools** directly in the composer popover or Agent/Team editor.
 - **Safety limits:**
   - Skills require `SKILL.md` frontmatter (`name`, `description`). Symlinks and
     submodules are rejected. Scripts inside Skills are listed during preview and
@@ -58,7 +58,21 @@ cohort separates **library management**, **per-Agent assignment**, and
 
 Open **Settings > Global > Plugins > Import from tools** to discover and copy
 portable Skill and MCP definitions from installed tools without modifying their
-original configs or executing any commands:
+original configs or executing any commands.
+
+- Start from **Add Skill** or **Add tools** to import only that type. When
+  importing for an Agent, check the target name and select items explicitly.
+  **Add to library only** skips assignment. Draft selections take effect only
+  after saving the Team or creating the Agent.
+- In a mixed review, the footer counts all selected Skills and MCP servers,
+  including those hidden by a filter. **Select all shown** affects only the
+  visible items. Use **View selected** to review the full selection.
+- The library import result lists imported and skipped counts and names servers
+  needing configuration. Choose **Configure** to open the credential editor.
+  Checking a connection is a separate action; its result appears on the card
+  without expanding **Details**.
+
+Supported sources:
 
 | Source                        | Supported portable definitions                                                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

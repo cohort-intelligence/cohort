@@ -340,7 +340,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
 - **Global > Providers:** Manage Built-in accounts and Saved custom Provider
   connections.
 - **Global > Plugins:** Manage the shared Skills and MCP library, configure
-  credentials, check/update items, and run **Import from tools**.
+  credentials, check/update items, and run **Import from tools**. Use
+  **View selected** to review selections across filters before importing.
+  From **Add Skill** or **Add tools**, imports are limited to that type.
+  When adding to an Agent, select the items explicitly.
 - **Global > About:** View cohort version and runtime environment details, copy
   diagnostics, toggle silent update checks on startup, manually check GitHub
   Releases for newer versions with release notes and platform-matched download

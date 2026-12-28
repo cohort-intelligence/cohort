@@ -18,6 +18,7 @@ interface Props {
   type: 'skill' | 'mcp'
   target?: PluginImportTarget
   mode?: PluginDialogOptions['mode']
+  configure?: PluginDialogOptions['configure']
   setup?: { id: string; proposal: PluginProposal; panelId: string }
   snapshot: WorkspaceSnapshot
   updateSnapshot(snapshot: WorkspaceSnapshot): void
@@ -28,6 +29,7 @@ export function AddPluginDialog({
   type,
   target,
   mode,
+  configure,
   setup,
   snapshot,
   updateSnapshot,
@@ -117,7 +119,7 @@ export function AddPluginDialog({
                 : 'Add MCP services'
               : type === 'skill'
                 ? 'Add Skill'
-                : 'Connect third-party tools'}
+                : 'Add tools'}
           </h2>
         </div>
       </header>
@@ -231,7 +233,7 @@ export function AddPluginDialog({
                   type="button"
                   className="text-link"
                   disabled={busy || Boolean(imported)}
-                  onClick={() => library.importFromTools(target, { mode })}
+                  onClick={() => library.importFromTools(target, { mode, kind: type, configure })}
                 >
                   <Download size={13} aria-hidden="true" /> Import from tools
                 </button>

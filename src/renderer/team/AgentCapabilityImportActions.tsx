@@ -75,7 +75,7 @@ export function AgentCapabilityImportActions(props: Props) {
           disabled={blocked}
           onClick={() => library.add('mcp', target)}
         >
-          Connect tools
+          Add tools
         </button>
         <button
           type="button"

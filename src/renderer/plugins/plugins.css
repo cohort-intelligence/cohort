@@ -154,6 +154,11 @@
   margin: 6px 0 0;
   overflow-wrap: anywhere;
 }
+.plugin-check-success {
+  float: inline-end;
+  font-size: 11px;
+  margin-block-start: 6px;
+}
 .plugin-library-details {
   font-size: 12px;
   margin-block-start: 6px;
@@ -573,6 +578,10 @@
 }
 .tool-import-toolbar {
   margin-block-end: 8px;
+}
+.tool-import-context {
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .tool-import-select-all {
   display: inline-flex;

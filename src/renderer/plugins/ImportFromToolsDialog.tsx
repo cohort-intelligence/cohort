@@ -3,6 +3,8 @@ import { ToolImportReview, type ToolImportFilter } from './ToolImportReview'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check } from 'lucide-react'
 import type { WorkspaceSnapshot } from '../../shared/contracts'
+import { pluginEnvironmentNames } from '../../shared/plugin-library'
+import type { ToolImportCandidate } from '../../shared/tool-import'
 import { useToolImport } from './useToolImport'
 import { useNativeDialog } from '../components/useNativeDialog'
 import './plugins.css'
@@ -11,16 +13,26 @@ import type { PluginDialogOptions } from './PluginLibraryContext'
 
 interface Props {
   projectId?: string
+  kind?: ToolImportCandidate['kind']
+  configure?: PluginDialogOptions['configure']
   target?: PluginImportTarget
   mode?: PluginDialogOptions['mode']
   snapshot: WorkspaceSnapshot
   updateSnapshot(snapshot: WorkspaceSnapshot): void
   reportError(error: unknown): void
-  close(): void
+  close(restoreFocus?: boolean): void
+}
+
+function counts(items: { kind: ToolImportCandidate['kind'] }[]) {
+  const skills = items.filter((item) => item.kind === 'skill').length
+  const servers = items.length - skills
+  return `${skills} ${skills === 1 ? 'Skill' : 'Skills'} · ${servers} MCP ${servers === 1 ? 'server' : 'servers'}`
 }
 
 export function ImportFromToolsDialog({
   projectId,
+  kind,
+  configure,
   target,
   mode,
   snapshot,
@@ -36,6 +48,7 @@ export function ImportFromToolsDialog({
   const direct = mode === 'chat'
   const form = useToolImport({
     projectId,
+    kind,
     snapshot,
     updateSnapshot,
     reportError,
@@ -55,10 +68,24 @@ export function ImportFromToolsDialog({
   const showSources = form.step === 'sources' && !form.selectionPending
   const showCandidates =
     !form.selectionPending && (form.step === 'review' || (direct && form.importReady))
-  const visibleCandidates = showCandidates
-    ? (form.preview?.candidates ?? []).filter(
-        (candidate) => filter === 'all' || candidate.kind === filter,
-      )
+  const candidates = showCandidates ? (form.preview?.candidates ?? []) : []
+  const selected = candidates.filter((candidate) => form.selected.includes(candidate.id))
+  const visibleCandidates =
+    filter === 'selected'
+      ? selected
+      : candidates.filter((candidate) => filter === 'all' || candidate.kind === filter)
+  const needsConfiguration = done
+    ? (results?.imported ?? []).flatMap(({ pluginId }) => {
+        const plugin = snapshot.settings?.global.plugins.find(
+          (entry) => entry.plugin.id === pluginId,
+        )?.plugin
+        return plugin?.type === 'mcp' &&
+          snapshot.pluginChecks?.some(
+            (check) => check.id === pluginId && check.status === 'configuration-required',
+          )
+          ? [plugin]
+          : []
+      })
     : []
   const importableIds = visibleCandidates
     .filter(
@@ -95,7 +122,7 @@ export function ImportFromToolsDialog({
       aria-labelledby={`${id}-title`}
       aria-describedby={committing ? `${id}-saving` : undefined}
       closedby={committing ? 'none' : 'closerequest'}
-      onClose={close}
+      onClose={() => close()}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing)
           return
@@ -113,7 +140,17 @@ export function ImportFromToolsDialog({
         <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
           Import from tools
         </h2>
-        {!done && !form.selectionPending && (
+        {(kind || target) && (
+          <span className="muted tool-import-context">
+            {[
+              kind === 'skill' ? 'Skills only' : kind === 'mcp' ? 'MCP servers only' : '',
+              targetName,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+        {candidates.length > 0 && (
           <label className="tool-import-select-all">
             <input
               type="checkbox"
@@ -124,7 +161,7 @@ export function ImportFromToolsDialog({
               }}
               onChange={(event) => form.selectCandidates(importableIds, event.target.checked)}
             />
-            {!showCandidates || filter === 'all' ? 'Select all' : 'Select all shown'}
+            {filter === 'all' ? 'Select all' : 'Select all shown'}
           </label>
         )}
       </header>
@@ -173,8 +210,31 @@ export function ImportFromToolsDialog({
               <h3 id={`${id}-result`}>
                 {importedCount} {importedCount === 1 ? 'item' : 'items'} imported
               </h3>
-              {!!results?.skipped.length && (
-                <p className="muted">{results.skipped.length} already in the library.</p>
+              <p className="muted">
+                {counts(results?.imported ?? [])} · {results?.skipped.length ?? 0} skipped
+              </p>
+              {needsConfiguration.length > 0 && (
+                <>
+                  <strong>Needs configuration ({needsConfiguration.length})</strong>
+                  {needsConfiguration.map((plugin) => (
+                    <p key={plugin.id}>
+                      <bdi>{plugin.name}</bdi>{' '}
+                      {configure && pluginEnvironmentNames(plugin).length > 0 && (
+                        <button
+                          type="button"
+                          className="text-link"
+                          aria-label={`Configure ${plugin.name}`}
+                          onClick={() => {
+                            close(false)
+                            configure(plugin)
+                          }}
+                        >
+                          Configure
+                        </button>
+                      )}
+                    </p>
+                  ))}
+                </>
               )}
             </section>
           )}
@@ -186,6 +246,25 @@ export function ImportFromToolsDialog({
         )}
       </div>
       <footer className="plugin-dialog-footer">
+        {candidates.length > 0 && !committing && (
+          <div className="tool-import-toolbar">
+            <span role="status" className="muted">
+              {kind ? `${selected.length} selected` : `${counts(selected)} selected`}
+            </span>
+            {!kind && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  setFilter(filter === 'selected' ? 'all' : 'selected')
+                  body.current?.scrollTo(0, 0)
+                }}
+              >
+                {filter === 'selected' ? 'Show all' : 'View selected'}
+              </button>
+            )}
+          </div>
+        )}
         {committing && (
           <div className="tool-import-progress">
             <p id={`${id}-saving`} className="muted" role="status">
