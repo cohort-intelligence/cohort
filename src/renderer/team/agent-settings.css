@@ -419,6 +419,15 @@
   color: var(--muted);
 }
 
+.capability-note.provider-connect {
+  inline-size: fit-content;
+  font-weight: 600;
+  min-block-size: 24px;
+  margin-block: -4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .provider-status-dot {
   width: 6px;
   height: 6px;

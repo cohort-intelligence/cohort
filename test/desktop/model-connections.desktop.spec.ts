@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from '../support/feedback-test'
-import { feedbackState } from '../support/feedback'
+import { feedbackState, updateFeedback } from '../support/feedback'
 import { openSettings, setAppearance, setReducedTransparency } from '../support/settings'
 import { colorChannels, contrastRatio } from '../support/color-contrast'
 import { initialModelConnections, type ModelConnection } from '../../src/shared/model-connections'
@@ -556,6 +556,98 @@ test('native sign-in hints are usable and disappear after cancelling the selecte
   await expect(
     accounts.getByRole('button', { name: 'Open sign-in page', exact: true }),
   ).toHaveCount(0)
+})
+
+test('composer Provider action follows account status and restores focus after setup', async ({
+  openFeedback,
+  application,
+}, info) => {
+  const page = await openFeedback(state())
+  const native = await application.browserWindow(page)
+  for (const [theme, width] of [
+    ['light', 900],
+    ['dark', 1280],
+  ] as const) {
+    await native.evaluate((window, width) => window.setContentSize(width, 760), width)
+    await setAppearance(page, theme)
+    const capture = (step: string) =>
+      page.screenshot({ path: info.outputPath(`${theme}-${step}.png`), scale: 'css' })
+    const message = page.getByRole('textbox', { name: 'Message', exact: true })
+    await message.fill('Keep this draft until I connect.')
+    await capture('0-draft')
+    if (theme === 'light') await message.press('Enter')
+    else await page.getByRole('button', { name: 'Send message', exact: true }).click()
+    const panel = page.getByRole('dialog', { name: 'Agent settings' })
+    const connect = panel.getByRole('button', {
+      name: 'Connect to load models',
+      exact: true,
+    })
+    await expect(connect).toBeFocused()
+    await expect(message).toHaveValue('Keep this draft until I connect.')
+    const model = panel.getByRole('combobox', { name: 'Model', exact: true })
+    await expect(model).toBeDisabled()
+    await expect(model.locator('option:checked')).toHaveText('Choose a model')
+    await expect(connect).toHaveAccessibleDescription('GitHub Copilot')
+    const provider = panel.getByRole('combobox', { name: 'Provider', exact: true })
+    const bounds = await provider.boundingBox()
+    expect((await connect.boundingBox())!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height)
+    await expect(connect).toHaveCSS('text-decoration-line', 'underline')
+    const heading = panel.locator('.field-label-row').filter({ hasText: 'Provider' })
+    await expect(heading.locator('.provider-status-dot')).toHaveCount(0)
+    await capture('1-connect')
+    if (theme === 'light') await connect.click({ position: { x: 8, y: 12 } })
+    else await connect.press('Enter')
+    await expect(page.locator('.providers-settings')).toBeVisible()
+    await capture('2-providers')
+    await page.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+    await expect(connect).toBeFocused()
+    await capture('3-return')
+    const snapshot = await page.evaluate(() => window.cohort.bootstrap())
+    const account = snapshot.modelConnections!.find((entry) => entry.id === 'copilot')!
+    const updateAccount = async (changes: Partial<ModelConnection>) => {
+      Object.assign(account, changes)
+      await updateFeedback(page, snapshot)
+    }
+    await updateAccount({ signingIn: true })
+    await expect(panel.getByText('Connecting…', { exact: true })).toBeVisible()
+    await expect(connect).toHaveCount(0)
+    await capture('4-connecting')
+    await updateAccount({
+      signingIn: false,
+      status: 'error',
+      error: 'Sign-in expired. Please sign in again.',
+    })
+    await expect(connect).toBeVisible()
+    await expect(panel.getByRole('alert')).toHaveText('Sign-in expired. Please sign in again.')
+    await capture('5-failed')
+    await updateAccount({
+      status: 'ready',
+      authenticated: true,
+      error: null,
+      models: [{ id: 'sample', name: 'Sample model' }],
+    })
+    await expect(connect).toHaveCount(0)
+    await expect(heading).toHaveText('Provider')
+    await expect(heading.locator('.provider-status-dot')).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Manage providers', exact: true })).toBeVisible()
+    await expect(model).toBeEnabled()
+    await expect(model.locator('option[value="sample"]')).toHaveText('Sample model')
+    await expect(message).toHaveValue('Keep this draft until I connect.')
+    await capture('6-connected')
+    await updateAccount({ modelsError: 'Catalogue unavailable.' })
+    await expect(panel.getByRole('button', { name: 'Retry models' })).toBeVisible()
+    await expect(heading).toHaveText('Provider')
+    await updateAccount({
+      status: 'disconnected',
+      authenticated: false,
+      models: [],
+      modelsError: null,
+    })
+    await expect(connect).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  }
+  await native.dispose()
 })
 
 test('native account checks leave Provider drafts usable while writes retain the busy gate', async ({

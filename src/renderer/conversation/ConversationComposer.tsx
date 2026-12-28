@@ -28,6 +28,7 @@ interface Props {
   run: AgentRun | undefined
   authenticated: boolean
   requiresCopilot?: boolean
+  disconnectedAccount?: string
   draft: string
   pending: boolean
   sending: boolean
@@ -55,6 +56,7 @@ function ConversationComposer({
   run,
   authenticated,
   requiresCopilot = true,
+  disconnectedAccount,
   draft,
   pending,
   sending,
@@ -116,15 +118,13 @@ function ConversationComposer({
     run.phase === AGENT_RUN_PHASE.discussion &&
     run.discussionId === discussion.id
   const hasContent = Boolean(draft.trim() || images.length || links.length)
-  const canSend = Boolean(
-    member &&
-    (authenticated || !requiresCopilot) &&
-    hasContent &&
-    (!run || canFollowUp) &&
-    !pending &&
-    !importing &&
-    !imageGuidance,
+  const ready = Boolean(
+    member && hasContent && (!run || canFollowUp) && !pending && !importing && !imageGuidance,
   )
+  const guideToAccount = ready && !run && !connectProvider && disconnectedAccount
+  const canSend = ready && !guideToAccount && (authenticated || !requiresCopilot)
+  const modelTrigger = () =>
+    toolbarRef.current?.querySelector<HTMLButtonElement>('[data-slash-trigger="model"]')
   const slash = useSlashCommands({
     project,
     discussion,
@@ -146,7 +146,7 @@ function ConversationComposer({
         connectProvider()
         return
       }
-      toolbarRef.current?.querySelector<HTMLButtonElement>('[data-slash-trigger="model"]')?.click()
+      modelTrigger()?.click()
     },
     openPermissionsSelector: () => {
       toolbarRef.current
@@ -154,7 +154,8 @@ function ConversationComposer({
         ?.click()
     },
   })
-  const canSubmit = canSend || (slash.isSlashCommand && !importing)
+  const showSetup = Boolean(guideToAccount && !slash.isSlashCommand)
+  const canSubmit = canSend || showSetup || (slash.isSlashCommand && !importing)
   const sendGuidance = sending
     ? 'Wait for the current submission to finish.'
     : canFollowUp
@@ -169,8 +170,8 @@ function ConversationComposer({
           ? 'Wait for the current action to finish before sending.'
           : !member
             ? 'Choose an Agent before sending.'
-            : !authenticated && requiresCopilot
-              ? `Connect ${personal ? 'a model provider' : 'Copilot'} before sending. Your draft is kept.`
+            : showSetup || (!authenticated && requiresCopilot)
+              ? `Connect ${disconnectedAccount ?? (personal ? 'a model provider' : 'Copilot')} before sending. Your draft is kept.`
               : importing
                 ? 'Preparing images. Your draft is kept.'
                 : imageGuidance
@@ -355,6 +356,20 @@ function ConversationComposer({
             event.preventDefault()
             if (slash.isSlashCommand) {
               void slash.handleSubmit()
+              return
+            }
+            if (showSetup) {
+              const trigger = modelTrigger()
+              const panel = trigger?.popoverTargetElement
+              if (!trigger || !(panel instanceof HTMLElement)) return
+              if (panel.matches(':popover-open')) {
+                panel
+                  .querySelector<HTMLElement>('[data-popover-return="connect-provider"]')
+                  ?.focus()
+              } else {
+                panel.dataset.restoreFocus = 'connect-provider'
+                trigger.click()
+              }
               return
             }
             if (canSend) {

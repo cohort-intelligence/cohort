@@ -1,12 +1,18 @@
 import { createElement, useId } from 'react'
 import { ChevronDown, Plug } from 'lucide-react'
 import {
+  isNativeAccountProvider,
   MODEL_PROVIDER,
   nativeModelProviderKindSchema,
   NATIVE_MODEL_PROVIDER,
   type ModelProvider,
 } from '../../shared/model-provider'
-import { providerModelConnection } from '../../shared/model-connections'
+import {
+  isModelConnected,
+  providerModelConnection,
+  type ModelAccountStatus,
+} from '../../shared/model-connections'
+import { ErrorNotice } from '../components/ErrorNotice'
 import { providerLabel } from '../../shared/provider-runtime'
 import { useProviderModels, useProviderProfiles } from './ProviderContext'
 import { ProviderLogo } from './ProviderLogo'
@@ -14,27 +20,30 @@ import { ProviderLogo } from './ProviderLogo'
 export function ProviderFields({
   value,
   change,
-  connected,
+  status,
+  compact = false,
 }: {
   value: ModelProvider
   change(provider: ModelProvider): void
-  connected?: boolean
+  status?: ModelAccountStatus
+  compact?: boolean
 }) {
   const profiles = useProviderProfiles()
-  const { connections } = useProviderModels()
+  const { connections, manage } = useProviderModels()
   const id = useId()
   const selected = value.type === MODEL_PROVIDER.profile ? `profile:${value.id}` : value.type
   const modelConnection = providerModelConnection(value, profiles, connections)
-  const isConnected =
-    connected ??
-    (modelConnection
-      ? modelConnection.status === 'ready' && modelConnection.authenticated
-      : undefined)
+  const current = modelConnection ?? status
+  const isConnected = current && isModelConnected(current)
+  const showAccount = compact && isNativeAccountProvider(value)
+  const connecting = showAccount && (modelConnection?.signingIn || current?.status === 'connecting')
+  const failed =
+    showAccount && !connecting && (current?.status === 'error' || Boolean(current?.error))
   return (
     <div className="field">
       <div className="field-label-row">
         <label htmlFor={id}>Provider</label>
-        {isConnected !== undefined && (
+        {!compact && isConnected !== undefined && (
           <span
             className={`provider-status-pill ${isConnected ? 'connected' : ''}`}
             aria-hidden="true"
@@ -85,6 +94,25 @@ export function ProviderFields({
           </option>
         )}
       </select>
+      {connecting && (
+        <span className="muted capability-note" role="status">
+          Connecting…
+        </span>
+      )}
+      {showAccount && !connecting && (!isConnected || failed) && (
+        <button
+          type="button"
+          className="text-link capability-note provider-connect"
+          data-popover-return="connect-provider"
+          aria-description={providerLabel(value)}
+          onClick={(event) => manage(event.currentTarget)}
+        >
+          Connect to load models
+        </button>
+      )}
+      {failed && (
+        <ErrorNotice message={current?.error || 'Connection failed. Try signing in again.'} />
+      )}
     </div>
   )
 }

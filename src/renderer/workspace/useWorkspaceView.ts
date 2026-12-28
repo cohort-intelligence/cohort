@@ -5,7 +5,8 @@ import type { WorkspaceSnapshot } from '../../shared/contracts'
 import { agentMessages, agentTabs, conversationKey } from '../../shared/tabs'
 
 import { effectiveModel, effectiveProvider } from '../../shared/agent-settings'
-import { providerRuntime } from '../../shared/provider-runtime'
+import { providerLabel, providerRuntime } from '../../shared/provider-runtime'
+import { isNativeAccountProvider } from '../../shared/model-provider'
 
 import { runtimeImageGuidance, resolveProvider } from '../providers/provider-settings'
 import { catalogModel, providerModelConnection } from '../../shared/model-connections'
@@ -82,6 +83,12 @@ export function useWorkspaceView(
     links,
     usesCustomProvider,
     modelConnection: source,
+    disconnectedAccount:
+      provider &&
+      isNativeAccountProvider(provider) &&
+      !(source ?? (!usesCustomProvider ? snapshot?.connection : undefined))?.authenticated
+        ? providerLabel(provider)
+        : undefined,
     imageGuidance,
   }
 }

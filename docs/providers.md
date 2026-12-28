@@ -10,7 +10,11 @@ cohort does not check accounts at startup or when opening Settings. Open
 **Settings > Global > Providers** (or **Manage providers** from the composer
 Model popover) and choose **Check accounts** to verify existing connections
 without sending prompts or repository content. This never connects GitHub Copilot
-on its own.
+on its own. In the composer’s **Model** popover, select **Connect to load models**
+below the Provider picker to open Providers and sign in. The link changes to
+**Connecting…** during sign-in and disappears once connected. Trying to send
+a message while disconnected opens the picker and focuses the link. Your
+draft stays in the composer; send it yourself after signing in.
 
 ## Built-in accounts
 

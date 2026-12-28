@@ -306,6 +306,7 @@ export function renderWorkspaceBody({
             run,
             authenticated: personal ? personalConnected : snapshot.connection.authenticated,
             requiresCopilot: personal || !usesCustomProvider,
+            disconnectedAccount: view.disconnectedAccount,
             pluginPanel: pluginControls,
             connectProvider:
               personal &&

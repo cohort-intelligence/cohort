@@ -129,16 +129,13 @@ export function MemberRuntimeFields({
     : effortError(member, connection, team, profiles, connections)
   const effortId = useId()
   const effortDisabled = !member.reasoningEffort && efforts.length === 0
-  const providerConnected = source
-    ? source.status === 'ready' && source.authenticated
-    : provider?.type === MODEL_PROVIDER.copilot
-      ? connection.status === 'ready' && connection.authenticated
-      : undefined
+  const status = source ?? (provider?.type === MODEL_PROVIDER.copilot ? connection : undefined)
   return (
     <>
       <ProviderFields
         value={reference}
-        connected={providerConnected}
+        compact={compact}
+        status={status}
         change={(nextProvider) =>
           change(
             withMemberProvider(
@@ -151,6 +148,7 @@ export function MemberRuntimeFields({
         }
       />
       <ModelSelect
+        accountInProvider={compact && isNativeAccountProvider(reference)}
         provider={reference}
         connection={connection}
         value={modelId}
