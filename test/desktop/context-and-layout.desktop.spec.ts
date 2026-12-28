@@ -24,13 +24,27 @@ test('UX composer grows before scrolling and shrinks when cleared', async ({}, t
     const size = () =>
       message.evaluate((box) => ({ height: box.clientHeight, content: box.scrollHeight }))
     for (const theme of ['light', 'dark']) {
-      await fixture.setViewportSize({ width: theme === 'light' ? 1360 : 980, height: 800 })
+      await fixture.setViewportSize({ width: 1360, height: 800 })
       await setAppearance(fixture, theme)
       await expect(fixture.locator('html')).toHaveAttribute('data-theme', theme)
       const capture = (step: string) =>
         fixture.screenshot({ path: testInfo.outputPath(`${theme}-${step}.png`) })
       const initial = await size()
       await capture('1-empty')
+      const shortDraft = 'Review the changes for the next release.\nCheck the desktop layout.'
+      await message.fill(shortDraft)
+      await capture('1-draft')
+      await fixture.setViewportSize({ width: 980, height: 800 })
+      const narrow = await size()
+      await capture('1-narrow')
+      await fixture.setViewportSize({ width: 1360, height: 620 })
+      const short = await size()
+      await fixture.setViewportSize({ width: 1360, height: 800 })
+      await expect(message).toBeFocused()
+      await expect(message).toHaveValue(shortDraft)
+      expect(initial.height).toBeGreaterThan(narrow.height)
+      expect(short.height).toBe(narrow.height)
+      expect(await size()).toEqual(initial)
       const draft =
         'Review the changes for the next release.\n\nCheck the desktop layout.\nVerify keyboard navigation.\nSummarize any remaining issues.'
       await message.fill(draft)
