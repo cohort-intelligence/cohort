@@ -1421,6 +1421,9 @@ test('configuration popovers fit both themes at minimum size and BYOK has indepe
   await page
     .getByRole('textbox', { name: 'Message', exact: true })
     .fill('This Agent still uses Copilot.')
-  await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled()
-  await expect(page.locator('#composer-send-guidance')).toContainText('Connect Copilot')
+  await expect(page.locator('#composer-send-guidance')).toContainText('Connect GitHub Copilot')
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Connect to load models', exact: true }),
+  ).toBeFocused()
 })

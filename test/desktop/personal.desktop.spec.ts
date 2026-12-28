@@ -681,7 +681,7 @@ test('offline Instant offers one Provider setup action and keeps drafts and mode
     await expect(message).toBeFocused()
     await expect(setup).toBeVisible()
     await expect(modelControl).toHaveCount(0)
-    await expect(message).toHaveAttribute('placeholder', 'Ask anything...')
+    await expect(message).toHaveAttribute('placeholder', 'Ask anything, or type / for commands...')
     await setAppearance(fixture, 'light')
     await composer.screenshot({
       path: testInfo.outputPath('instant-provider-setup-light.png'),
@@ -726,10 +726,21 @@ test('offline Instant offers one Provider setup action and keeps drafts and mode
     })
     await expect(setup).toHaveCount(0)
     await expect(modelControl).toBeVisible()
-    await expect(send).toBeDisabled()
+    await send.click()
+    await expect(
+      fixture.getByRole('button', {
+        name: 'Connect to load models',
+        exact: true,
+      }),
+    ).toBeFocused()
+    await expect(message).toHaveValue('An offline idea')
+    await fixture.keyboard.press('Escape')
     await fixture.evaluate(async (connection) => {
       const snapshot = await window.cohort.bootstrap()
-      Reflect.get(window.cohort, 'setSnapshot')({ ...snapshot, connection, providers: [] })
+      Reflect.get(
+        window.cohort,
+        'setSnapshot',
+      )({ ...snapshot, connection, modelConnections: undefined, providers: [] })
     }, connected)
     await expect(setup).toHaveCount(0)
     await expect(send).toBeEnabled()

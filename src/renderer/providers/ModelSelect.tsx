@@ -17,6 +17,7 @@ interface Props {
   value: string | null
   label: string
   emptyLabel: string
+  accountInProvider?: boolean
   allowEmpty?: boolean
   required?: boolean
   change(model: string | null): void
@@ -28,6 +29,7 @@ export function ModelSelect({
   value,
   label,
   emptyLabel,
+  accountInProvider = false,
   allowEmpty = true,
   required = false,
   change,
@@ -74,7 +76,7 @@ export function ModelSelect({
   const error =
     (failure?.key === key ? failure.message : null) ??
     source?.modelsError ??
-    source?.error ??
+    (accountInProvider ? null : source?.error) ??
     (!direct
       ? 'Choose an available Provider.'
       : source?.status === 'ready' && !models.length
@@ -82,16 +84,17 @@ export function ModelSelect({
         : value && models.length && !selected
           ? 'This model is no longer available. Choose a model from the list.'
           : null)
+  const needsAccount = accountInProvider && native && !source?.authenticated
+  const showConnect = !accountInProvider && native && !source?.authenticated && !loading
   const message = loading
     ? 'Loading models...'
     : (error ??
-      (native && !source?.authenticated
+      (showConnect
         ? `Connect ${providerLabel(direct)} to load models.`
-        : !source
+        : !source && !accountInProvider
           ? 'Load this Provider model catalogue.'
           : null))
 
-  const showConnect = Boolean(native && !source?.authenticated && !loading)
   const refreshModels = () => {
     setFailure(null)
     setRefreshing(key)
@@ -123,9 +126,9 @@ export function ModelSelect({
           id={id}
           name="model"
           className="cohort-select"
-          value={value ?? ''}
+          value={needsAccount ? '' : (value ?? '')}
           required={required}
-          disabled={!direct || loading || !models.length}
+          disabled={!direct || needsAccount || loading || !models.length}
           aria-busy={loading}
           aria-invalid={
             (value && models.length && !selected) || (userInvalid === key && required && !value)
@@ -146,9 +149,9 @@ export function ModelSelect({
             {createElement('selectedcontent', { className: 'cohort-select-value' })}
             <ChevronDown size={13} className="cohort-select-chevron" aria-hidden="true" />
           </button>
-          {(allowEmpty || loading || !value) && (
+          {(allowEmpty || needsAccount || loading || !value) && (
             <option value="" disabled={required || !allowEmpty}>
-              {loading ? 'Loading models...' : emptyLabel}
+              {loading ? 'Loading models...' : needsAccount ? 'Choose a model' : emptyLabel}
             </option>
           )}
           {models.map((model) => (

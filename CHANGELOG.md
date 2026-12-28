@@ -22,6 +22,8 @@ and this project adheres to
 
 ### Changed
 
+- The chat model picker now shows **Connect to load models** below a disconnected
+  account. Trying to send opens the picker and keeps your draft for later.
 - When an Agent starts its next reply, completed tool calls and reasoning
   summaries fold into one expandable row. A blank final reasoning event no
   longer clears a streamed summary.
