@@ -36,7 +36,7 @@ or reload cohort to restore the active conversation, draft, and model.
   reference without fetching it.
 - **Capabilities:** Like Project Agents, Instant starts with no Skills or MCP
   services selected. Use the model popover's **Skills** and **Tools** tabs to
-  enable items from **Global > Plugins**; choices persist across restarts.
+  enable items from **Global > Skills & MCP**; choices persist across restarts.
   Instant includes managed non-Git built-in tools (such as Fetch and Shell under
   normal approvals) and an isolated per-session scratch directory
   (`COHORT_SESSION_DIR`).
@@ -339,8 +339,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   transparency** (OS accessibility preferences always take precedence).
 - **Global > Providers:** Manage Built-in accounts and Saved custom Provider
   connections.
-- **Global > Plugins:** Manage the shared Skills and MCP library, configure
-  credentials, check/update items, and run **Import from tools**. Use
+- **Global > Skills & MCP:** Choose **Skills** to add or review Skills, or
+  **MCP Servers** to add tools, configure credentials and check connections.
+  **Manage library** in chat opens the tab matching the Agent's Skills or Tools
+  menu. **Import from tools** and **Update all** cover the whole library. Use
   **View selected** to review selections across filters before importing.
   From **Add Skill** or **Add tools**, imports are limited to that type.
   When adding to an Agent, select the items explicitly.

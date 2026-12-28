@@ -37,7 +37,7 @@ async function nativeSelection(
 
 async function openImport(page: Page, entryScreenshot?: string) {
   const settings = await openSettings(page)
-  await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
   if (entryScreenshot) await page.screenshot({ path: entryScreenshot })
   await settings.getByRole('button', { name: 'Import from tools', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Import from tools', exact: true })
@@ -915,7 +915,7 @@ test('real desktop previews portable sources, imports immutable copies without s
   await expect(stat(executed)).rejects.toMatchObject({ code: 'ENOENT' })
   await page.reload()
   await openSettings(page)
-  await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
   await expect(settings.getByRole('article', { name: 'shared-imported', exact: true })).toHaveCount(
     2,
   )
@@ -1054,6 +1054,7 @@ test('real desktop supports native manual selection and cancels read-only scans 
   await page.screenshot({ path: testInfo.outputPath('manual-import-done-light.png') })
   await dialog.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(dialog).toBeHidden()
+  await settings.getByRole('tab', { name: /^MCP Servers/ }).click()
   await expect(settings.getByRole('article', { name: 'Manual source', exact: true })).toBeVisible()
   await page.setViewportSize({ width: 960, height: 760 })
   await page.screenshot({ path: testInfo.outputPath('manual-import-library-light.png') })

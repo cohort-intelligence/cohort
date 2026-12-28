@@ -91,6 +91,7 @@ export const pluginLibraryEntrySchema = z
     plugin: pluginSchema,
     source: pluginSourceSchema,
     addedAt: z.number().nonnegative(),
+    skillDescription: z.string().max(2000).optional(),
     version: pluginVersionSchema.optional(),
   })
   .strict()

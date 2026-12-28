@@ -457,8 +457,8 @@ test('chat Agent settings stay anchored when returning from Plugin dialogs and G
     for (const [section, button, category, theme, width] of [
       ['Model', 'Manage providers', 'Providers', 'light', 900],
       ['Model', 'Manage providers', 'Providers', 'dark', 1280],
-      ['Skills', 'Manage library', 'Plugins', 'dark', 1280],
-      ['Tools', 'Manage library', 'Plugins', 'light', 900],
+      ['Skills', 'Manage library', 'Skills & MCP', 'dark', 1280],
+      ['Tools', 'Manage library', 'Skills & MCP', 'light', 900],
     ] as const) {
       await options.getByRole('tab', { name: section, exact: true }).click()
       const action = options.getByRole('button', { name: button, exact: true })
@@ -473,6 +473,13 @@ test('chat Agent settings stay anchored when returning from Plugin dialogs and G
         'aria-selected',
         'true',
       )
+      if (section !== 'Model') {
+        const tab = section === 'Skills' ? /^Skills$/ : /^MCP Servers$/
+        await expect(settings.getByRole('tab', { name: tab })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+      }
       await native.evaluate((window, size) => window.setContentSize(size, 680), width)
       await settings.getByRole('tab', { name: 'Appearance', exact: true }).click()
       await settings.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(theme)

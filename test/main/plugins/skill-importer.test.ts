@@ -52,6 +52,7 @@ describe('Skill import preview and installation', () => {
       },
     )
     expect(saved).toEqual(entries)
+    expect(saved[0]!.skillDescription).toBe(preview.skills[0]!.description)
     expect(entries).toHaveLength(1)
     const plugin = entries[0]!.plugin
     if (plugin.type !== 'skill') throw new Error('Expected a Skill.')

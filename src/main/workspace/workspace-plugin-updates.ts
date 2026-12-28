@@ -19,6 +19,7 @@ import {
 } from '../../shared/plugin-updates'
 import { mcpConnectionBinding } from '../plugins/plugin-connection'
 import {
+  skillDescription,
   skillFingerprint,
   type SkillImporter,
   type SkillReplacement,
@@ -311,6 +312,7 @@ export class WorkspacePluginUpdates {
       const prepared = await this.skills.prepareReplacement(entry, signal, request.githubRef)
       const { plan, changes } = prepared
       next.source = { ...plan.source }
+      next.skillDescription = skillDescription(plan)
       const imported = entry.source.importedFrom
       if (imported) {
         portableSkill(plan)

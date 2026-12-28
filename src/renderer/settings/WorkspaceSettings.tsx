@@ -111,6 +111,8 @@ export function renderWorkspaceSettings({
         global &&
         settings.category === 'plugins' && (
           <PluginsManager
+            tab={settings.libraryTab}
+            changeTab={settings.setLibraryTab}
             snapshot={snapshot}
             updateSnapshot={updateSnapshot}
             busyChanged={setSettingsBusy}

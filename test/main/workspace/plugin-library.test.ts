@@ -385,7 +385,11 @@ describe('Plugin library Workspace integration', () => {
     for (const { directory } of inputs) entries.push(await importSkill(f.controller, directory))
     const [retry, updated, missing] = entries
     await writeFile(inputs[0]!.path, manifest('retry-skill', '2.0.0'))
-    await writeFile(inputs[1]!.path, manifest('updated-skill', '2.0.0'))
+    const revised = manifest('updated-skill', '2.0.0').replace(
+      'Skill instructions.',
+      'New purpose.',
+    )
+    await writeFile(inputs[1]!.path, revised)
     await unlink(inputs[2]!.path)
     const id = randomUUID()
     const preview = await f.controller.previewPluginUpdates({ id })
@@ -404,8 +408,10 @@ describe('Plugin library Workspace integration', () => {
     ])
     const installed = join(retry!.plugin.directory, 'SKILL.md')
     expect(await readFile(installed, 'utf8')).toBe(manifest('retry-skill', '1.0.0'))
-    expect(await readFile(join(updated!.plugin.directory, 'SKILL.md'), 'utf8')).toBe(
-      manifest('updated-skill', '2.0.0'),
+    expect(await readFile(join(updated!.plugin.directory, 'SKILL.md'), 'utf8')).toBe(revised)
+    const library = f.controller.snapshot().settings!.global.plugins
+    expect(library.find((entry) => entry.plugin.id === updated!.plugin.id)?.skillDescription).toBe(
+      'New purpose.',
     )
     await writeFile(installed, manifest('retry-skill', '1.0.1'))
     await expect(f.controller.applyPluginUpdates(id)).resolves.toMatchObject([

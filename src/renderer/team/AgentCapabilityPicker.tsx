@@ -80,7 +80,7 @@ export function AgentCapabilityPicker({
       const selected = assigned.has(plugin.id)
       const unavailable =
         !plugin.enabled || (entry && !entry.plugin.enabled)
-          ? 'Disabled. Review this capability in Global Plugins or Team settings.'
+          ? 'Disabled. Review this capability in the global library or Team settings.'
           : conflict
             ? 'Team and library definitions differ. Review this capability in Team settings.'
             : plugin.type === 'skill' &&
@@ -126,8 +126,8 @@ export function AgentCapabilityPicker({
       aria-description={
         quick
           ? quick.personal
-            ? 'Includes eligible items from Global Plugins.'
-            : 'Includes eligible items from the Team and Global Plugins.'
+            ? 'Includes eligible items from the global library.'
+            : 'Includes eligible items from the Team and the global library.'
           : undefined
       }
       aria-disabled={!candidates.length}

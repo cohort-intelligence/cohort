@@ -36,10 +36,10 @@ test('Settings removes introductory prose while keeping labels and safety notice
   ).toBeVisible()
   await settings.screenshot({ path: testInfo.outputPath('concise-providers.png') })
 
-  await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
-  const plugins = settings.getByRole('region', { name: 'Plugins', exact: true })
+  await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
+  const plugins = settings.getByRole('region', { name: 'Skills & MCP', exact: true })
   await expect(plugins.locator(':scope > p')).toHaveText([
-    "Add and check Skills or MCP services here. Choose what to use in each Agent's settings.",
+    "Choose what to use in each Agent's settings.",
   ])
   await expect(settings.getByRole('button', { name: 'Add Skill', exact: true })).toBeVisible()
   await openSettings(page, 'repository')
@@ -612,7 +612,7 @@ test('Account checks allow Settings navigation and approval return without losin
   await expect(settings.getByText('Checking accounts...', { exact: true })).toBeVisible()
   await settings.getByRole('tab', { name: 'Appearance', exact: true }).click()
   await expect(settings.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible()
-  await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
   await expect(settings.getByRole('button', { name: 'Add Skill', exact: true })).toBeVisible()
   await openSettings(page, 'repository')
   await settings
@@ -671,7 +671,7 @@ for (const { theme, width } of [
       name: 'Other project',
       path: 'Q:\\other-project',
     })
-    state.settings!.global.plugins = Array.from({ length: 12 }, (_, index) => ({
+    state.settings!.global.plugins = Array.from({ length: 18 }, (_, index) => ({
       plugin: {
         id: `scroll-skill-${index}`,
         type: 'skill',
@@ -700,9 +700,11 @@ for (const { theme, width } of [
       element.scrollTop = 260
     })
     await expect.poll(() => globalScroll.evaluate((element) => element.scrollTop)).toBe(260)
-    await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
     await expect.poll(() => globalScroll.evaluate((element) => element.scrollTop)).toBe(0)
-    await expect(settings.getByRole('heading', { name: 'Plugins', exact: true })).toBeInViewport()
+    await expect(
+      settings.getByRole('heading', { name: 'Skills & MCP', exact: true }),
+    ).toBeInViewport()
     await globalScroll.evaluate((element) => (element.scrollTop = 460))
     await expect.poll(() => globalScroll.evaluate((element) => element.scrollTop)).toBe(460)
     await settings.getByRole('tab', { name: 'Appearance', exact: true }).click()
@@ -756,7 +758,7 @@ for (const { theme, width } of [
     await expect.poll(() => repositoryScroll.evaluate((element) => element.scrollTop)).toBe(35)
     await expect(json).toHaveValue(/"name": "Retained Team draft"/)
     await settings.getByRole('tab', { name: 'Global', exact: true }).click()
-    await settings.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    await settings.getByRole('tab', { name: 'Skills & MCP', exact: true }).click()
     await expect.poll(() => globalScroll.evaluate((element) => element.scrollTop)).toBe(460)
   })
 }

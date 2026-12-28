@@ -299,7 +299,7 @@ export function usePluginImport({
           throw new Error('Read the Skill source before adding it.')
         if (direct && skillPreview && skillPreview.skills.length > librarySlots)
           throw new Error(
-            `The library has room for ${librarySlots} more Plugins. Use Global Plugins to select fewer Skills.`,
+            `The library has room for ${librarySlots} more Plugins. Use the global library to select fewer Skills.`,
           )
         const requestId = crypto.randomUUID()
         const proposed = setup ? { setupId: setup.id, setupEnable: enable } : {}
