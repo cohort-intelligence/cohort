@@ -76,6 +76,8 @@ export const workbenchFixturePrelude = `
       if (mutation.action === 'commit') {
         if (!state.staged.length) throw new Error('Stage at least one change.');
         state.staged = [];
+      } else if (mutation.action === 'discard') {
+        state.changes = state.changes.filter((file) => !mutation.paths.includes(file.path));
       } else {
         const from = mutation.action === 'stage' ? 'changes' : 'staged';
         const to = mutation.action === 'stage' ? 'staged' : 'changes';

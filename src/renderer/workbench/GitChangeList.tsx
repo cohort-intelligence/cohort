@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { ChevronDown, ChevronRight, FileDiff, Minus, Plus } from 'lucide-react'
-import type { GitChange, GitChangeGroup } from '../../shared/git-diffs'
+import { ChevronDown, ChevronRight, FileDiff, Minus, Plus, Undo2 } from 'lucide-react'
+import { canDiscardGitChange, type GitChange, type GitChangeGroup } from '../../shared/git-diffs'
 import type { WorkbenchGitTab } from '../../shared/workbench'
 import { focusWithoutRing, useAnchoredContextMenu } from '../components/ContextMenu'
+import { GitDiscardDialog } from './GitDiscardDialog'
 
 export const groupLabels = { staged: 'Staged Changes', changes: 'Changes' } as const
 
@@ -22,6 +23,8 @@ type ChangeMenuTarget = { id: string; path: string | null }
 export function GitChangeList({
   group,
   files,
+  revision,
+  discard,
   view,
   disabled,
   visible,
@@ -31,15 +34,56 @@ export function GitChangeList({
 }: {
   group: GitChangeGroup
   files: GitChange[]
+  revision: string
+  discard(paths: string[], revision: string): void
   view: WorkbenchGitTab
   disabled: boolean
   visible: boolean
   scrollContainer: RefObject<HTMLDivElement | null>
-  select(group: GitChangeGroup, path: string): void
+  select(group: GitChangeGroup, path: string | null): void
   mutate(action: 'stage' | 'unstage', paths: string[], all?: true): void
 }) {
   const [expanded, setExpanded] = useState(true)
   const id = useId()
+  const [pending, setPending] = useState<{ files: GitChange[]; revision: string } | null>(null)
+  const [selection, setSelection] = useState<{ paths: Set<string>; anchor: string } | null>(null)
+  const active = view.group === group ? view.path : null
+  const selected = selection?.paths ?? new Set(active ? [active] : [])
+  const selectedFiles = files.filter((file) => selected.has(file.path))
+  useEffect(() => {
+    if (!visible) setPending(null)
+    if (!active || !visible) setSelection(null)
+    else
+      setSelection((previous) => {
+        if (!previous || !previous.paths.has(active)) return null
+        const paths = new Set(
+          files.filter((file) => previous.paths.has(file.path)).map((file) => file.path),
+        )
+        return paths.size === previous.paths.size ? previous : { paths, anchor: active }
+      })
+  }, [active, visible, files])
+  const choose = (path: string, toggle: boolean, range: boolean): void => {
+    const anchor = selection?.anchor ?? active
+    const start = files.findIndex((file) => file.path === anchor)
+    if (range && anchor && start >= 0) {
+      const end = files.findIndex((file) => file.path === path)
+      const paths = files
+        .slice(Math.min(start, end), Math.max(start, end) + 1)
+        .map((file) => file.path)
+      setSelection({ paths: new Set(paths), anchor })
+    } else if (toggle) {
+      const paths = new Set(selected)
+      if (paths.delete(path)) {
+        const next = active && paths.has(active) ? active : (paths.values().next().value ?? null)
+        setSelection(next ? { paths, anchor: next } : null)
+        select(group, next)
+        return
+      }
+      paths.add(path)
+      setSelection({ paths, anchor: path })
+    } else setSelection(null)
+    select(group, path)
+  }
   const action = group === 'changes' ? 'stage' : 'unstage'
   const verb = group === 'changes' ? 'Stage' : 'Unstage'
   const Icon = group === 'changes' ? Plus : Minus
@@ -109,7 +153,7 @@ export function GitChangeList({
           return (
             <div
               key={file.path}
-              className={`git-file-row${view.group === group && view.path === file.path ? ' selected' : ''}`}
+              className={`git-file-row${selected.has(file.path) ? ' selected' : ''}`}
               data-menu-open={menu.openMenu?.item.id === target.id || undefined}
               tabIndex={-1}
               onContextMenu={(event) => menu.openFromContextMenu(event, target)}
@@ -118,10 +162,12 @@ export function GitChangeList({
                 type="button"
                 className="git-file-select"
                 aria-label={`View ${groupLabels[group]} diff for ${file.path}`}
-                aria-pressed={view.group === group && view.path === file.path}
+                aria-pressed={selected.has(file.path)}
                 aria-haspopup="menu"
                 title={`${file.previousPath ? `${file.previousPath} → ` : ''}${file.path}`}
-                onClick={() => select(group, file.path)}
+                onClick={(event) =>
+                  choose(file.path, event.ctrlKey || event.metaKey, event.shiftKey)
+                }
                 onKeyDown={(event) => onMenuKey(event, target)}
               >
                 <FileDiff size={14} />
@@ -155,47 +201,88 @@ export function GitChangeList({
       </div>
       {menu.renderMenu(
         ({ path }) => `${groupLabels[group]} actions${path ? ` for ${path}` : ''}`,
-        ({ path }) => (
-          <>
-            <div className="git-menu-caption" title={path ?? undefined}>
-              {path ? `${path.split('/').at(-1)} · ` : ''}
-              {groupLabels[group]}
-            </div>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={
-                disabled ||
-                (path ? files.find((file) => file.path === path)?.conflicted : !files.length)
-              }
-              onClick={(event) => {
-                menu.closeMenu(false)
-                if (event.detail) focusWithoutRing(heading.current)
-                else heading.current?.focus({ preventScroll: true })
-                mutate(
-                  action,
-                  path ? [path] : files.map((file) => file.path),
-                  path ? undefined : true,
-                )
-              }}
-            >
-              <Icon size={14} />
-              {verb} {path ? 'Changes' : 'All Changes'}
-            </button>
-            {path && (
+        ({ path }) => {
+          const targets = path
+            ? selected.has(path)
+              ? selectedFiles
+              : files.filter((file) => file.path === path)
+            : files
+          const multiple = path && targets.length > 1
+          return (
+            <>
+              <div className="git-menu-caption" title={path ?? undefined}>
+                {multiple
+                  ? `${targets.length} files · `
+                  : path
+                    ? `${path.split('/').at(-1)} · `
+                    : ''}
+                {groupLabels[group]}
+              </div>
               <button
                 type="button"
                 role="menuitem"
+                disabled={
+                  disabled ||
+                  (path ? files.find((file) => file.path === path)?.conflicted : !files.length)
+                }
                 onClick={(event) => {
-                  menu.closeMenu(true, Boolean(event.detail))
-                  select(group, path)
+                  menu.closeMenu(false)
+                  if (event.detail) focusWithoutRing(heading.current)
+                  else heading.current?.focus({ preventScroll: true })
+                  mutate(
+                    action,
+                    targets.map((file) => file.path),
+                    path ? undefined : true,
+                  )
                 }}
               >
-                <FileDiff size={14} /> View Diff
+                <Icon size={14} />
+                {verb} {multiple ? `${targets.length} Files` : path ? 'Changes' : 'All Changes'}
               </button>
-            )}
-          </>
-        ),
+              {path && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => {
+                    menu.closeMenu(true, Boolean(event.detail))
+                    choose(path, false, false)
+                  }}
+                >
+                  <FileDiff size={14} /> View Diff
+                </button>
+              )}
+              {path && group === 'changes' && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="danger"
+                  disabled={disabled || !targets.every(canDiscardGitChange)}
+                  onClick={(event) => {
+                    menu.closeMenu(true, Boolean(event.detail))
+                    setPending({ files: targets, revision })
+                  }}
+                >
+                  <Undo2 size={14} />{' '}
+                  {multiple ? `Discard Changes in ${targets.length} Files…` : 'Discard Changes…'}
+                </button>
+              )}
+            </>
+          )
+        },
+      )}
+      {visible && pending && (
+        <GitDiscardDialog
+          files={pending.files}
+          disabled={disabled}
+          close={() => setPending(null)}
+          confirm={() => {
+            setPending(null)
+            discard(
+              pending.files.map((file) => file.path),
+              pending.revision,
+            )
+          }}
+        />
       )}
     </section>
   )

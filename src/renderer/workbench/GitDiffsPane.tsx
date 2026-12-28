@@ -299,11 +299,14 @@ export function GitDiffsPane({
         /^Error invoking remote method 'cohort:git-mutate': Error: /,
         '',
       )
-      const recovery = message.includes('index.lock')
-        ? 'retry'
-        : /changed|refresh|changing/i.test(message)
+      const recovery =
+        mutation.action === 'discard'
           ? 'refresh'
-          : 'terminal'
+          : message.includes('index.lock')
+            ? 'retry'
+            : /changed|refresh|changing/i.test(message)
+              ? 'refresh'
+              : 'terminal'
       setActionError({
         message,
         recovery,
@@ -320,6 +323,8 @@ export function GitDiffsPane({
         message: previous.message === mutation.message ? '' : previous.message,
       }))
       updated = 'Committed staged changes locally.'
+    } else if (mutation.action === 'discard') {
+      updated = `Discarded changes in ${mutation.paths.length === 1 ? mutation.paths[0] : `${mutation.paths.length} files`}.`
     } else {
       const group = mutation.action === 'stage' ? 'staged' : 'changes'
       change((previous) =>
@@ -534,8 +539,10 @@ export function GitDiffsPane({
               )}
               {(['staged', 'changes'] as const).map((group) => (
                 <GitChangeList
-                  key={group}
+                  key={`${context.scope.sourceId}:${group}`}
                   group={group}
+                  revision={ready.revision}
+                  discard={(paths, revision) => void mutate({ action: 'discard', paths, revision })}
                   files={ready[group]}
                   view={view}
                   disabled={writesBlocked || conflicted}
