@@ -198,7 +198,7 @@ test('chat shows Select all on open and saves unfiltered or matching batches for
   await expect(selectSkills).toBeInViewport()
   await expect(selectSkills).toBeEnabled()
   await expect(selectSkills).toHaveAccessibleDescription(
-    'Includes eligible items from the Team and Global Plugins.',
+    'Includes eligible items from the Team and the global library.',
   )
   await page.screenshot({ path: testInfo.outputPath('01-skills-open.png'), scale: 'css' })
 

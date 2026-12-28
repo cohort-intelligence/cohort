@@ -3,8 +3,11 @@
 cohort separates **library management**, **per-Agent assignment**, and
 **execution permission**:
 
-- **Global > Plugins** manages the reusable library of Skills and MCP services,
-  credentials, and updates. It never assigns capabilities to a specific Agent.
+- **Global > Skills & MCP** manages the reusable library of Skills and MCP services,
+  credentials, and updates. **Skills** shows sources, versions and descriptions
+  for newly imported or updated Skills. **MCP Servers** shows connection checks,
+  credential setup and discovered tools. **Import from tools** and **Update all**
+  cover both tabs. Library changes never assign capabilities to an Agent.
 - **Agent controls** (the composer **Skills** / **Tools** popovers or
   **Settings > Repository > Agent Team**) assign capabilities to an Agent.
   Keep Team-wide definitions in Team settings; deselecting a capability does not
@@ -17,7 +20,7 @@ cohort separates **library management**, **per-Agent assignment**, and
 
 ### Adding capabilities
 
-- **From Global Plugins:** Preview Skills from a local folder or public GitHub
+- **From Skills & MCP:** Preview Skills from a local folder or public GitHub
   URL (`tree/<branch-or-commit>/<folder>` or repo root) and choose which Skills
   to import into application data. Add MCP services from an HTTP URL, a single
   MCP server JSON object, or a `mcpServers` JSON object (supporting local stdio
@@ -43,7 +46,7 @@ cohort separates **library management**, **per-Agent assignment**, and
 
 ### Updating and recovering
 
-- Open **Settings > Global > Plugins** and choose **Update** or **Update all**
+- Open **Settings > Global > Skills & MCP** and choose **Update** or **Update all**
   to review version changes, file diffs, or connection updates before applying
   (Agent **Skills** tabs can also update library Skills).
 - Updating a Skill replaces only cohort's managed copy, never the original
@@ -56,7 +59,7 @@ cohort separates **library management**, **per-Agent assignment**, and
 
 ## Importing from existing tools
 
-Open **Settings > Global > Plugins > Import from tools** to discover and copy
+Open **Settings > Global > Skills & MCP > Import from tools** to discover and copy
 portable Skill and MCP definitions from installed tools without modifying their
 original configs or executing any commands.
 

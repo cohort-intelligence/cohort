@@ -192,11 +192,12 @@ export function App({
   )
   const showTeam = useCallback(() => settings.show('repository'), [settings.show])
   const managePlugins = useCallback(
-    (source?: HTMLElement) => {
+    (source?: HTMLElement, tab?: 'skill' | 'mcp') => {
       settings.show('global', source)
+      if (tab) settings.setLibraryTab(tab)
       settings.changeCategory('plugins')
     },
-    [settings.show, settings.changeCategory],
+    [settings.show, settings.changeCategory, settings.setLibraryTab],
   )
   const [pending, setPending] = useState(false)
   const {

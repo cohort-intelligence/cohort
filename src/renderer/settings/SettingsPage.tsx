@@ -71,7 +71,9 @@ export function SettingsPage({
   const globalContent = useRef<HTMLDivElement>(null)
   const repositoryContent = useRef<HTMLElement>(null)
   const scrollPositions = useRef(new Map<string, number>())
-  const scrollKey = global ? `global:${category}` : `repository:${project?.id}`
+  const scrollKey = global
+    ? `global:${category === 'plugins' ? navigation.libraryTab : category}`
+    : `repository:${project?.id}`
   const scrollTop = scrollPositions.current.get(scrollKey) ?? 0
   useLayoutEffect(() => {
     if (!navigation.open) return
@@ -179,7 +181,7 @@ export function SettingsPage({
             onClick={() => navigation.changeCategory('plugins')}
           >
             <Puzzle size={16} aria-hidden="true" />
-            Plugins
+            Skills &amp; MCP
           </button>
           <button
             id={`${id}-about-tab`}

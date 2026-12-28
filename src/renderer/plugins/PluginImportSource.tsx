@@ -73,7 +73,7 @@ export function renderPluginImportSource({
       </div>
       <span className="muted">
         {direct
-          ? 'Adds all Skills in the source without running scripts. To choose individual Skills, import from Global Plugins.'
+          ? 'Adds all Skills in the source without running scripts. To choose individual Skills, import from the global library.'
           : 'Accepts a single SKILL.md directory, a multi-Skill folder, or a public GitHub URL.'}
       </span>
     </div>

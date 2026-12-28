@@ -88,7 +88,8 @@ export class WorkspaceCapabilityCatalog {
       unavailableReason: null,
     }
     if (!plugin.enabled || (library && !library.plugin.enabled))
-      result.unavailableReason = 'This Plugin is disabled. Review it in Plugins or Manage Team.'
+      result.unavailableReason =
+        'This Plugin is disabled. Review it in Skills & MCP or Manage Team.'
     else if (library && !isDeepStrictEqual(plugin, { ...library.plugin, enabled: true }))
       result.unavailableReason =
         'The Team and library have different definitions. Review this Plugin in Manage Team.'
@@ -103,7 +104,7 @@ export class WorkspaceCapabilityCatalog {
         result.status = 'configuration-required'
         result.assignable = false
         result.unavailableReason =
-          'Skill files could not be validated. Review this Skill in Plugins settings.'
+          'Skill files could not be validated. Review this Skill in Skills & MCP settings.'
       }
     } else {
       const check = this.host.checks().find((entry) => entry.id === plugin.id)

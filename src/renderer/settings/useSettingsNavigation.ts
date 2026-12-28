@@ -12,6 +12,7 @@ export function useSettingsNavigation(blocked: boolean | RefObject<boolean>) {
   const [open, setOpen] = useState(false)
   const [scope, setScope] = useState<SettingsScope>('global')
   const [category, setCategory] = useState<GlobalCategory>('appearance')
+  const [libraryTab, setLibraryTab] = useState<'skill' | 'mcp'>('skill')
   const trigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const origin = useRef<PopoverOrigin | null>(null)
@@ -56,6 +57,8 @@ export function useSettingsNavigation(blocked: boolean | RefObject<boolean>) {
     open,
     scope,
     category,
+    libraryTab,
+    setLibraryTab,
     trigger,
     heading,
     show,

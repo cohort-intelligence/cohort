@@ -17,7 +17,13 @@ import {
   type SkillPlan,
 } from './skill-sources'
 import { gitBlobHash } from './source-revision'
+import { redactToolText } from '../tools/redaction'
+
 export { skillFingerprint, skillPreview, inspectSkill, type SkillPlan } from './skill-sources'
+
+export function skillDescription(plan: SkillPlan): string {
+  return redactToolText(plan.description).slice(0, 2000)
+}
 
 interface SkillCollectionReview {
   setupId: string
@@ -297,6 +303,7 @@ export class SkillImporter {
         entries.push({
           plugin: { id, type: 'skill', name: plan.name, enabled: true, directory },
           source: plan.source,
+          skillDescription: skillDescription(plan),
           addedAt: Date.now(),
           ...(plan.version ? { version: plan.version } : {}),
         })

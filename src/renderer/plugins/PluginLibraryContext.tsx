@@ -24,7 +24,7 @@ export interface PluginLibraryActions {
     options?: PluginDialogOptions & { kind?: 'skill' | 'mcp' },
   ): void
   update(pluginId?: string, source?: HTMLElement): void
-  manage(source?: HTMLElement): void
+  manage(source?: HTMLElement, tab?: 'skill' | 'mcp'): void
 }
 
 export const PluginLibraryContext = createContext<PluginLibraryActions | null>(null)

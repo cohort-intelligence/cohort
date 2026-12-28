@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Manage Skills and MCP servers in separate tabs under **Skills & MCP**.
+  **Manage library** opens the matching tab from chat.
 - Import Skills or MCP servers separately from their respective setup dialogs.
   Agent imports start with no items selected. Global imports show selections
   across filters and link to credential setup for servers that need it.

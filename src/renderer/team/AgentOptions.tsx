@@ -170,7 +170,9 @@ export function AgentOptions({
           <button
             type="button"
             className="text-link agent-options-library-link"
-            onClick={(event) => library.manage(event.currentTarget)}
+            onClick={(event) =>
+              library.manage(event.currentTarget, section === 'plugins' ? 'skill' : 'mcp')
+            }
           >
             <SlidersHorizontal size={12} aria-hidden="true" />
             <span>Manage library</span>

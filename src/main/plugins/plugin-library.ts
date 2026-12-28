@@ -61,7 +61,7 @@ function requireUniqueImports(entries: PluginLibraryEntry[]): void {
   )
   if (new Set(imports).size !== imports.length)
     throw new Error(
-      'This capability was already imported. Review the saved versions in Global Plugins.',
+      'This capability was already imported. Review the saved versions in the global library.',
     )
 }
 
@@ -137,7 +137,7 @@ export class PluginLibrary {
           .parse(cipher.decryptString(Buffer.from(entry.value, 'base64')))
     } catch {
       throw new PluginCredentialError(
-        'Unable to decrypt Plugin credentials. Re-enter them in Plugins settings.',
+        'Unable to decrypt Plugin credentials. Re-enter them in Skills & MCP settings.',
       )
     }
     return result

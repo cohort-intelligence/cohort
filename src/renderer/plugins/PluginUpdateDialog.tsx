@@ -174,7 +174,9 @@ export function PluginUpdateDialog({ pluginId, snapshot, close, reportError }: P
     >
       <header className="plugin-dialog-header">
         <h2 id={`${id}-title`}>
-          {pluginId ? `Update ${entry?.plugin.name ?? 'Plugin'}` : 'Update all Plugins'}
+          {pluginId
+            ? `Update ${entry?.plugin.name ?? 'Plugin'}`
+            : 'Update all Skills & MCP servers'}
         </h2>
       </header>
       <div className="plugin-dialog-body" ref={body}>

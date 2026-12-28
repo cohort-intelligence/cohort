@@ -15,7 +15,7 @@ export async function openAgentSettings(
 const GLOBAL_CATEGORY_LABELS = {
   appearance: 'Appearance',
   providers: 'Providers',
-  plugins: 'Plugins',
+  plugins: 'Skills & MCP',
   about: 'About',
 } as const
 

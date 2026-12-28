@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import { navigateTabs } from '../components/navigateTabs'
 import { Download, Plus, Puzzle, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import type { WorkspaceSnapshot } from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
@@ -19,6 +20,8 @@ import { pluginError } from './plugin-errors'
 import './plugins.css'
 
 interface Props {
+  tab: 'skill' | 'mcp'
+  changeTab(tab: 'skill' | 'mcp'): void
   snapshot: WorkspaceSnapshot
   updateSnapshot(snapshot: WorkspaceSnapshot): void
   busyChanged(busy: boolean): void
@@ -65,9 +68,9 @@ function focusEditor(element: HTMLFieldSetElement | null) {
   element?.querySelector('input')?.focus()
 }
 
-export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props) {
+export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, changeTab }: Props) {
   const actions = usePluginLibrary()
-  const [filter, setFilter] = useState<'all' | 'skill' | 'mcp'>('all')
+  const id = useId()
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -76,7 +79,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
   const [values, setValues] = useState<Record<string, string>>({})
   const [clear, setClear] = useState<string[]>([])
   const configure = (plugin: McpPlugin) => {
-    setFilter((current) => (current === 'skill' ? 'mcp' : current))
+    changeTab('mcp')
     setEditing(plugin.id)
     setEditingBase(JSON.stringify(plugin))
     setValues({})
@@ -97,13 +100,13 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
     },
     onError: (failure) => setError(pluginError(failure, [values])),
   })
-  const visibleEntries = entries.filter((entry) => filter === 'all' || entry.plugin.type === filter)
+  const visibleEntries = entries.filter((entry) => entry.plugin.type === tab)
   return (
     <section className="plugins-manager" aria-labelledby="plugins-title">
       <header className="section-heading">
         <div>
           <span className="eyebrow">Global library</span>
-          <h2 id="plugins-title">Plugins</h2>
+          <h2 id="plugins-title">Skills &amp; MCP</h2>
         </div>
         <div className="actions">
           <button
@@ -115,17 +118,6 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
           >
             <Download size={14} aria-hidden="true" /> Import from tools
           </button>
-          <button disabled={busy} onClick={() => actions.add('skill')}>
-            <Plus size={14} aria-hidden="true" /> Add Skill
-          </button>
-          <button
-            disabled={busy}
-            onClick={() =>
-              actions.add('mcp', undefined, { configure: editing ? undefined : configure })
-            }
-          >
-            <Plus size={14} aria-hidden="true" /> Add tools
-          </button>
           <button
             disabled={busy || !entries.some(canUpdatePlugin)}
             onClick={(event) => actions.update(undefined, event.currentTarget)}
@@ -134,30 +126,36 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
           </button>
         </div>
       </header>
-      <p className="muted plugin-library-scope">
-        Add, check and update Skills or MCP services here. Choose what to use in each Agent's
-        settings.
-      </p>
-      <label className="plugin-filter">
-        Show
-        <select
-          aria-label="Plugin type"
-          value={filter}
-          onChange={(event) =>
-            setFilter(
-              event.target.value === 'skill'
-                ? 'skill'
-                : event.target.value === 'mcp'
-                  ? 'mcp'
-                  : 'all',
-            )
+      <p className="muted plugin-library-scope">Choose what to use in each Agent's settings.</p>
+      <div className="plugin-library-toolbar">
+        <div role="tablist" aria-label="Library type" onKeyDown={navigateTabs}>
+          {(['skill', 'mcp'] as const).map((kind) => (
+            <button
+              key={kind}
+              id={`${id}-${kind}`}
+              role="tab"
+              aria-controls={`${id}-panel`}
+              aria-selected={tab === kind}
+              tabIndex={tab === kind ? 0 : -1}
+              disabled={busy}
+              onClick={() => {
+                setRemoving(null)
+                changeTab(kind)
+              }}
+            >
+              {kind === 'skill' ? 'Skills' : 'MCP Servers'}
+            </button>
+          ))}
+        </div>
+        <button
+          disabled={busy}
+          onClick={() =>
+            actions.add(tab, undefined, { configure: editing ? undefined : configure })
           }
         >
-          <option value="all">All Plugins</option>
-          <option value="skill">Skills</option>
-          <option value="mcp">Tool services</option>
-        </select>
-      </label>
+          <Plus size={14} aria-hidden="true" /> {tab === 'skill' ? 'Add Skill' : 'Add tools'}
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -168,23 +166,27 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
           {notice}
         </p>
       )}
-      {visibleEntries.length === 0 && (
-        <div className="plugins-empty">
-          <Puzzle size={28} aria-hidden="true" />
-          <h3>
-            {entries.length === 0
-              ? 'No Plugins.'
-              : filter === 'skill'
-                ? 'No Skills imported.'
-                : 'No tool services configured.'}
-          </h3>
-          <p className="muted">
-            Import existing Skills and MCP configs from your local tools, or add a Skill folder or
-            GitHub URL.
-          </p>
-        </div>
-      )}
-      <div className="plugin-library-list">
+      <div
+        role="tabpanel"
+        id={`${id}-panel`}
+        aria-labelledby={`${id}-${tab}`}
+        className="plugin-library-list"
+      >
+        {visibleEntries.length === 0 && (
+          <div className="plugins-empty">
+            {tab === 'skill' ? (
+              <Puzzle size={28} aria-hidden="true" />
+            ) : (
+              <Wrench size={28} aria-hidden="true" />
+            )}
+            <h3>{tab === 'skill' ? 'No Skills imported.' : 'No MCP servers configured.'}</h3>
+            <p className="muted">
+              {tab === 'skill'
+                ? 'Import Skills from your tools, a local folder or GitHub.'
+                : 'Import an MCP configuration or add a server with Add tools.'}
+            </p>
+          </div>
+        )}
         {visibleEntries.map((entry) => {
           const { plugin, source } = entry
           const stale = editing === plugin.id && editingBase !== JSON.stringify(plugin)
@@ -234,6 +236,14 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                       {statusText}
                     </span>
                   </div>
+                  {plugin.type === 'skill' && entry.skillDescription && (
+                    <span
+                      className="muted truncate plugin-library-description"
+                      title={entry.skillDescription}
+                    >
+                      {entry.skillDescription}
+                    </span>
+                  )}
                   <div className="plugin-library-meta">
                     <span className="plugin-library-tag">{type}</span>
                     {origins.map((origin) => (
@@ -288,7 +298,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                     disabled={busy || referenced}
                     title={
                       referenced
-                        ? 'Remove this Plugin from its Team definitions first'
+                        ? 'Remove this item from its Team definitions first'
                         : 'Remove from library'
                     }
                     onClick={() => setRemoving(plugin.id)}
@@ -418,7 +428,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                   </p>
                   <div className="actions">
                     <button autoFocus disabled={busy} onClick={() => setRemoving(null)}>
-                      Keep Plugin
+                      Cancel
                     </button>
                     <button
                       disabled={busy || referenced}
@@ -435,7 +445,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                         })
                       }
                     >
-                      Remove Plugin
+                      {plugin.type === 'skill' ? 'Remove Skill' : 'Remove server'}
                     </button>
                   </div>
                 </div>
