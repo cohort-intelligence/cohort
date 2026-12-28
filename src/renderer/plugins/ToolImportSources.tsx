@@ -167,12 +167,16 @@ export function ToolImportSources({
       )}
       {catalogue && (
         <div className="tool-import-manual actions">
-          <button type="button" onClick={() => form.browse('skill')}>
-            Choose Skill folder
-          </button>
-          <button type="button" onClick={() => form.browse('mcp')}>
-            Choose MCP file
-          </button>
+          {form.kind !== 'mcp' && (
+            <button type="button" onClick={() => form.browse('skill')}>
+              Choose Skill folder
+            </button>
+          )}
+          {form.kind !== 'skill' && (
+            <button type="button" onClick={() => form.browse('mcp')}>
+              Choose MCP file
+            </button>
+          )}
         </div>
       )}
     </fieldset>

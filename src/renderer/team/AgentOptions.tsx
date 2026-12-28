@@ -165,7 +165,7 @@ export function AgentOptions({
             }
           >
             <Plus size={13} aria-hidden="true" />
-            <span>{section === 'plugins' ? 'Add Skill' : 'Connect tools'}</span>
+            <span>{section === 'plugins' ? 'Add Skill' : 'Add tools'}</span>
           </button>
           <button
             type="button"

@@ -38,7 +38,7 @@ export function WorkspaceDialogs({
   changeModal: Dispatch<SetStateAction<Modal | null>>
   submitModal: ReturnType<typeof useWorkspaceActions>['submitModal']
   pluginRequest: PluginRequest | null
-  closePlugin(): void
+  closePlugin(restoreFocus?: boolean): void
   updateSnapshot(snapshot: WorkspaceSnapshot): void
   report(error: unknown): void
   agentProjectId?: string
@@ -80,6 +80,8 @@ export function WorkspaceDialogs({
         <ImportFromToolsDialog
           key={`tools:${pluginRequest.projectId ?? ''}`}
           projectId={pluginRequest.projectId}
+          kind={pluginRequest.kind}
+          configure={pluginRequest.configure}
           target={pluginRequest.target}
           mode={pluginRequest.mode}
           snapshot={snapshot}

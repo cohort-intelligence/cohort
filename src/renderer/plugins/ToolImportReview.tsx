@@ -2,7 +2,7 @@ import type { ToolImportCandidate } from '../../shared/tool-import'
 import type { useToolImport } from './useToolImport'
 import { ToolImportCandidateCard } from './ToolImportCandidateCard'
 
-export type ToolImportFilter = 'all' | 'skill' | 'mcp'
+export type ToolImportFilter = 'all' | 'skill' | 'mcp' | 'selected'
 
 export function ToolImportReview({
   form,
@@ -41,25 +41,23 @@ export function ToolImportReview({
           </p>
         )
       })}
-      {hasCandidates && (
+      {hasCandidates && !form.kind && (
         <div className="tool-import-toolbar">
           <select
             name="capabilityType"
             aria-label="Import capability type"
             value={filter}
-            onChange={(event) =>
+            onChange={(event) => {
+              const value = event.target.value
               setFilter(
-                event.target.value === 'skill'
-                  ? 'skill'
-                  : event.target.value === 'mcp'
-                    ? 'mcp'
-                    : 'all',
+                value === 'skill' || value === 'mcp' || value === 'selected' ? value : 'all',
               )
-            }
+            }}
           >
             <option value="all">All items</option>
             <option value="skill">Skills</option>
             <option value="mcp">MCP tools</option>
+            <option value="selected">Selected items</option>
           </select>
           <div className="plugin-selection-summary">
             <span className="muted">{form.selected.length} selected</span>
@@ -81,9 +79,11 @@ export function ToolImportReview({
         <p className="tool-import-empty muted">
           {!hasCandidates
             ? 'No items found in the selected sources.'
-            : filter === 'skill'
-              ? 'No Skills found.'
-              : 'No MCP tools found.'}
+            : filter === 'selected'
+              ? 'No items selected.'
+              : filter === 'skill'
+                ? 'No Skills found.'
+                : 'No MCP tools found.'}
         </p>
       )}
     </fieldset>

@@ -852,7 +852,7 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
     const reviewMcp = mcpCard.getByRole('button', { name: 'Review MCP setup' })
     await reviewMcp.click()
     expect(tracker.requests).toHaveLength(0)
-    const mcpPanel = await checkDock('Connect third-party tools')
+    const mcpPanel = await checkDock('Add tools')
     await expect(mcpPanel.locator('header').getByRole('button')).toHaveCount(0)
     const serviceAddress = mcpPanel.getByLabel('Service address')
     const cancelMcp = mcpPanel.getByRole('button', { name: 'Cancel', exact: true })

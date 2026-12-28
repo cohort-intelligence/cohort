@@ -5,6 +5,7 @@ import { COMMAND } from '../../shared/command-types'
 import {
   pluginEnvironmentNames,
   pluginVersionLabel,
+  type McpPlugin,
   type PluginCheck,
   type PluginLibraryEntry,
 } from '../../shared/plugin-library'
@@ -60,6 +61,10 @@ function sourceLabel(
   return shortLocalPath(source.location, [project?.root, project?.directory, ...roots])
 }
 
+function focusEditor(element: HTMLFieldSetElement | null) {
+  element?.querySelector('input')?.focus()
+}
+
 export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props) {
   const actions = usePluginLibrary()
   const [filter, setFilter] = useState<'all' | 'skill' | 'mcp'>('all')
@@ -70,6 +75,14 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
   const [editingBase, setEditingBase] = useState<string | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const [clear, setClear] = useState<string[]>([])
+  const configure = (plugin: McpPlugin) => {
+    setFilter((current) => (current === 'skill' ? 'mcp' : current))
+    setEditing(plugin.id)
+    setEditingBase(JSON.stringify(plugin))
+    setValues({})
+    setClear([])
+    setError(null)
+  }
   const entries = snapshot.settings?.global.plugins ?? []
   const dataRoot = snapshot.settings?.globalPath.replace(/[\\/][^\\/]+$/, '')
   const sourceRoots = [
@@ -93,14 +106,25 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
           <h2 id="plugins-title">Plugins</h2>
         </div>
         <div className="actions">
-          <button className="primary" disabled={busy} onClick={() => actions.importFromTools()}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              actions.importFromTools(undefined, { configure: editing ? undefined : configure })
+            }
+          >
             <Download size={14} aria-hidden="true" /> Import from tools
           </button>
           <button disabled={busy} onClick={() => actions.add('skill')}>
             <Plus size={14} aria-hidden="true" /> Add Skill
           </button>
-          <button disabled={busy} onClick={() => actions.add('mcp')}>
-            <Plus size={14} aria-hidden="true" /> Connect tools
+          <button
+            disabled={busy}
+            onClick={() =>
+              actions.add('mcp', undefined, { configure: editing ? undefined : configure })
+            }
+          >
+            <Plus size={14} aria-hidden="true" /> Add tools
           </button>
           <button
             disabled={busy || !entries.some(canUpdatePlugin)}
@@ -254,16 +278,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                         : 'Start and check'}
                   </button>
                   {plugin.type === 'mcp' && pluginEnvironmentNames(plugin).length > 0 && (
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        setEditing(plugin.id)
-                        setEditingBase(JSON.stringify(plugin))
-                        setValues({})
-                        setClear([])
-                        setError(null)
-                      }}
-                    >
+                    <button disabled={busy} onClick={() => configure(plugin)}>
                       Configure credentials
                     </button>
                   )}
@@ -293,6 +308,11 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                   <code>{JSON.stringify([plugin.command, ...plugin.args])}</code> on this device;
                   tools are not called.
                 </p>
+              )}
+              {plugin.type === 'mcp' && result?.status === 'ready' && (
+                <span role="status" className="muted plugin-check-success">
+                  Connected · No tools called
+                </span>
               )}
               <details className="plugin-library-details">
                 <summary>
@@ -333,7 +353,11 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged }: Props)
                 </div>
               </details>
               {editing === plugin.id && plugin.type === 'mcp' && (
-                <fieldset className="plugin-form plugin-credential-editor" disabled={busy}>
+                <fieldset
+                  ref={focusEditor}
+                  className="plugin-form plugin-credential-editor"
+                  disabled={busy}
+                >
                   {stale && (
                     <p className="error" role="alert">
                       This connection changed elsewhere. Cancel this draft and reopen its credential

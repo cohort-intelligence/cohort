@@ -328,7 +328,7 @@ test('real desktop reflows the compact Plugin grid and keeps MCP updates in the 
     const selection = tools.getByRole('checkbox', { name: 'Use Release notes', exact: true })
     await expect(selection).toBeChecked()
     await expect(tools.getByRole('button', { name: /^Update\b/ })).toHaveCount(0)
-    await expect(tools.getByRole('button', { name: 'Connect tools', exact: true })).toBeVisible()
+    await expect(tools.getByRole('button', { name: 'Add tools', exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('09-chat-tools-narrow-light.png') })
     await tools.getByRole('button', { name: 'Manage library', exact: true }).click()
     const fromSettings = serviceCard.getByRole('button', {
@@ -480,8 +480,8 @@ test('real desktop manages the library separately from Agent selection and check
   await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
   await openAgentSettings(page, 'Coordinator', 'Tools')
   await page.screenshot({ path: testInfo.outputPath('chat-tools-options.png') })
-  await options.getByRole('button', { name: 'Connect tools', exact: true }).click()
-  const toolDialog = page.getByRole('dialog', { name: 'Connect third-party tools', exact: true })
+  await options.getByRole('button', { name: 'Add tools', exact: true }).click()
+  const toolDialog = page.getByRole('dialog', { name: 'Add tools', exact: true })
   const started = join(directory, 'mcp-started.log')
   const called = join(directory, 'mcp-called.log')
   const config = {
@@ -890,9 +890,9 @@ test('guided dialogs contain focus, retain failed drafts, and fit the minimum wi
     await openAgentSettings(page, 'Coordinator', 'Tools')
     await page
       .getByRole('dialog', { name: 'Agent settings', exact: true })
-      .getByRole('button', { name: 'Connect tools', exact: true })
+      .getByRole('button', { name: 'Add tools', exact: true })
       .click()
-    const dialog = page.getByRole('dialog', { name: 'Connect third-party tools', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Add tools', exact: true })
     await expect(dialog.locator('header').getByRole('button')).toHaveCount(0)
     await expect(
       dialog.getByRole('textbox', { name: 'Service address', exact: true }),
@@ -914,9 +914,9 @@ test('guided dialogs contain focus, retain failed drafts, and fit the minimum wi
       (await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.team.members[0]!.name,
     ).toBe('Coordinator')
     await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport()
-    await expect(
-      dialog.getByRole('heading', { name: 'Connect third-party tools', exact: true }),
-    ).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('heading', { name: 'Add tools', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
     expect(
       await dialog.evaluate((element) => {
         const bounds = element.getBoundingClientRect()

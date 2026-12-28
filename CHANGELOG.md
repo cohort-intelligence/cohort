@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Import Skills or MCP servers separately from their respective setup dialogs.
+  Agent imports start with no items selected. Global imports show selections
+  across filters and link to credential setup for servers that need it.
 - In Git Diffs, use Ctrl/Cmd+click or Shift+click to select files and right-click
   to stage, unstage or discard changes together. Discard keeps staged edits and
   moves untracked files to the system trash after confirmation.
