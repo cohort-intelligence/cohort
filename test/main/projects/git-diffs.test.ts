@@ -10,6 +10,8 @@ import { GIT_DIFF_LIMITS, type GitReadySnapshot } from '../../../src/shared/git-
 import type { WorkbenchContext } from '../../../src/shared/workbench'
 import { makeRepository, temporaryDirectory, testGit } from '../../support/project'
 
+const trashItem = vi.hoisted(() => vi.fn<(path: string) => Promise<void>>())
+vi.mock('electron', () => ({ shell: { trashItem } }))
 const folders: string[] = []
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -67,6 +69,58 @@ describe('Git Diffs working-tree operations', () => {
     expect(staged.patch).not.toContain('"unstaged"')
     expect(changes.patch).toContain('-export const status = "staged"')
     expect(changes.patch).toContain('+export const status = "unstaged"')
+  })
+
+  it('discards only selected worktree edits, restores deletions and trashes untracked files', async () => {
+    const target = await context(await makeRepository())
+    const root = target.directory
+    await writeFile(join(root, 'feature.ts'), 'staged\n')
+    await writeFile(join(root, '[deleted].txt'), 'restore me\n')
+    await testGit(root, 'add', '--', 'feature.ts', '[deleted].txt')
+    await rm(join(root, '[deleted].txt'))
+    await writeFile(join(root, 'feature.ts'), 'later edit\n')
+    await writeFile(join(root, 'new.txt'), 'new')
+    await writeFile(join(root, 'keep.txt'), 'keep')
+    const { revision, stagedRevision } = await ready(target)
+    trashItem.mockResolvedValueOnce(undefined)
+    await mutateGit(target, {
+      action: 'discard',
+      revision,
+      paths: ['feature.ts', '[deleted].txt', 'new.txt'],
+    })
+    expect(trashItem).toHaveBeenCalledWith(join(root, 'new.txt'))
+    expect((await ready(target)).stagedRevision).toBe(stagedRevision)
+    expect((await readFile(join(root, 'feature.ts'), 'utf8')).trim()).toBe('staged')
+    expect((await readFile(join(root, '[deleted].txt'), 'utf8')).trim()).toBe('restore me')
+    expect(await readFile(join(root, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it('does not restore a deleted file over an untracked directory', async () => {
+    const target = await context(await makeRepository())
+    const path = join(target.directory, 'feature.ts')
+    await rm(path)
+    await mkdir(path)
+    await writeFile(join(path, 'keep.txt'), 'keep')
+    const { revision } = await ready(target)
+    await expect(
+      mutateGit(target, { action: 'discard', revision, paths: ['feature.ts'] }),
+    ).rejects.toThrow(/cannot restore/i)
+    expect(await readFile(join(path, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it('rejects changed discard targets and never deletes a file when trash fails', async () => {
+    const target = await context(await makeRepository())
+    const file = join(target.directory, 'new.txt')
+    await writeFile(file, 'keep')
+    const { revision } = await ready(target)
+    trashItem.mockRejectedValueOnce(new Error('unavailable'))
+    const mutation = { action: 'discard' as const, revision, paths: ['new.txt'] }
+    await expect(mutateGit(target, mutation)).rejects.toThrow(/trash/i)
+    expect(await readFile(file, 'utf8')).toBe('keep')
+    await testGit(target.directory, 'add', '--', 'new.txt')
+    await writeFile(file, 'later')
+    await expect(mutateGit(target, mutation)).rejects.toThrow(/changed/i)
+    expect(await readFile(file, 'utf8')).toBe('later')
   })
 
   it('stages and unstages literal Unicode and bracket paths without touching another file', async () => {

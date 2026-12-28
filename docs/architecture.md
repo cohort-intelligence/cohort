@@ -432,7 +432,7 @@ changes using bounded porcelain-v2 snapshots and the existing Git safety helper.
 The [status parser](../src/main/projects/git-status-parser.ts) builds snapshots
 and selection fingerprints without running Git; Git Diffs owns their cache.
 Literal NUL-delimited paths and commit messages use stdin. Selected-path
-stage/unstage and staged-only local commits serialize with concurrent Git and
+stage/unstage, discard and staged-only local commits serialize with concurrent Git and
 branch operations without blocking on active Agent runs or requiring live
 Terminals to close; active Agent runs and discussion history stay uninterrupted
 across branch and HEAD changes, while UI branch switches still wait
@@ -442,6 +442,10 @@ active-work prompts but remain tracked and drained at shutdown. The
 before-and-after scope check for status, diff and remote-target reads; writes
 retain active-work protection. The renderer invalidates pre-mutation
 queries, polls only visible panes and reuses the unified-diff renderer.
+Discard requires a confirmed list of worktree paths and the matching status
+revision. Main restores tracked paths from the index and uses Electron's system
+trash for untracked regular files, with no permanent deletion fallback. Multiple
+trash operations are not atomic; refresh after failures rather than replaying them.
 Missing Git has a centered install/retry state; hooks, signing and external
 diff/filter execution stay disabled. See [Git Diffs](user-guide.md#git-diffs)
 for user-facing behavior and limits.

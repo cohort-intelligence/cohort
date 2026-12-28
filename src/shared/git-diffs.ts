@@ -26,6 +26,10 @@ export const gitChangeSchema = z
   .strict()
 export type GitChange = z.infer<typeof gitChangeSchema>
 
+export function canDiscardGitChange(file: GitChange): boolean {
+  return !file.conflicted && !file.path.endsWith('/') && ['M', 'D', 'T', '?'].includes(file.status)
+}
+
 const snapshot = {
   scope: workbenchScopeSchema,
   directory: z.string().min(1).max(4096),
@@ -75,6 +79,7 @@ const pathMutation = { revision, paths, all: z.literal(true).optional() }
 export const gitMutationSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('stage'), ...pathMutation }).strict(),
   z.object({ action: z.literal('unstage'), ...pathMutation }).strict(),
+  z.object({ action: z.literal('discard'), revision, paths }).strict(),
   z
     .object({
       action: z.literal('commit'),

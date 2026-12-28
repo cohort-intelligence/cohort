@@ -717,6 +717,77 @@ async function setGitState(target: Page, value: Parameters<GitFixture['setGitSta
   }, value)
 }
 
+test('Git multi-selection scopes stage, unstage and confirmed discard to the chosen files', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const fixture = await fixtureWindow(state)
+  try {
+    const changes = ['one.ts', 'keep.ts', 'new.ts'].map((path) => ({
+      ...change,
+      path,
+      status: path === 'new.ts' ? '?' : 'M',
+    }))
+    await setGitState(fixture, { staged: [], changes })
+    await setAppearance(fixture, 'dark')
+    await addWorkspaceTool(fixture, 'Git Diffs')
+    const row = (path: string, group = 'Changes') =>
+      fixture.getByRole('button', { name: `View ${group} diff for ${path}`, exact: true })
+    const item = (name: string) => fixture.getByRole('menuitem', { name, exact: true })
+    const one = row('one.ts')
+    const keep = row('keep.ts')
+    const last = row('new.ts')
+    await one.click()
+    await last.click({ modifiers: ['Shift'] })
+    await expect(keep).toHaveAttribute('aria-pressed', 'true')
+    await keep.click({ modifiers: ['ControlOrMeta'] })
+    await expect(keep).toHaveAttribute('aria-pressed', 'false')
+    await keep.click({ button: 'right' })
+    await expect(item('Stage Changes')).toBeVisible()
+    await fixture.keyboard.press('Escape')
+    await one.click({ button: 'right' })
+    await expect(item('Stage 2 Files')).toBeVisible()
+    await captureGitStep(fixture, 'multi-01-stage-dark.png')
+    await item('Stage 2 Files').click()
+    await expect(keep).toBeVisible()
+    const staged = row('one.ts', 'Staged Changes')
+    await staged.click()
+    await row('new.ts', 'Staged Changes').click({ modifiers: ['ControlOrMeta'] })
+    await staged.press('Shift+F10')
+    await expect(item('Unstage 2 Files')).toBeFocused()
+    await expect(fixture.getByRole('menuitem', { name: /Discard/ })).toHaveCount(0)
+    await captureGitStep(fixture, 'multi-02-unstage-dark.png')
+    await item('Unstage 2 Files').click()
+    await expect(one).toBeVisible()
+    await setAppearance(fixture, 'light')
+    await one.click()
+    await last.click({ modifiers: ['ControlOrMeta'] })
+    await last.click({ button: 'right' })
+    const discard = item('Discard Changes in 2 Files…')
+    await expect(discard).toBeVisible()
+    await captureGitStep(fixture, 'multi-03-discard-light.png')
+    await discard.click()
+    const dialog = fixture.getByRole('dialog', { name: 'Discard Changes?' })
+    await expect(dialog.getByText('one.ts')).toBeVisible()
+    await expect(dialog.getByText('new.ts')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await captureGitStep(fixture, 'multi-04-confirm-light.png')
+    await fixture.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await last.click({ button: 'right' })
+    await discard.click()
+    await dialog.getByRole('button', { name: 'Discard Changes' }).click()
+    await expect(one).toHaveCount(0)
+    await expect(last).toHaveCount(0)
+    await expect(keep).toBeVisible()
+    await captureGitStep(fixture, 'multi-05-result-light.png')
+    const operations = await fixture.evaluate(() =>
+      (window.cohort as DesktopBridge & GitFixture).gitOperations(),
+    )
+    expect(operations.map((op) => op.action)).toEqual(['stage', 'unstage', 'discard'])
+  } finally {
+    await fixture.close()
+  }
+})
+
 async function expectGitEmptyCentered(pane: Locator): Promise<void> {
   await expect
     .poll(() =>

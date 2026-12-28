@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process'
+import { lstat, realpath } from 'node:fs/promises'
 import { devNull } from 'node:os'
+import { dirname, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import {
   GIT_DIFF_LIMITS,
+  canDiscardGitChange,
   gitMutationSchema,
   type GitChange,
   type GitDiff,
@@ -335,6 +338,63 @@ export async function mutateGit(
       ],
       { env, input: mutation.message, maxBuffer: 1024 * 1024 },
     )
+    return
+  }
+  if (mutation.action === 'discard') {
+    if (snapshot.revision !== mutation.revision) throw new Error(snapshotChanged)
+    const changes = new Map(snapshot.changes.map((file) => [file.path, file]))
+    const restore: string[] = []
+    const trash: string[] = []
+    for (const path of new Set(mutation.paths)) {
+      const file = changes.get(path)
+      if (!file || !canDiscardGitChange(file))
+        throw new Error('Choose individual modified, deleted or untracked files to discard.')
+      const absolute = resolve(context.directory, path)
+      if (file.status === '?') trash.push(absolute)
+      else {
+        // Git can report a deletion when a directory now occupies the file's path.
+        const entry = await lstat(absolute).catch((error: unknown) => {
+          if (hasErrorCode(error, 'ENOENT')) return null
+          throw error
+        })
+        if (entry?.isDirectory() || (file.status === 'D' && entry))
+          throw new Error(`Cannot restore ${path} over another entry. Review it in Terminal.`)
+        restore.push(path)
+      }
+    }
+    if (trash.length) {
+      const { shell } = await import('electron')
+      for (const path of trash) {
+        try {
+          if (
+            pathIdentity(await realpath(dirname(path))) !== pathIdentity(dirname(path)) ||
+            !(await lstat(path)).isFile()
+          )
+            throw new Error(snapshotChanged)
+          validate()
+          await shell.trashItem(path)
+        } catch (cause) {
+          throw new Error(
+            `Could not move ${path} to the trash. Refresh to review remaining changes.`,
+            { cause },
+          )
+        }
+      }
+    }
+    if (restore.length) {
+      validate()
+      await runGitMutation(
+        context.directory,
+        [
+          '--literal-pathspecs',
+          'restore',
+          '--worktree',
+          '--pathspec-from-file=-',
+          '--pathspec-file-nul',
+        ],
+        { input: restore.join('\0') + '\0' },
+      )
+    }
     return
   }
   const groupName = mutation.action === 'stage' ? 'changes' : 'staged'

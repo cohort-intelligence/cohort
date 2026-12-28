@@ -10,6 +10,12 @@ and this project adheres to
 
 <!-- Add user-facing changes under this section. Run `npm run release:prepare -- <version>` to cut a release. -->
 
+### Added
+
+- In Git Diffs, use Ctrl/Cmd+click or Shift+click to select files and right-click
+  to stage, unstage or discard changes together. Discard keeps staged edits and
+  moves untracked files to the system trash after confirmation.
+
 ## [0.0.5] - 2026-12-28
 
 ### Added

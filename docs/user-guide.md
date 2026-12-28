@@ -226,7 +226,14 @@ discussion or connecting a Provider):
 - Groups changes into **Changes** (working tree) and **Staged Changes** (index)
   with unified line-numbered diffs. Right-click a file to stage or unstage it
   without switching the current preview, or right-click a group heading to
-  stage or unstage the entire group. The `+` and `−` shortcuts still work.
+  stage or unstage the entire group. Use `Ctrl/Cmd+click` to toggle files or
+  `Shift+click` to select a range within one group. Right-click a selected file
+  to act on the selection. Right-clicking another file targets only that file.
+  The `+` and `−` row buttons still act on individual files.
+- In **Changes**, choose **Discard Changes…** and review the file list before
+  confirming. Tracked files return to their staged version, including restoring
+  deleted files. Unstaged edits are lost; staged changes are preserved. Untracked
+  files go to the system trash or Recycle Bin, never directly to permanent deletion.
 - Write a commit message and choose **Commit staged changes** (`Ctrl/Cmd+Enter`)
   to commit only staged contents. There is no automatic stage-all, amend, or push.
 - Click the branch selector to choose a branch or worktree. Use **Refresh Git Diffs**
