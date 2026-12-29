@@ -36,6 +36,7 @@ import {
 import type { McpImportDraft } from '../../shared/plugin-config'
 
 type PreparedCapability = {
+  source: RegisteredToolSource['public']
   candidate: ToolImportCandidate
   key: string
   fingerprint: string
@@ -102,7 +103,11 @@ function mergeOrigins(
     if (
       !candidate.origins.some((existing) => JSON.stringify(existing) === JSON.stringify(origin))
     ) {
-      if (candidate.origins.length >= 16) throw new Error('A resource has more than 16 origins.')
+      if (candidate.origins.length >= 16) {
+        const warning = 'Only the first 16 origins are shown.'
+        if (!candidate.warnings.includes(warning)) candidate.warnings.push(warning)
+        return
+      }
       candidate.origins.push(origin)
     }
 }
@@ -338,6 +343,13 @@ export class ToolCapabilityImporter {
       }
       for (const resource of resources) {
         signal.throwIfAborted()
+        if (candidates.length >= PLUGIN_LIBRARY_LIMIT) {
+          issues.push({
+            sourceId,
+            message: `Preview limit of ${PLUGIN_LIBRARY_LIMIT} items reached. Select fewer sources to see the remaining items.`,
+          })
+          break
+        }
         let candidate = blankCandidate(resource)
         let prepared: PreparedCapability
         try {
@@ -376,6 +388,7 @@ export class ToolCapabilityImporter {
             prepared = {
               candidate,
               key,
+              source: source.public,
               fingerprint: skillFingerprint(skill),
               kind: 'skill',
               skill,
@@ -406,6 +419,7 @@ export class ToolCapabilityImporter {
             prepared = {
               candidate,
               key,
+              source: source.public,
               fingerprint: mcpFingerprint(draft),
               kind: 'mcp',
               draft,
@@ -454,10 +468,6 @@ export class ToolCapabilityImporter {
           unsupportedByIdentity.set(failureKey, candidate)
         }
         candidates.push(candidate)
-        if (candidates.length > PLUGIN_LIBRARY_LIMIT)
-          throw new Error(
-            `The preview exceeds ${PLUGIN_LIBRARY_LIMIT} resources. Select fewer sources.`,
-          )
       }
     }
     if (this.previews.size >= 3) {
@@ -522,76 +532,39 @@ export class ToolCapabilityImporter {
       })
       if (settings.plugins.length + pending.length > PLUGIN_LIBRARY_LIMIT)
         throw new Error(
-          'The Plugin library would exceed 300 items. Remove items or select fewer capabilities.',
+          `The Plugin library would exceed ${PLUGIN_LIBRARY_LIMIT} items. Remove items or select fewer capabilities.`,
         )
-      for (let offset = 0; offset < pending.length; offset += 30) {
-        signal.throwIfAborted()
-        const batch = pending.slice(offset, offset + 30)
-        const skillPlans = batch.filter((plan) => plan.kind === 'skill')
-        for (const plan of skillPlans)
-          plan.skill.source = {
-            ...plan.skill.source,
-            importedFrom: {
-              key: plan.key,
-              fingerprint: plan.fingerprint,
-              origins: plan.candidate.origins,
-            },
-          }
-        const mcpEntries = batch
-          .filter((plan) => plan.kind === 'mcp')
-          .map((plan) => ({
-            plan,
-            entry: {
-              plugin: { ...plan.draft.plugin, id: randomUUID() },
-              source: {
-                type: 'local' as const,
-                location: plan.candidate.origins[0]!.location,
-                ...(plan.revision ? { revision: plan.revision } : {}),
-                importedFrom: {
-                  key: plan.key,
-                  fingerprint: plan.fingerprint,
-                  origins: plan.candidate.origins,
-                  ...(plan.project ? { project: plan.project } : {}),
-                },
-              },
-              addedAt: Date.now(),
-            },
-          }))
-        const credentials = Object.fromEntries(
-          mcpEntries
-            .filter(({ plan }) => input.copyConfiguredValues.includes(plan.candidate.id))
-            .map(({ plan, entry }) => [entry.plugin.id, plan.draft.credentials]),
-        )
-        let savedSkills: PluginLibraryEntry[] = []
-        const persist = async (entries: PluginLibraryEntry[]) => {
-          await this.library.add([...entries, ...mcpEntries.map(({ entry }) => entry)], credentials)
-        }
-        if (skillPlans.length)
-          savedSkills = await this.skills.installPrepared(
-            skillPlans.map((plan) => plan.skill),
-            signal,
-            persist,
-          )
-        else await persist([])
-        const imported: ToolImportProgress['imported'] = []
-        for (let index = 0; index < skillPlans.length; index++)
-          imported.push({
-            candidateId: skillPlans[index]!.candidate.id,
-            pluginId: savedSkills[index]!.plugin.id,
-            name: savedSkills[index]!.plugin.name,
-            kind: 'skill',
-          })
-        for (const { plan, entry } of mcpEntries)
-          imported.push({
-            candidateId: plan.candidate.id,
-            pluginId: entry.plugin.id,
-            name: entry.plugin.name,
-            kind: 'mcp',
-          })
-        progress.imported.push(...imported)
-        progress.resolved.push(...imported)
-        publish()
+      const bySource = new Map<string, PreparedCapability[]>()
+      for (const plan of pending) {
+        const group = bySource.get(plan.source.id)
+        if (group) group.push(plan)
+        else bySource.set(plan.source.id, [plan])
       }
+      const failures: string[] = []
+      for (const group of bySource.values()) {
+        for (let offset = 0; offset < group.length; offset += 30) {
+          signal.throwIfAborted()
+          const batch = group.slice(offset, offset + 30)
+          let imported: ToolImportProgress['imported']
+          try {
+            imported = await this.saveBatch(batch, input, signal)
+          } catch (error) {
+            signal.throwIfAborted()
+            if (error instanceof AggregateError) throw error
+            const source = group[0]!.source
+            const label =
+              source.scope === 'manual'
+                ? (source.displayPath?.relative ?? source.label)
+                : source.label
+            failures.push(`${label}: ${sourceError(error)}`)
+            break
+          }
+          progress.imported.push(...imported)
+          progress.resolved.push(...imported)
+          publish()
+        }
+      }
+      if (failures.length) throw new Error(failures.join('; '))
       progress.status = 'complete'
       progress.message =
         'Import complete. No Agents were enabled and no tools or scripts were started.'
@@ -600,12 +573,85 @@ export class ToolCapabilityImporter {
       return progress
     } catch (error) {
       progress.status = 'failed'
-      progress.message = `${progress.imported.length} imported, ${progress.skipped.length} already imported; ${progress.total - progress.imported.length - progress.skipped.length} remaining items were not saved. ${sourceError(error)} Retry uses the same approved snapshots and skips saved items.`
+      const retry =
+        error instanceof AggregateError
+          ? ''
+          : ' Retry uses the same approved snapshots and skips saved items.'
+      progress.message = `${progress.imported.length} imported, ${progress.skipped.length} already imported; ${progress.total - progress.imported.length - progress.skipped.length} remaining items were not saved. ${sourceError(error)}${retry}`
       publish()
       throw new Error(progress.message, { cause: error })
     } finally {
       preview.installing = false
     }
+  }
+
+  private async saveBatch(
+    batch: PreparedCapability[],
+    input: ToolImportCommit,
+    signal: AbortSignal,
+  ): Promise<ToolImportProgress['imported']> {
+    const skillPlans = batch.filter((plan) => plan.kind === 'skill')
+    for (const plan of skillPlans)
+      plan.skill.source = {
+        ...plan.skill.source,
+        importedFrom: {
+          key: plan.key,
+          fingerprint: plan.fingerprint,
+          origins: plan.candidate.origins,
+        },
+      }
+    const mcpEntries = batch
+      .filter((plan) => plan.kind === 'mcp')
+      .map((plan) => ({
+        plan,
+        entry: {
+          plugin: { ...plan.draft.plugin, id: randomUUID() },
+          source: {
+            type: 'local' as const,
+            location: plan.candidate.origins[0]!.location,
+            ...(plan.revision ? { revision: plan.revision } : {}),
+            importedFrom: {
+              key: plan.key,
+              fingerprint: plan.fingerprint,
+              origins: plan.candidate.origins,
+              ...(plan.project ? { project: plan.project } : {}),
+            },
+          },
+          addedAt: Date.now(),
+        },
+      }))
+    const credentials = Object.fromEntries(
+      mcpEntries
+        .filter(({ plan }) => input.copyConfiguredValues.includes(plan.candidate.id))
+        .map(({ plan, entry }) => [entry.plugin.id, plan.draft.credentials]),
+    )
+    let savedSkills: PluginLibraryEntry[] = []
+    const persist = async (entries: PluginLibraryEntry[]) => {
+      await this.library.add([...entries, ...mcpEntries.map(({ entry }) => entry)], credentials)
+    }
+    if (skillPlans.length)
+      savedSkills = await this.skills.installPrepared(
+        skillPlans.map((plan) => plan.skill),
+        signal,
+        persist,
+      )
+    else await persist([])
+    const imported: ToolImportProgress['imported'] = []
+    for (let index = 0; index < skillPlans.length; index++)
+      imported.push({
+        candidateId: skillPlans[index]!.candidate.id,
+        pluginId: savedSkills[index]!.plugin.id,
+        name: savedSkills[index]!.plugin.name,
+        kind: 'skill',
+      })
+    for (const { plan, entry } of mcpEntries)
+      imported.push({
+        candidateId: plan.candidate.id,
+        pluginId: entry.plugin.id,
+        name: entry.plugin.name,
+        kind: 'mcp',
+      })
+    return imported
   }
 
   discard(previewId: string): void {

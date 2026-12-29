@@ -212,8 +212,9 @@ export class PluginLibrary {
         () => this.write(next),
         updateSettings,
         () => this.write(previous),
-        () =>
-          new Error(
+        (error, rollback) =>
+          new AggregateError(
+            [error, rollback],
             'Plugin save and credential rollback failed. Reload settings before using Plugins.',
           ),
       )

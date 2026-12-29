@@ -424,6 +424,29 @@ enabled_tools = []
     expect(JSON.stringify(preview)).not.toContain('unrelated')
   })
 
+  it('treats empty VS Code configs as empty sources but still reports malformed JSONC', async () => {
+    const f = await fixture()
+    const user = join(f.environment.APPDATA, 'Code', 'User')
+    await file(join(user, 'mcp.json'), '')
+    await file(join(user, 'profiles', 'blank', 'mcp.json'), '\uFEFF  // No servers yet\n')
+    await file(join(user, 'profiles', 'broken', 'mcp.json'), '{"servers":')
+    await file(join(f.project, '.vscode', 'mcp.json'), { servers: { local: { command: 'node' } } })
+    const catalogue = await f.importer.discover({ directory: f.project, root: f.project })
+    const preview = await f.importer.preview(
+      detected(catalogue, 'copilot-vscode', 'mcp'),
+      new AbortController().signal,
+    )
+    expect(preview.candidates.map((item) => item.name)).toEqual(['local'])
+    expect(preview.issues).toEqual([
+      {
+        sourceId: catalogue.sources.find((source) => source.label === 'VS Code profile broken')!.id,
+        message: expect.stringContaining('Invalid JSONC configuration'),
+      },
+    ])
+    const result = await f.importer.commit(request(preview), new AbortController().signal, () => {})
+    expect(result.imported.map((entry) => entry.name)).toEqual(['local'])
+  })
+
   it('supports Copilot local aliases and VS Code JSONC, env aliases, input placeholders and workspace variables', async () => {
     const f = await fixture()
     await file(join(f.environment.COPILOT_HOME, 'mcp-config.json'), {
@@ -624,8 +647,19 @@ describe('Approved mixed import snapshots and persistence', () => {
       detected(catalogue, 'copilot-cli'),
       new AbortController().signal,
     )
+    const extra = join(f.root, 'extra.json')
+    await file(extra, { servers: { overflow: { command: 'node' } } })
+    const source = await f.importer.registerChosenSource({ kind: 'mcp' }, extra)
+    const limited = await f.importer.preview(
+      [...detected(catalogue, 'copilot-cli'), source.id],
+      new AbortController().signal,
+    )
+    expect(limited.issues).toEqual([
+      { sourceId: source.id, message: expect.stringContaining('Preview limit') },
+    ])
+    expect(limited.candidates).toHaveLength(preview.candidates.length)
     const add = vi.spyOn(f.library, 'add')
-    const result = await f.importer.commit(request(preview), new AbortController().signal, () => {})
+    const result = await f.importer.commit(request(limited), new AbortController().signal, () => {})
     expect(add.mock.calls.map(([entries]) => entries.length)).toEqual([
       ...Array<number>(33).fill(30),
       10,
@@ -635,7 +669,7 @@ describe('Approved mixed import snapshots and persistence', () => {
     await expect(stat(marker)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('reports partial commits, removes staged files from a failed mixed batch and retries the same snapshot without duplicates', async () => {
+  it('keeps a later Skill source when an MCP batch fails and retries only missing entries', async () => {
     const f = await fixture()
     const source = join(f.home, '.agents', 'skills', 'portable')
     await skill(source)
@@ -659,15 +693,16 @@ describe('Approved mixed import snapshots and persistence', () => {
     })
     await expect(
       f.importer.commit(request(preview), new AbortController().signal, () => {}),
-    ).rejects.toThrow('30 imported')
-    expect(f.importer.progress).toMatchObject({ status: 'failed', imported: expect.any(Array) })
-    expect((await f.store.global()).plugins).toHaveLength(30)
-    expect(await readdir(join(f.root, 'data', 'plugins', 'skills'))).toEqual([])
+    ).rejects.toThrow(/31 imported.*Copilot CLI MCP.*Second batch refused/)
+    expect(f.importer.progress?.status).toBe('failed')
+    const saved = (await f.store.global()).plugins
+    expect(saved).toHaveLength(31)
+    expect(saved.some((entry) => entry.plugin.type === 'skill')).toBe(true)
     await file(join(source, 'support.txt'), 'changed after failure')
     failing.mockRestore()
     const result = await f.importer.commit(request(preview), new AbortController().signal, () => {})
-    expect(result.imported).toHaveLength(2)
-    expect(result.skipped).toHaveLength(30)
+    expect(result.imported.map((entry) => entry.name)).toEqual(['server-30'])
+    expect(result.skipped).toHaveLength(31)
     expect(result.resolved).toHaveLength(32)
     const entries = (await f.store.global()).plugins
     expect(new Set(result.resolved.map((entry) => entry.pluginId))).toEqual(
@@ -677,6 +712,54 @@ describe('Approved mixed import snapshots and persistence', () => {
     const copied = entries.find((entry) => entry.plugin.type === 'skill')!.plugin
     if (copied.type !== 'skill') throw new Error('Expected a Skill.')
     expect(await readFile(join(copied.directory, 'support.txt'), 'utf8')).toBe('approved')
+  })
+
+  it('rolls back a failed Skill source without blocking another source of the same app', async () => {
+    const f = await fixture()
+    await skill(join(f.home, '.agents', 'skills', 'portable'))
+    await file(
+      join(f.environment.CODEX_HOME, 'config.toml'),
+      '[mcp_servers.docs]\ncommand="node"\n',
+    )
+    const catalogue = await f.importer.discover()
+    const ids = [...detected(catalogue, 'codex', 'skill'), ...detected(catalogue, 'codex', 'mcp')]
+    const signal = new AbortController().signal
+    const preview = await f.importer.preview(ids, signal)
+    vi.spyOn(f.library, 'add').mockRejectedValueOnce(new Error('Skill save refused'))
+    await expect(f.importer.commit(request(preview), signal, () => {})).rejects.toThrow(
+      /1 imported.*Shared user Skills.*Skill save refused/,
+    )
+    expect(await readdir(join(f.root, 'data', 'plugins', 'skills'))).toEqual([])
+    expect((await f.store.global()).plugins.map((entry) => entry.plugin.name)).toEqual(['docs'])
+    const retry = await f.importer.commit(request(preview), signal, () => {})
+    expect(retry.imported.map((entry) => entry.kind)).toEqual(['skill'])
+    expect(retry.resolved).toHaveLength(2)
+  })
+
+  it('stops before writing another source when cancellation interrupts a save', async () => {
+    const f = await fixture()
+    await file(
+      join(f.environment.CODEX_HOME, 'config.toml'),
+      '[mcp_servers.docs]\ncommand="node"\n',
+    )
+    await file(join(f.environment.COPILOT_HOME, 'mcp-config.json'), {
+      mcpServers: { other: { command: 'node' } },
+    })
+    const catalogue = await f.importer.discover()
+    const controller = new AbortController()
+    const preview = await f.importer.preview(
+      [...detected(catalogue, 'codex'), ...detected(catalogue, 'copilot-cli')],
+      controller.signal,
+    )
+    const save = vi.spyOn(f.library, 'add').mockImplementationOnce(async () => {
+      controller.abort(new Error('Import cancelled'))
+      throw new Error('Interrupted write')
+    })
+    await expect(f.importer.commit(request(preview), controller.signal, () => {})).rejects.toThrow(
+      'Import cancelled',
+    )
+    expect(save).toHaveBeenCalledTimes(1)
+    expect((await f.store.global()).plugins).toHaveLength(0)
   })
 
   it('enforces exact fingerprints inside serialized writes when two previews race', async () => {
