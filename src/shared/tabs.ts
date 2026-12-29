@@ -1,13 +1,15 @@
 import { z } from 'zod'
-import type { Discussion, Message, TeamMember, WorkspaceSnapshot } from './contracts'
+import type { Discussion, Message, Project, TeamMember, WorkspaceSnapshot } from './contracts'
 import { MESSAGE_ROLE } from './conversation-values'
 import { MEMBER_ROLE } from './team-values'
 import { ATTACHMENT_LIMITS, attachmentSchema, linkAttachmentSchema } from './attachments'
 import { isPersonal, workspaceContexts } from './personal'
+import { projectDirectory } from './project-workspace'
 
 const selectionSchema = z.object({
   discussionId: z.string().nullable(),
   memberId: z.string().nullable(),
+  directoryDiscussions: z.record(z.string(), z.string()).optional(),
 })
 export const workspaceViewSchema = z
   .object({
@@ -47,6 +49,42 @@ export function agentTabs(members: TeamMember[], selectedId: string | null | und
   }
 }
 
+type Selection = z.infer<typeof selectionSchema>
+
+export function selectedDiscussion(project: Project, discussions: Discussion[], saved?: Selection) {
+  if (isPersonal(project)) {
+    return (
+      discussions.find((item) => item.id === saved?.discussionId) ??
+      discussions.find((item) => !item.archived && !item.messages.length)
+    )
+  }
+  const remembered = saved?.directoryDiscussions?.[projectDirectory(project)]
+  return (
+    discussions.find((item) => item.id === (remembered ?? saved?.discussionId)) ??
+    discussions.find((item) => !item.archived) ??
+    discussions[0]
+  )
+}
+
+export function discussionSelection(
+  project: Project,
+  saved: Selection | undefined,
+  discussionId: string | null,
+  memberId: string | null,
+): Selection {
+  const directory = projectDirectory(project)
+  let directoryDiscussions = saved?.directoryDiscussions
+  if (
+    !isPersonal(project) &&
+    directory &&
+    discussionId &&
+    directoryDiscussions?.[directory] !== discussionId
+  ) {
+    directoryDiscussions = { ...directoryDiscussions, [directory]: discussionId }
+  }
+  return { discussionId, memberId, ...(directoryDiscussions ? { directoryDiscussions } : {}) }
+}
+
 export function reconcileWorkspaceView(
   state: WorkspaceView,
   snapshot: WorkspaceSnapshot,
@@ -55,16 +93,18 @@ export function reconcileWorkspaceView(
   for (const project of workspaceContexts(snapshot)) {
     const discussions = snapshot.discussions.filter((item) => item.projectId === project.id)
     const saved = state.projects[project.id]
-    const selected =
-      discussions.find((item) => item.id === saved?.discussionId) ??
-      (isPersonal(project)
-        ? discussions.find((item) => !item.archived && !item.messages.length)
-        : (discussions.find((item) => !item.archived) ?? discussions[0]))
-    const selection = {
-      discussionId: selected?.id ?? null,
-      memberId: agentTabs(project.team.members, saved?.memberId ?? selected?.memberId).activeId,
-    }
-    if (saved?.discussionId === selection.discussionId && saved?.memberId === selection.memberId)
+    const selected = selectedDiscussion(project, discussions, saved)
+    const selection = discussionSelection(
+      project,
+      saved,
+      selected?.id ?? null,
+      agentTabs(project.team.members, saved?.memberId ?? selected?.memberId).activeId,
+    )
+    if (
+      saved?.discussionId === selection.discussionId &&
+      saved?.memberId === selection.memberId &&
+      saved.directoryDiscussions === selection.directoryDiscussions
+    )
       continue
     if (projects === state.projects) projects = { ...projects }
     projects[project.id] = selection

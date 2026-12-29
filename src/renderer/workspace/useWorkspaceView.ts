@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import type { WorkspaceSnapshot } from '../../shared/contracts'
 
-import { agentMessages, agentTabs, conversationKey } from '../../shared/tabs'
+import { agentMessages, agentTabs, conversationKey, selectedDiscussion } from '../../shared/tabs'
 
 import { effectiveModel, effectiveProvider } from '../../shared/agent-settings'
 import { providerLabel, providerRuntime } from '../../shared/provider-runtime'
@@ -13,7 +13,6 @@ import { catalogModel, providerModelConnection } from '../../shared/model-connec
 
 import type { Project } from '../../shared/contracts'
 import type { WorkspaceView } from '../../shared/tabs'
-import { isPersonal } from '../../shared/personal'
 export function useWorkspaceView(
   snapshot: WorkspaceSnapshot | null,
   project: Project | undefined,
@@ -22,11 +21,9 @@ export function useWorkspaceView(
   const projectDiscussions =
     snapshot?.discussions.filter((item) => item.projectId === project?.id) ?? []
   const selection = project ? ui.projects[project.id] : undefined
-  const discussion =
-    projectDiscussions.find((item) => item.id === selection?.discussionId) ??
-    (isPersonal(project)
-      ? projectDiscussions.find((item) => !item.archived && !item.messages.length)
-      : undefined)
+  const discussion = project
+    ? selectedDiscussion(project, projectDiscussions, selection)
+    : undefined
   const tabs = agentTabs(project?.team.members ?? [], selection?.memberId)
   const member = project?.team.members.find((item) => item.id === tabs.activeId)
   const run = snapshot?.agentRuns?.find(

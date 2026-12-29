@@ -58,7 +58,8 @@ Ctrl+O** to open another folder directly).
 - Selecting a recent entry goes straight to chat in that exact directory. It
   restores the selected discussion or creates the first one if there is no
   history. If you switched branches outside cohort, the current branch is used;
-  cohort does not switch back to the displayed branch.
+  cohort does not switch back to the displayed branch. If the Workbench would
+  cover chat, it returns to split view or hides on narrow windows without closing tabs.
 - Browsing the project home does not discard drafts, create chats, mark
   background messages read, or stop running Terminals.
 
@@ -292,7 +293,10 @@ the form in place. All three actions stay available while you fill in the form.
   worktrees). New worktree destinations must not already exist and must sit
   outside source worktrees and cohort data.
 - Project identity, Team configuration, and discussions stay shared across the
-  main checkout and all linked worktrees of the same repository.
+  main checkout and all linked worktrees of the same repository. Each directory
+  remembers its last selected discussion, even after restarting cohort. Switching
+  branches in the same directory does not change that selection. On the first
+  visit to a worktree, the project's current discussion stays selected.
 - Branch checkout in cohort waits for active work using that directory to finish
   or stop. External or Agent-initiated branch/HEAD changes do not interrupt
   running Agents or split discussion history.

@@ -6,6 +6,7 @@ import {
   agentMessages,
   agentTabs,
   conversationKey,
+  discussionSelection,
   emptyWorkspaceView,
   parseWorkspaceView,
   reconcileWorkspaceView,
@@ -104,6 +105,35 @@ describe('independent discussion and agent axes', () => {
     expect(next.drafts[conversationKey('p', 'b', coordinator.id)]).toBeUndefined()
     expect(next.drafts[conversationKey('other', 'b', specialist.id)]).toBeUndefined()
     expect(conversationKey('a:b', 'c', 'd')).not.toBe(conversationKey('a', 'b:c', 'd'))
+  })
+
+  it('remembers discussions by directory across reloads, branch changes and deletion', () => {
+    const primary = { ...snapshot.projects[0]!, path: '/repo' }
+    const linked = {
+      ...primary,
+      workspace: {
+        id: 'w',
+        path: '/linked',
+        branch: 'feature',
+        head: 'abc',
+        repositoryPath: '/repo/.git',
+      },
+    }
+    const view = reconcileWorkspaceView(emptyWorkspaceView(), { ...snapshot, projects: [primary] })
+    view.projects.p = discussionSelection(linked, view.projects.p, 'b', specialist.id)
+    const restored = parseWorkspaceView(JSON.stringify(view))
+    const back = reconcileWorkspaceView(restored, { ...snapshot, projects: [primary] })
+    expect(back.projects.p).toMatchObject({ discussionId: 'a', memberId: specialist.id })
+    const switched = {
+      ...snapshot,
+      projects: [
+        { ...linked, workspace: { ...linked.workspace, id: 'new', branch: 'other', head: 'def' } },
+      ],
+    }
+    expect(reconcileWorkspaceView(back, switched).projects.p?.discussionId).toBe('b')
+    const removed = reconcileWorkspaceView(back, { ...switched, discussions: [topic('a')] })
+    expect(removed.projects.p?.discussionId).toBe('a')
+    expect(reconcileWorkspaceView(removed, switched).projects.p?.discussionId).toBe('a')
   })
 
   it('does not replace view state when only conversation content changes', () => {

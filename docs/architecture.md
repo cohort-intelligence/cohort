@@ -331,6 +331,10 @@ metadata and per-discussion histories/assets under the application's user-data
 root. [Repository identity](../src/main/projects/source-workspaces.ts) hashes the
 canonical Git common directory (or canonical non-Git directory), so all linked
 worktrees share one Team and session list without writing configuration to source.
+Renderer view state remembers discussion IDs per canonical directory within each
+project, independently of HEAD and the repository-wide Agent tab. A first visit
+uses the project selection. Missing discussions fall back to the first active
+record or, if all are archived, the first history entry.
 [History storage](../src/main/workspace/store.ts) keeps the repository index,
 active scope, Instant-presence flag and recent directories in the root workspace
 file. Repository metadata and version-2 discussion histories are persisted
