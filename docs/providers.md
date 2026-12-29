@@ -162,7 +162,7 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 
 ### New Harness integration checklist
 
-Before marking a new Harness integration complete, verify all three workflows
+Before marking a new Harness integration complete, verify all four workflows
 below. Record the results and any upstream limitations in the integration PR.
 A successful chat alone does not demonstrate any of these workflows.
 
@@ -192,6 +192,12 @@ A successful chat alone does not demonstrate any of these workflows.
    or starting servers. Report incompatible entries individually. Importing a
    server definition does not enumerate its tools, assign it to an Agent or
    grant permission to run it.
+4. **Enable native Project instruction discovery.** For both built-in accounts
+   and custom connections, enable the Harness's native instruction resolver in
+   the selected workspace. With tools disabled, verify that the model returns a
+   marker defined only in the project's root `AGENTS.md`, without including the
+   marker in the user prompt. See [Project runtime verification](#project-runtime-verification)
+   for scope and precedence rules.
 
 ### Project runtime verification
 
