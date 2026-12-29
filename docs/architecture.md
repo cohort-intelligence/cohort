@@ -296,6 +296,8 @@ controller or a captured mutable-state snapshot:
   separate from activation. Recent removal restores focus to the next filtered
   entry or folder-opening action. Opening an entry validates it
   and restores that exact worktree; removal changes only the recent list.
+  Before changing project state, Recent also checks that Git discovery resolves
+  to the saved directory, not an enclosing repository.
   Recent rows show the cached workspace type and last known branch. Opening a
   recent directory uses its current checkout without switching branches. After
   loading repository history, main creates a discussion only if none exists, so

@@ -60,6 +60,9 @@ Ctrl+O** to open another folder directly).
   history. If you switched branches outside cohort, the current branch is used;
   cohort does not switch back to the displayed branch. If the Workbench would
   cover chat, it returns to split view or hides on narrow windows without closing tabs.
+- If a recent folder has become part of a parent Git repository, cohort stops
+  instead of opening the larger directory. Use **Open folder** to choose the
+  workspace explicitly.
 - Browsing the project home does not discard drafts, create chats, mark
   background messages read, or stop running Terminals.
 

@@ -166,6 +166,10 @@ export class WorkspaceProjects {
           )
             throw error
         }
+        if (mode === 'recent' && (!workspace || pathIdentity(root) !== pathIdentity(path)))
+          throw new Error(
+            'This recent folder is no longer a standalone workspace. Use Open folder to choose the intended workspace.',
+          )
         this.services.sources.requireSourceOutsideData(root)
         const id = repositoryId(workspace ?? { path: root, repositoryPath: null })
         let primary = root

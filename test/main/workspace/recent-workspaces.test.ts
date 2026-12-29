@@ -96,6 +96,29 @@ describe('recent folders and worktrees', () => {
     expect(inspect).not.toHaveBeenCalled()
   })
 
+  it('does not widen a recent folder to a newly initialized parent repository', async () => {
+    const f = await personalFixture()
+    const parent = await nonGitDirectory()
+    const folder = join(parent, 'notes')
+    await mkdir(folder)
+    const opened = await f.controller.openProject(folder)
+    const entry = opened.recentWorkspaces![0]!
+    const before = await f.controller.command({ type: 'select-personal' })
+    await testGit(parent, 'init', '--initial-branch=main', '--quiet')
+
+    await expect(
+      f.controller.command({ type: 'open-recent-workspace', id: entry.id }),
+    ).rejects.toThrow(/Open folder/)
+    const after = f.controller.snapshot()
+    expect(after.activeProjectId).toBeNull()
+    expect(after.projects).toEqual(before.projects)
+    expect(after.discussions).toEqual(before.discussions)
+    expect(after.recentWorkspaces).toEqual(before.recentWorkspaces)
+
+    const explicit = await f.controller.openProject(folder)
+    expect(explicit.recentWorkspaces![0]!.path).toBe(await realpath(parent))
+  })
+
   it('keeps unavailable recents, reports the error and does not change the active scope', async () => {
     const f = await personalFixture()
     const folder = join(await nonGitDirectory(), 'missing-folder')
