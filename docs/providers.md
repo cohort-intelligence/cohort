@@ -160,8 +160,43 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 
 ## Provider support standard
 
-To qualify as a **supported LLM Provider** in Project mode, a connection and
-harness must verify all four capabilities end to end:
+### New Harness integration checklist
+
+Before marking a new Harness integration complete, verify all three workflows
+below. Record the results and any upstream limitations in the integration PR.
+A successful chat alone does not demonstrate any of these workflows.
+
+1. **Native sign-in or Connect.** Add a [Built-in account](#built-in-accounts)
+   that lets the user sign in through the native flow or explicitly connect an
+   existing login. Verify model listing and a turn with that account, then sign
+   out or disconnect. Restart cohort and confirm that checking accounts does
+   not silently reconnect it or change the user's external CLI session.
+2. **Launch with a custom connection.** Support a named connection independent
+   of native login. Document the Harness's endpoint, authentication and launch
+   variables, and how [custom connection](#custom-connections) fields map to
+   them. When the Harness accepts a base URL via an environment variable, pass
+   the selected endpoint through that variable in the
+   [isolated child environment](#per-connection-environment-variables-and-secrets).
+   If the upstream API fixes the endpoint, document that limit rather than
+   offering an override that has no effect. With native login disconnected,
+   verify that **Check** and a turn use the configured catalogue and inference
+   endpoints respectively. Invalid settings must fail without falling back to
+   the launching shell, a built-in account or another connection.
+3. **Discover configured Skills and tools.** Add a read-only
+   [source adapter](./architecture.md#third-party-capability-imports) for the
+   Harness's user and repository Skill directories and MCP server definitions.
+   Document supported paths, configuration overrides and unsupported formats in
+   [Import from tools](./plugins-and-tools.md#importing-from-existing-tools).
+   With isolated fixtures, verify discovery, preview, shared-item deduplication
+   and selective import without login, modifying the originals, running scripts
+   or starting servers. Report incompatible entries individually. Importing a
+   server definition does not enumerate its tools, assign it to an Agent or
+   grant permission to run it.
+
+### Project runtime verification
+
+In addition to the Harness checklist, each **supported LLM Provider** connection
+in Project mode must verify all four capabilities end to end:
 
 1. **Project instructions** — use the Harness's native resolver, including
    discovery of a root `AGENTS.md`. Keep native file selection, scope and
