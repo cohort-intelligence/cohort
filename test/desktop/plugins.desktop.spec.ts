@@ -685,7 +685,7 @@ test('chat adds a Skill in one action and keeps invalid sources editable', async
   await options.getByRole('button', { name: 'Add Skill', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add Skill', exact: true })
   const input = dialog.getByRole('textbox', { name: 'Skill folder or GitHub URL', exact: true })
-  const enable = dialog.getByRole('button', { name: 'Add and enable for Coordinator', exact: true })
+  const enable = dialog.getByRole('button', { name: 'Add and enable', exact: true })
   await expect(input).toBeFocused()
   await expect(enable).toBeDisabled()
   await input.fill(empty)

@@ -343,8 +343,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   **MCP Servers** to add tools, configure credentials and check connections.
   **Manage library** in chat opens the tab matching the Agent's Skills or Tools
   menu. **Import from tools** and **Update all** cover the whole library. Use
+  the name search and source or status filters to narrow results, then choose
   **View selected** to review selections across filters before importing.
   From **Add Skill** or **Add tools**, imports are limited to that type.
+  Library imports preselect new, enabled items that need no configuration.
   When adding to an Agent, select the items explicitly.
 - **Global > About:** View cohort version and runtime environment details, copy
   diagnostics, toggle silent update checks on startup, manually check GitHub

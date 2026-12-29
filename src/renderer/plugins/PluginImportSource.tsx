@@ -54,7 +54,7 @@ export function renderPluginImportSource({
           maxLength={4096}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Local folder path or https://github.com/owner/repo/tree/main/skills"
+          placeholder="Local path or GitHub URL…"
           onChange={(event) => setValue(event.target.value)}
         />
         <button
@@ -73,7 +73,7 @@ export function renderPluginImportSource({
       </div>
       <span className="muted">
         {direct
-          ? 'Adds all Skills in the source without running scripts. To choose individual Skills, import from the global library.'
+          ? 'Adds all Skills from this folder or URL.'
           : 'Accepts a single SKILL.md directory, a multi-Skill folder, or a public GitHub URL.'}
       </span>
     </div>

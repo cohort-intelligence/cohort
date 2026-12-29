@@ -1,23 +1,31 @@
 import type { ToolImportCandidate } from '../../shared/tool-import'
 import type { useToolImport } from './useToolImport'
 import { ToolImportCandidateCard } from './ToolImportCandidateCard'
-
-export type ToolImportFilter = 'all' | 'skill' | 'mcp' | 'selected'
+import { importStatuses, initialFilters, type ToolImportFilters } from './tool-import-filters'
 
 export function ToolImportReview({
   form,
   visibleCandidates,
-  filter,
-  setFilter,
+  filters,
+  setFilters,
+  selectedOnly,
   direct,
 }: {
   form: ReturnType<typeof useToolImport>
   visibleCandidates: ToolImportCandidate[]
-  filter: ToolImportFilter
-  setFilter(value: ToolImportFilter): void
+  filters: ToolImportFilters
+  setFilters(value: ToolImportFilters): void
+  selectedOnly: boolean
   direct: boolean
 }) {
-  const hasCandidates = Boolean(form.preview?.candidates.length)
+  const candidates = form.preview?.candidates ?? []
+  const hasCandidates = candidates.length > 0
+  const sources = new Map(
+    candidates.flatMap((candidate) =>
+      candidate.origins.map((origin) => [origin.toolId, origin.label] as const),
+    ),
+  )
+  const filtered = filters.type !== 'all' || filters.query || filters.source || filters.status
   return (
     <fieldset
       className={`plugin-form${direct ? ' tool-import-inline' : ''}`}
@@ -41,29 +49,79 @@ export function ToolImportReview({
           </p>
         )
       })}
-      {hasCandidates && !form.kind && (
-        <div className="tool-import-toolbar">
-          <select
-            name="capabilityType"
-            aria-label="Import capability type"
-            value={filter}
-            onChange={(event) => {
-              const value = event.target.value
-              setFilter(
-                value === 'skill' || value === 'mcp' || value === 'selected' ? value : 'all',
-              )
-            }}
-          >
-            <option value="all">All items</option>
-            <option value="skill">Skills</option>
-            <option value="mcp">MCP tools</option>
-            <option value="selected">Selected items</option>
-          </select>
-          <div className="plugin-selection-summary">
-            <span className="muted">{form.selected.length} selected</span>
+      {hasCandidates && !selectedOnly && (
+        <>
+          <div className="tool-import-filters">
+            <input
+              type="search"
+              aria-label="Search by name"
+              placeholder="Search by name"
+              value={filters.query}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+              }}
+              onChange={(event) => setFilters({ ...filters, query: event.target.value })}
+            />
+            {!form.kind && (
+              <select
+                aria-label="Import capability type"
+                value={filters.type}
+                onChange={(event) => setFilters({ ...filters, type: event.target.value })}
+              >
+                <option value="all">All types</option>
+                <option value="skill">Skills</option>
+                <option value="mcp">MCP Servers</option>
+              </select>
+            )}
+            <select
+              aria-label="Filter by source"
+              value={filters.source}
+              onChange={(event) => setFilters({ ...filters, source: event.target.value })}
+            >
+              <option value="">All sources</option>
+              {filters.source && !sources.has(filters.source) && (
+                <option value={filters.source}>
+                  {form.catalogue?.tools.find((tool) => tool.id === filters.source)?.label ??
+                    'Previous source'}{' '}
+                  (not in results)
+                </option>
+              )}
+              {[...sources].map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by status"
+              value={filters.status}
+              onChange={(event) => setFilters({ ...filters, status: event.target.value })}
+            >
+              <option value="">All statuses</option>
+              {Object.entries(importStatuses).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
+          <div className="tool-import-toolbar">
+            <span className="muted" role="status">
+              Showing {visibleCandidates.length} of {candidates.length}
+            </span>
+            {filtered && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => setFilters(initialFilters)}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        </>
       )}
+      {hasCandidates && selectedOnly && <strong>Selected items</strong>}
       {visibleCandidates.map((candidate) => (
         <ToolImportCandidateCard
           key={candidate.id}
@@ -79,11 +137,9 @@ export function ToolImportReview({
         <p className="tool-import-empty muted">
           {!hasCandidates
             ? 'No items found in the selected sources.'
-            : filter === 'selected'
+            : selectedOnly
               ? 'No items selected.'
-              : filter === 'skill'
-                ? 'No Skills found.'
-                : 'No MCP tools found.'}
+              : 'No items match these filters.'}
         </p>
       )}
     </fieldset>

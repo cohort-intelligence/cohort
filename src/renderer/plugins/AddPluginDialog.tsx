@@ -78,6 +78,7 @@ export function AddPluginDialog({
     add,
   } = form
   const sourceForm = `${id}-source-form`
+  const directSkill = direct && type === 'skill' && !setup
   const addDisabled = busy || blocked || (!imported && !canAdd)
   const enableDisabled =
     addDisabled || Boolean(target && (targetError || (!target.draft && !imported && !checked)))
@@ -121,6 +122,12 @@ export function AddPluginDialog({
                 ? 'Add Skill'
                 : 'Add tools'}
           </h2>
+          {directSkill && member && (
+            <div className="muted plugin-target">
+              {member.name}
+              {project && ` · ${project.name}`}
+            </div>
+          )}
         </div>
       </header>
       <div className="plugin-dialog-body">
@@ -226,16 +233,12 @@ export function AddPluginDialog({
             </form>
             {!setup && (
               <div className="plugin-import-shortcut">
-                <span className="muted">
-                  Already configured in Copilot, Claude Code, Codex or VS Code?
-                </span>
                 <button
                   type="button"
-                  className="text-link"
                   disabled={busy || Boolean(imported)}
                   onClick={() => library.importFromTools(target, { mode, kind: type, configure })}
                 >
-                  <Download size={13} aria-hidden="true" /> Import from tools
+                  <Download size={15} aria-hidden="true" /> Import from tools…
                 </button>
               </div>
             )}
@@ -320,15 +323,17 @@ export function AddPluginDialog({
         )}
       </div>
       <footer className="plugin-dialog-footer">
-        <p className="muted">
-          {target && member
-            ? target.draft
-              ? `Editing the draft for ${member.name.trim() || 'this Agent'}. Resources go into the library now; selections wait for ${target.draft.saveLabel}.`
-              : `For ${member.name} in ${project!.name}`
-            : batch
-              ? 'Global library'
-              : 'Adds to the global library only. Select capabilities separately for each Agent.'}
-        </p>
+        {!directSkill && (
+          <p className="muted">
+            {target && member
+              ? target.draft
+                ? `Editing the draft for ${member.name.trim() || 'this Agent'}. Resources go into the library now; selections wait for ${target.draft.saveLabel}.`
+                : `For ${member.name} in ${project!.name}`
+              : batch
+                ? 'Global library'
+                : 'Adds to the global library only. Select capabilities separately for each Agent.'}
+          </p>
+        )}
         <div className="actions">
           <button type="button" disabled={busy} onClick={requestClose}>
             Cancel
@@ -361,11 +366,13 @@ export function AddPluginDialog({
                       : 'Retry selection'
                     : target?.draft
                       ? 'Add and select in draft'
-                      : target
-                        ? `${batch && type === 'skill' ? batchAddLabel : 'Add'} and enable for ${member?.name ?? 'Agent'}`
-                        : batch
-                          ? batchAddLabel
-                          : 'Add to library'}
+                      : directSkill && target
+                        ? 'Add and enable'
+                        : target
+                          ? `${batch && type === 'skill' ? batchAddLabel : 'Add'} and enable for ${member?.name ?? 'Agent'}`
+                          : batch
+                            ? batchAddLabel
+                            : 'Add to library'}
               </button>
             </>
           )}

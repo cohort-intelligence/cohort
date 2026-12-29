@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { ToolImportCandidate } from '../../shared/tool-import'
+import { importStatus, importStatuses } from './tool-import-filters'
 
 export function ToolImportCandidateCard({
   candidate,
@@ -22,17 +23,13 @@ export function ToolImportCandidateCard({
   const scriptCount = candidate.scripts.length
   const unsupported = candidate.availability === 'unsupported'
   const duplicate = candidate.duplicate === 'existing'
-  const status = unsupported
-    ? 'Unsupported'
-    : duplicate
-      ? reuseExisting
+  const state = importStatus(candidate)
+  const status =
+    state === 'importable'
+      ? null
+      : state === 'existing' && reuseExisting
         ? 'Reuse from library'
-        : 'Already imported'
-      : candidate.duplicate === 'changed'
-        ? 'Changed / separate copy'
-        : candidate.availability === 'configuration-required'
-          ? 'Needs configuration'
-          : null
+        : importStatuses[state]
   const sourceNames = new Set(candidate.origins.map((origin) => origin.label))
   const metadata = [candidate.kind === 'skill' ? 'Skill' : 'MCP tool', ...sourceNames]
   if (!candidate.enabled && !unsupported) metadata.push('Disabled at source')
@@ -65,7 +62,11 @@ export function ToolImportCandidateCard({
         </span>
       </label>
       <div className="tool-import-item-content">
-        {candidate.description && <p>{candidate.description}</p>}
+        {candidate.description && (
+          <p className={detailsOpen ? undefined : 'tool-import-description'}>
+            {candidate.description}
+          </p>
+        )}
         {unsupported &&
           candidate.warnings.map((warning) => (
             <p className="error" key={warning}>
