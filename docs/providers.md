@@ -112,9 +112,12 @@ after saving; changing them requires creating a new connection.
 
 ### Claude Code custom endpoints and Quick fill previews
 
-- Supply only one credential (`ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`). If
-  you leave the default authentication mode unchanged and enter only
-  `ANTHROPIC_AUTH_TOKEN`, cohort selects Bearer token authentication.
+- For a new connection, set one **Environment variables** row: `ANTHROPIC_API_KEY`
+  for an API key or `ANTHROPIC_AUTH_TOKEN` for a Bearer token. Rename the
+  prefilled variable or use a shortcut to add the other one. cohort infers
+  authentication from the populated row, ignores an empty alternative and
+  rejects two populated credentials. To change a saved connection's authentication
+  method, create a new connection.
 - Set a **Model catalogue endpoint** when a compatible service lists models on a
   separate path on the same site. When set, **Check** and model pickers query
   only that endpoint using the same credential as a Bearer token.

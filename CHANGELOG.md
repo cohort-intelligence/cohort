@@ -25,6 +25,11 @@ and this project adheres to
   to stage, unstage or discard changes together. Discard keeps staged edits and
   moves untracked files to the system trash after confirmation.
 
+### Changed
+
+- New Claude Code connections use the API key or Bearer token you enter under
+  **Environment variables**, without a separate authentication selector.
+
 ### Fixed
 
 - A failed Skill or MCP source no longer prevents other sources from saving.
