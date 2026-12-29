@@ -1,4 +1,5 @@
 import {
+  ANTHROPIC_AUTH_ENV,
   ANTHROPIC_ENDPOINT,
   GEMINI_ENDPOINT,
   MODEL_PROVIDER,
@@ -48,7 +49,8 @@ const compatible = (
   label,
   logo,
   preview: true,
-  provider: { type: 'anthropic', baseUrl, catalogUrl, authType: 'bearer' },
+  provider: { type: 'anthropic', baseUrl, catalogUrl },
+  environment: [{ name: ANTHROPIC_AUTH_ENV.bearer }],
 })
 
 const OLLAMA_ENDPOINT = 'http://127.0.0.1:11434/v1'
@@ -161,6 +163,11 @@ export const customHarnesses = {
   },
   [MODEL_PROVIDER.cursor]: { label: 'Cursor (Preview)', defaultPreset: 'cursor' },
 } as const satisfies Record<CustomHarnessId, { label: string; defaultPreset: ProviderPresetId }>
+
+export const claudeCredentialShorthands: readonly EnvironmentShorthand[] = [
+  { name: ANTHROPIC_AUTH_ENV['api-key'], value: '', description: 'API key' },
+  { name: ANTHROPIC_AUTH_ENV.bearer, value: '', description: 'Bearer token' },
+]
 
 export const harnessEnvironmentShorthands: Record<
   CustomHarnessId,

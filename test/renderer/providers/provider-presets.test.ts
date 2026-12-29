@@ -10,9 +10,13 @@ import {
   providerPresetFor,
   providerPresets,
 } from '../../../src/renderer/providers/provider-presets'
-import { validateProviderEnvironment } from '../../../src/main/providers/environment'
+import {
+  inferProviderAuthentication,
+  validateProviderEnvironment,
+} from '../../../src/main/providers/environment'
 import {
   customModelProviderSchema,
+  providerCredentialName,
   NATIVE_MODEL_PROVIDER,
 } from '../../../src/shared/model-provider'
 import { providerLabel, providerRuntime } from '../../../src/shared/provider-runtime'
@@ -59,7 +63,20 @@ describe('Provider connection presets', () => {
       expect(logo).toBe(id)
       if (provider.type !== 'anthropic') throw new Error('Expected an Anthropic-compatible preset.')
       expect(providerRuntime(provider)).toBe('claude-code')
-      expect(provider.authType).toBe('bearer')
+      const environment = environmentVariablesForPreset(providerPresets[id])
+      expect(environment).toEqual([{ name: 'ANTHROPIC_AUTH_TOKEN', value: '' }])
+      const tokenDraft = inferProviderAuthentication({
+        name: id,
+        provider,
+        environment: environment.map(({ name }) => ({ name, value: 'synthetic-token' })),
+      })
+      expect(tokenDraft.provider).toMatchObject({ authType: 'bearer' })
+      const keyDraft = inferProviderAuthentication({
+        name: id,
+        provider,
+        environment: [{ name: 'ANTHROPIC_API_KEY', value: 'synthetic-key' }],
+      })
+      expect(providerCredentialName(keyDraft.provider)).toBe('ANTHROPIC_API_KEY')
       expect(provider.apiKeyEnv).toBeUndefined()
       const endpoint = new URL(provider.baseUrl)
       const catalogue = new URL(provider.catalogUrl!)
@@ -68,7 +85,9 @@ describe('Provider connection presets', () => {
       expect(catalogue.href).not.toBe(endpoint.href)
       if (process.platform === 'win32' || process.platform === 'darwin')
         expect(
-          validateProviderEnvironment(provider, { ANTHROPIC_AUTH_TOKEN: 'synthetic-token' }),
+          validateProviderEnvironment(tokenDraft.provider, {
+            ANTHROPIC_AUTH_TOKEN: 'synthetic-token',
+          }),
         ).toBe('synthetic-token')
     },
   )
@@ -82,7 +101,7 @@ describe('Provider connection presets', () => {
     ])
     if (process.platform === 'win32' || process.platform === 'darwin') {
       const env = Object.fromEntries([
-        ['ANTHROPIC_AUTH_TOKEN', 'synthetic-token'],
+        ['ANTHROPIC_API_KEY', 'synthetic-token'],
         ...claudeShorthands.map(({ name, value }) => [name, value]),
       ])
       expect(validateProviderEnvironment(providerPresets.kimi.provider, env)).toBe(

@@ -10,6 +10,7 @@ import {
 import { providerProfileInputSchema } from '../../shared/provider-profiles'
 import { VendorLogo } from './ProviderLogo'
 import {
+  claudeCredentialShorthands,
   customHarnesses,
   environmentVariablesForPreset,
   harnessEnvironmentShorthands,
@@ -59,7 +60,10 @@ export function ProviderConnectionEditor({
     : providerPresets[draftPreset].harness
   const harnessPresets = presetsForHarness(harness)
   const activePreset: ProviderPreset = providerPresets[draftPreset]
-  const envShorthands = harnessEnvironmentShorthands[harness]
+  const claudeDraft = !profile && provider.type === 'anthropic'
+  const envShorthands = claudeDraft
+    ? [...claudeCredentialShorthands, ...harnessEnvironmentShorthands[harness]]
+    : harnessEnvironmentShorthands[harness]
   const [name, setName] = useState(profile?.name ?? '')
   const [variables, setVariables] = useState<Variable[]>(() =>
     profile
@@ -72,8 +76,6 @@ export function ProviderConnectionEditor({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const credentialName = providerCredentialName(provider)
-  const implicitAnthropicAuth =
-    !profile && provider.type === 'anthropic' && !provider.authType && !provider.apiKeyEnv
   const applyPreset = (presetId: ProviderPresetId) => {
     const entry = providerPresets[presetId]
     setDraftPreset(presetId)
@@ -280,42 +282,6 @@ export function ProviderConnectionEditor({
             )}
           </>
         )}
-        {provider.type === 'anthropic' && (
-          <>
-            <label className="field" htmlFor={`${id}-auth`}>
-              Authentication
-            </label>
-            <select
-              id={`${id}-auth`}
-              disabled={Boolean(profile)}
-              value={provider.authType ?? 'api-key'}
-              onChange={(event) => {
-                const authType = event.target.value === 'bearer' ? 'bearer' : 'api-key'
-                const nextName = provider.apiKeyEnv ?? ANTHROPIC_AUTH_ENV[authType]
-                setProvider({ ...provider, authType })
-                setVariables((current) => {
-                  if (nextName === credentialName) return current
-                  if (
-                    current.some(
-                      (item) => item.name.trim().toUpperCase() === nextName.toUpperCase(),
-                    )
-                  )
-                    return current.filter((item) => item.name !== credentialName || item.value)
-                  return current.map((item) =>
-                    item.name === credentialName ? { ...item, name: nextName, value: '' } : item,
-                  )
-                })
-              }}
-            >
-              <option value="api-key">
-                API key ({provider.apiKeyEnv ?? ANTHROPIC_AUTH_ENV['api-key']})
-              </option>
-              <option value="bearer">
-                Bearer token ({provider.apiKeyEnv ?? ANTHROPIC_AUTH_ENV.bearer})
-              </option>
-            </select>
-          </>
-        )}
         {provider.type === 'openai' && (
           <>
             <label className="field" htmlFor={`${id}-api-env`}>
@@ -368,8 +334,8 @@ export function ProviderConnectionEditor({
           </div>
           <p id={`${id}-help`} className="muted">
             Values are encrypted and never shown again.{' '}
-            {implicitAnthropicAuth
-              ? `Enter one Anthropic credential. Providing only ${ANTHROPIC_AUTH_ENV.bearer} uses Bearer token authentication.`
+            {claudeDraft
+              ? `Set either ${ANTHROPIC_AUTH_ENV['api-key']} (API key) or ${ANTHROPIC_AUTH_ENV.bearer} (Bearer token).`
               : credentialName && `This connection reads ${credentialName}.`}
           </p>
           <div
@@ -412,11 +378,11 @@ export function ProviderConnectionEditor({
                   <button
                     type="button"
                     aria-label={`Remove ${entry.name || 'variable'}`}
-                    onClick={() =>
-                      entry.saved
-                        ? changeVariable(entry.id, { removed: true, value: '' })
-                        : setVariables((current) => current.filter(({ id }) => id !== entry.id))
-                    }
+                    onClick={() => {
+                      setError(null)
+                      if (entry.saved) changeVariable(entry.id, { removed: true, value: '' })
+                      else setVariables((current) => current.filter(({ id }) => id !== entry.id))
+                    }}
                   >
                     <Trash2 size={14} aria-hidden="true" />
                   </button>
@@ -448,7 +414,11 @@ export function ProviderConnectionEditor({
                       type="button"
                       className="provider-env-chip"
                       disabled={exists}
-                      title={`${shorthand.description} (default: ${shorthand.value})`}
+                      title={
+                        shorthand.value
+                          ? `${shorthand.description} (default: ${shorthand.value})`
+                          : shorthand.description
+                      }
                       onClick={() =>
                         setVariables((current) => {
                           const removed = current.find(

@@ -48,14 +48,25 @@ test('named connections coexist with native sign-in and keep values write-only a
   const value = 'synthetic-private-feature-value'
   const variableNames = edit.getByRole('textbox', { name: 'Variable name' })
   const values = edit.getByLabel('Secret value', { exact: true })
-  await edit.getByRole('button', { name: 'Add variable' }).click()
-  await variableNames.last().fill('ANTHROPIC_AUTH_TOKEN')
+  await expect(variableNames).toHaveValue('ANTHROPIC_API_KEY')
+  await expect(edit.getByRole('button', { name: 'ANTHROPIC_API_KEY', exact: true })).toBeDisabled()
+  await edit.getByRole('button', { name: 'Save connection', exact: true }).click()
+  await expect(feedback).toHaveText(
+    'Enter an API key or a Bearer token under Environment variables to save this connection.',
+  )
+  await edit.screenshot({ path: info.outputPath('provider-missing.png'), scale: 'css' })
+  await values.fill('synthetic-old-key')
+  await edit.getByRole('button', { name: 'ANTHROPIC_AUTH_TOKEN', exact: true }).click()
   await values.last().fill(key)
-  await edit.getByRole('combobox', { name: 'Authentication' }).selectOption({
-    label: 'Bearer token (ANTHROPIC_AUTH_TOKEN)',
-  })
-  await expect(variableNames).toHaveCount(1)
-  await expect(values.first()).toHaveValue(key)
+  await edit.getByRole('button', { name: 'Save connection', exact: true }).click()
+  await expect(feedback).toHaveText(
+    'You entered both an API key and a Bearer token. Clear the one you don’t want to use.',
+  )
+  await edit.screenshot({ path: info.outputPath('provider-conflict.png'), scale: 'css' })
+  await edit.getByRole('button', { name: 'Remove ANTHROPIC_API_KEY' }).click()
+  await expect(feedback).toBeEmpty()
+  await expect(values).toHaveValue(key)
+  await edit.screenshot({ path: info.outputPath('provider-token.png'), scale: 'css' })
   await edit.getByRole('button', { name: 'Add variable' }).click()
   await variableNames.last().fill('PROVIDER_FEATURE')
   await values.last().fill(value)
@@ -260,7 +271,6 @@ for (const theme of ['light', 'dark'] as const) {
           'Quick fill',
           'Endpoint (required)',
           'Model catalogue endpoint (optional)',
-          'Authentication',
         ].map(pair)
         const secretRow = region.querySelector('.provider-secret-row')!
         const secretInput = secretRow
@@ -312,7 +322,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(kimiChip).toHaveAttribute('aria-pressed', 'true')
       await expect(endpoint).toHaveValue('https://api.moonshot.cn/anthropic')
       await expect(catalogue).toHaveValue('https://api.moonshot.cn/v1')
-      await expect(form.getByRole('combobox', { name: 'Authentication' })).toHaveValue('bearer')
+      await expect(form.getByRole('combobox', { name: 'Authentication' })).toHaveCount(0)
       await expect(form.getByRole('textbox', { name: 'Variable name' })).toHaveValue(
         'ANTHROPIC_AUTH_TOKEN',
       )

@@ -14,7 +14,9 @@ export function resolveProvider(provider: ModelProvider, profiles: readonly Prov
 }
 
 export function safeProviderError(error: unknown): string {
-  return errorMessage(error).slice(0, 2048)
+  return errorMessage(error)
+    .replace(/^Error invoking remote method 'cohort:save-provider': Error: /, '')
+    .slice(0, 2048)
 }
 
 export function runtimeImageGuidance(

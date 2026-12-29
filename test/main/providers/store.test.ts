@@ -52,7 +52,11 @@ describe('saved Provider environments', () => {
     const apiKey = entry('ANTHROPIC_API_KEY', key)
     const token = entry('ANTHROPIC_AUTH_TOKEN', 'synthetic-gateway-token')
     const input = { name: 'Gateway', provider: anthropic }
-    const saved = await store.save({ ...input, environment: [apiKey] })
+    const saved = await store.save({
+      ...input,
+      environment: [apiKey, entry('ANTHROPIC_AUTH_TOKEN', '')],
+    })
+    expect(saved.environmentNames).toEqual(['ANTHROPIC_API_KEY'])
     for (const invalid of [
       { ...input, environment: [apiKey, token] },
       { ...input, provider: { ...anthropic, authType: 'api-key' as const }, environment: [token] },

@@ -61,15 +61,20 @@ export function inferProviderAuthentication(input: ProviderProfileInput): Provid
   const apiKey = environment.find(
     ({ name }) => name.toUpperCase() === ANTHROPIC_AUTH_ENV['api-key'],
   )
-  const hasToken = environment.some(
-    ({ name, value }) => value && matchesEnvironmentName(name, ANTHROPIC_AUTH_ENV.bearer),
-  )
-  if (!hasToken || apiKey?.value) return input
+  const token = environment.find(({ name }) => name.toUpperCase() === ANTHROPIC_AUTH_ENV.bearer)
+  if (apiKey?.value && token?.value)
+    throw new Error(
+      'You entered both an API key and a Bearer token. Clear the one you don’t want to use.',
+    )
+  if (!apiKey?.value && !token?.value)
+    throw new Error(
+      'Enter an API key or a Bearer token under Environment variables to save this connection.',
+    )
+  const unused = token?.value ? apiKey : token
   return {
     ...input,
-    provider: { ...provider, authType: 'bearer' },
-    environment:
-      apiKey?.value === '' ? environment.filter((entry) => entry !== apiKey) : environment,
+    provider: token?.value ? { ...provider, authType: 'bearer' } : provider,
+    environment: unused ? environment.filter((entry) => entry !== unused) : environment,
   }
 }
 
@@ -107,7 +112,7 @@ export function validateProviderEnvironment(
     ) {
       const mode = key === ANTHROPIC_AUTH_ENV.bearer ? 'Bearer token' : 'API key'
       throw new Error(
-        `Use only ${credentialName} for this connection. To use ${key} instead, choose ${mode} on a new connection.`,
+        `Use only ${credentialName} for this connection. To use ${key} (${mode}), create a new connection.`,
       )
     }
     if (
