@@ -117,7 +117,11 @@ Verifies live baseline tool providers. Optional flags:
 ### `npm run test:provider`
 
 Checks Cursor or a custom Anthropic-compatible service against cohort's
-[Provider support standard](./providers.md#provider-support-standard):
+[Project runtime requirements](./providers.md#project-runtime-verification).
+The smoke runner takes its own endpoint and token. It does not verify native
+sign-in, launching from a saved connection or discovering existing Skills and
+MCP configurations. Verify those separately using the
+[Harness integration checklist](./providers.md#new-harness-integration-checklist).
 
 ```sh
 # 1. List available models from the catalogue
