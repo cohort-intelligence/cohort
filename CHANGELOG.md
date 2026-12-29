@@ -25,6 +25,13 @@ and this project adheres to
   to stage, unstage or discard changes together. Discard keeps staged edits and
   moves untracked files to the system trash after confirmation.
 
+### Fixed
+
+- A failed Skill or MCP source no longer prevents other sources from saving.
+  Retry skips entries already saved to the library.
+- VS Code MCP discovery no longer reports empty or comment-only configuration
+  files as invalid JSONC.
+
 ## [0.0.5] - 2026-12-28
 
 ### Added

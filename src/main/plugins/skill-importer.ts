@@ -317,7 +317,10 @@ export class SkillImporter {
       )
       const failures = cleanup.filter((result) => result.status === 'rejected')
       if (failures.length)
-        throw new Error(`Skill import failed and temporary file cleanup failed: ${String(error)}`)
+        throw new AggregateError(
+          [error, ...failures.map((failure) => failure.reason)],
+          `Skill import failed and temporary file cleanup failed: ${String(error)}`,
+        )
       throw error
     }
   }

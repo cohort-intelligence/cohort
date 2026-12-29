@@ -552,7 +552,10 @@ generic `mcpServers` configurations do not need a tool identity.
 
 [ToolCapabilityImporter](../src/main/plugins/tool-capability-importer.ts) owns
 mixed Skill/MCP previews, canonical source identities, fingerprints, origin
-coalescing, selection validation, batch persistence and retry progress.
+coalescing, selection validation, batch persistence and retry progress. Batches
+are grouped by discovered source ID, not by app or display label. An ordinary
+save failure stops that source but not subsequent sources. Cancellation and
+failed rollback or cleanup stop further writes.
 Fingerprints include supporting Skill bytes and connection semantics, not
 credential values or random IDs. Identical definitions are skipped; changed ones
 are independent copies. The existing

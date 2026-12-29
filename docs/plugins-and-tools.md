@@ -93,13 +93,19 @@ Supported sources:
 | **GitHub Copilot CLI**        | User/shared/repository Skills, installed Plugin Skill components, and native MCP JSON (`COPILOT_HOME` respected)                  |
 | **GitHub Copilot in VS Code** | User/profile and repository `mcp.json` (including JSONC and explicit input placeholders)                                          |
 
+- VS Code discovery reads server definitions from `mcp.json`, not the running
+  editor's list of tools. Empty or comment-only files contribute no servers.
+  Servers provided only by extensions are not discovered through these files.
 - Configured secret values are **not** copied unless you opt in to **Copy
   configured values to encrypted storage**.
 - Native hooks, tool-specific agents, dynamic input/secret commands, OAuth
   sessions, and extension code are intentionally not migrated.
 - Previews are bounded to 2 MiB per config file, 4 MiB per Skill file, 32 MiB
-  combined Skill content, and 300 capabilities; imports persist in batches of at
-  most 30.
+  combined Skill content, and 1,000 capabilities. Imports save up to 30 items
+  at a time from one source. If a source fails, other sources continue and
+  successful batches stay in the library. Retry the same preview to skip saved
+  items. Agent assignment waits until the selected import completes. Cancellation,
+  library-wide validation and rollback failures can stop the whole operation.
 - Additional import formats can be added by implementing a
   [ToolSourceAdapter](../src/main/plugins/sources/base.ts) (see
   [Architecture](./architecture.md)).

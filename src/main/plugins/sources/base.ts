@@ -286,9 +286,10 @@ export abstract class ToolSourceAdapter {
     let value: unknown
     if (format === 'jsonc') {
       const errors: ParseError[] = []
-      value = parseJsonc(text, errors, { allowTrailingComma: true })
+      value = parseJsonc(text, errors, { allowTrailingComma: true, allowEmptyContent: true })
       if (errors.length)
         throw new Error('Invalid JSONC configuration. Fix the file and scan again.')
+      if (value === undefined) return {}
     } else {
       try {
         value = format === 'toml' ? parseToml(text) : JSON.parse(text)
