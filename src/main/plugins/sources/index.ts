@@ -2,6 +2,7 @@ import type { ToolSourceAdapter } from './base'
 import { ClaudeToolSource } from './claude'
 import { CodexToolSource } from './codex'
 import { CopilotCliToolSource } from './copilot'
+import { CursorToolSource } from './cursor'
 import { VsCodeToolSource } from './vscode'
 
 export {
@@ -22,6 +23,7 @@ export {
 export { ClaudeToolSource } from './claude'
 export { CodexToolSource } from './codex'
 export { CopilotCliToolSource } from './copilot'
+export { CursorToolSource } from './cursor'
 export { ManualToolSource } from './manual'
 export { VsCodeToolSource } from './vscode'
 
@@ -31,5 +33,6 @@ export function toolSourceAdapters(): ToolSourceAdapter[] {
     new ClaudeToolSource(),
     new CopilotCliToolSource(),
     new VsCodeToolSource(),
+    new CursorToolSource(),
   ]
 }

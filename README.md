@@ -45,7 +45,7 @@
 - 🧹 **Zero repo clutter:** Team configs, discussion histories, and OS-encrypted
   secrets stay in local app data—never written into your repositories.
 - 🧩 **Reuse your existing setup:** Import Skills and MCP servers from local
-  Claude Code, Codex, Copilot CLI, and VS Code configs via read-only preview
+  Claude Code, Codex, Copilot CLI, Cursor, and VS Code configs via read-only preview
   without copying secrets.
 - 🌿 **Worktree-native Workbench:** Switch branches or Git worktrees from the
   header without interrupting discussions or terminals, and inspect, stage, and
