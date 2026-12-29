@@ -111,6 +111,7 @@
   gap: 8px;
 }
 .recent-workspace-name strong,
+.recent-workspace-branch,
 .recent-workspace-path {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -128,10 +129,12 @@
 .recent-workspace-meta {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  flex-shrink: 0;
+  max-width: 60%;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .recent-workspace-meta .badge {
   flex-shrink: 0;

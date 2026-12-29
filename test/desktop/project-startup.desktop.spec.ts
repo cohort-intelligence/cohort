@@ -51,6 +51,54 @@ async function openProjectFolder(application: ElectronApplication, page: Page, r
   }
 }
 
+test('Recent skips startup for a worktree and a plain folder without discussions', async ({
+  application,
+  directory,
+}, info) => {
+  const page = await application.firstWindow()
+  const repo = await createRepo(join(directory, 'atlas'))
+  const linked = join(directory, 'atlas-search')
+  await git(repo, 'worktree', 'add', '-b', 'feat/search', linked)
+  const plain = join(directory, 'notes')
+  await mkdir(plain)
+  const startup = page.getByRole('region', { name: 'Project startup' })
+  const recent = page.getByRole('region', { name: 'Recent workspaces' })
+  const project = page.getByRole('button', { name: 'Project', exact: true })
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
+  await setAppearance(page, 'dark')
+  for (const folder of [repo, linked, plain]) {
+    await openProjectFolder(application, page, folder)
+    await expect(startup).toBeVisible()
+  }
+  await project.click()
+  await expect(recent.getByText('Folder', { exact: true })).toBeVisible()
+  await expect(recent.getByText('main', { exact: true })).toBeVisible()
+  await expect(recent.getByText('feat/search', { exact: true })).toBeVisible()
+  await capture('01-recent-dark.png')
+  await git(linked, 'switch', '-c', 'feat/refine-search')
+  await recent.getByRole('button', { name: 'Open atlas-search worktree' }).click()
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose source workspace' })).toContainText(
+    'feat/refine-search',
+  )
+  await expect(startup).toHaveCount(0)
+  await capture('02-worktree-dark.png')
+  await setAppearance(page, 'light')
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(900, 760)
+  })
+  await project.click()
+  await expect(recent.getByText('feat/refine-search', { exact: true })).toBeVisible()
+  await capture('03-recent-light.png')
+  await recent.getByRole('button', { name: 'Open notes', exact: true }).click()
+  await expect(recent).toBeHidden()
+  await expect(page.locator('.header-folder')).toHaveText('notes')
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await expect(startup).toHaveCount(0)
+  await capture('04-folder-light.png')
+})
+
 test('Project startup guides Git init for plain folders and inline worktree/branch setup for repositories', async ({
   application,
   directory,

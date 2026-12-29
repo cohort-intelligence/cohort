@@ -51,16 +51,20 @@ when coming from Instant; click the top-left folder name or press **Cmd+O /
 Ctrl+O** to open another folder directly).
 
 - Recent folders and worktrees appear newest first (up to 20 entries), with
-  search by name or path, a **Worktree** badge when applicable, and individual
+  search by name or path, a **Local**, **Worktree**, or **Folder** badge, the
+  last known Git branch when available, and individual
   removal (**x**) that only removes the shortcut without deleting files or
   history.
-- Each recent entry reopens its exact directory, including linked worktrees.
+- Selecting a recent entry goes straight to chat in that exact directory. It
+  restores the selected discussion or creates the first one if there is no
+  history. If you switched branches outside cohort, the current branch is used;
+  cohort does not switch back to the displayed branch.
 - Browsing the project home does not discard drafts, create chats, mark
   background messages read, or stop running Terminals.
 
 ### Project startup
 
-When you open a project that has no discussions yet, cohort displays a
+When you use **Open folder** for a project with no discussions, cohort displays a
 **Project startup** page before entering chat:
 
 - **Git repository:** Shows the current branch/worktree and working-tree status,

@@ -27,6 +27,7 @@ import { toolProjectId, toolSessionId } from '../storage/paths'
 import type { SettingsStore } from '../storage/settings-store'
 import type { ToolServices } from '../tools/services'
 import type { WorkspaceStore } from './store'
+import { newDiscussion } from './workspace-record-commands'
 import type { WorkspaceSources } from './workspace-sources'
 import type { WorkspaceTeamSettings } from './workspace-team-settings'
 
@@ -133,6 +134,13 @@ export class WorkspaceProjects {
   }
 
   openProject(path: string, exactWorkspace = false): Promise<WorkspaceSnapshot> {
+    return this.openDirectory(path, exactWorkspace ? 'exact' : 'folder')
+  }
+
+  private openDirectory(
+    path: string,
+    mode: 'folder' | 'exact' | 'recent',
+  ): Promise<WorkspaceSnapshot> {
     this.host.requireOpen()
     return this.host.track(
       (async () => {
@@ -205,7 +213,7 @@ export class WorkspaceProjects {
           if (workspace) this.services.sources.activateWorkspace(project, workspace)
         } else if (
           workspace &&
-          (exactWorkspace || pathIdentity(root) !== pathIdentity(project.path))
+          (mode !== 'folder' || pathIdentity(root) !== pathIdentity(project.path))
         ) {
           this.services.sources.activateWorkspace(project, workspace)
         }
@@ -214,6 +222,11 @@ export class WorkspaceProjects {
         if (!this.services.teamSettings.loaded(project.id))
           await this.services.teamSettings.loadRepositorySettings(project)
         await this.services.sources.scan(project)
+        if (mode === 'recent' && !state.discussions.some((item) => item.projectId === project.id)) {
+          state.discussions.push(
+            newDiscussion(project, this.services.teamSettings.coordinator(project)),
+          )
+        }
         this.rememberWorkspace(project)
         await this.host.persist()
         return this.host.snapshot()
@@ -343,7 +356,7 @@ export class WorkspaceProjects {
           throw new Error(
             'The recent workspace now points to another directory. Open the intended folder explicitly.',
           )
-        await this.openProject(directory, true)
+        await this.openDirectory(directory, 'recent')
         return
       }
       case COMMAND.removeRecentWorkspace: {

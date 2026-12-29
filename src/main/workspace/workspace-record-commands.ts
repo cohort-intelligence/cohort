@@ -83,6 +83,29 @@ interface ConversationRecordsContext {
   persist(): Promise<void>
   removeSession(projectId: string, discussionId: string): Promise<void>
 }
+export function newDiscussion(
+  project: Project,
+  coordinator: TeamMember,
+  title?: string,
+): Discussion {
+  const now = Date.now()
+  return {
+    id: randomUUID(),
+    projectId: project.id,
+    title: title ?? (isPersonal(project) ? 'New chat' : 'tab'),
+    titleSource:
+      title === undefined ? DISCUSSION_TITLE_SOURCE.pending : DISCUSSION_TITLE_SOURCE.user,
+    memberId: coordinator.id,
+    createdAt: now,
+    updatedAt: now,
+    archived: false,
+    contextFiles: [],
+    messages: [],
+    status: DISCUSSION_STATUS.idle,
+    error: null,
+  }
+}
+
 export async function performConversationRecordCommand(
   command: ConversationRecordCommand,
   context: ConversationRecordsContext,
@@ -118,22 +141,7 @@ export async function performConversationRecordCommand(
         if (discarded.size)
           state.discussions = state.discussions.filter((item) => !discarded.has(item.id))
       }
-      const now = Date.now()
-      state.discussions.push({
-        id: randomUUID(),
-        projectId: project.id,
-        title: title ?? (isPersonal(project) ? 'New chat' : 'tab'),
-        titleSource:
-          title === undefined ? DISCUSSION_TITLE_SOURCE.pending : DISCUSSION_TITLE_SOURCE.user,
-        memberId: context.coordinator(project).id,
-        createdAt: now,
-        updatedAt: now,
-        archived: false,
-        contextFiles: [],
-        messages: [],
-        status: DISCUSSION_STATUS.idle,
-        error: null,
-      })
+      state.discussions.push(newDiscussion(project, context.coordinator(project), title))
       if (fresh) state.activeProjectId = null
       return
     }

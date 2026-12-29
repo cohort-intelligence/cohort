@@ -76,13 +76,20 @@ test('workspace and Settings share fixed 64px chrome without stacked scope rows'
       await expect(branch).toBeVisible()
       await expect(branch).toBeInViewport()
       await expect(branch).toContainText('main')
-      const collapse = page.getByRole('button', {
+      const footer = page.locator('.sidebar-footer')
+      const collapse = footer.getByRole('button', {
         name: 'Collapse project navigation',
         exact: true,
       })
-      const footerBox = await bounds(page.locator('.sidebar-footer'))
+      await expect(collapse).toBeInViewport({ ratio: 1 })
       const collapseBox = await bounds(collapse)
-      expect(collapseBox.y + collapseBox.height).toBeLessThanOrEqual(footerBox.y + 1)
+      const settingsBox = await bounds(
+        footer.getByRole('button', { name: 'Settings', exact: true }),
+      )
+      expect(collapseBox.x + collapseBox.width).toBeLessThanOrEqual(settingsBox.x + 1)
+      expect(
+        Math.abs(collapseBox.y + collapseBox.height / 2 - (settingsBox.y + settingsBox.height / 2)),
+      ).toBeLessThanOrEqual(1)
       await expectHeaderAxis(header, [
         brand.getByRole('img'),
         header.locator('.header-folder'),
@@ -143,15 +150,18 @@ test('workspace and Settings share fixed 64px chrome without stacked scope rows'
       await collapse.click()
       await expect(branch).toBeVisible()
       await expect(branch).toBeInViewport()
-      const expand = page.getByRole('button', { name: 'Expand project navigation', exact: true })
+      const expand = footer.getByRole('button', { name: 'Expand project navigation', exact: true })
+      await expect(expand).toBeInViewport({ ratio: 1 })
       await expect(expand.locator('svg')).toBeVisible()
       await expectHeaderAxis(header, [brand.getByRole('img')])
       const symbol = await bounds(brand.getByRole('img'))
       const expandBox = await bounds(expand)
-      const collapsedFooterBox = await bounds(page.locator('.sidebar-footer'))
+      const collapsedSettingsBox = await bounds(
+        footer.getByRole('button', { name: 'Settings', exact: true }),
+      )
       expect(symbol.width).toBe(24)
       expect(symbol.height).toBe(24)
-      expect(expandBox.y + expandBox.height).toBeLessThanOrEqual(collapsedFooterBox.y + 1)
+      expect(expandBox.y + expandBox.height).toBeLessThanOrEqual(collapsedSettingsBox.y + 1)
       expect((await bounds(header.locator('.header-title'))).x).toBeGreaterThanOrEqual(
         symbol.x + symbol.width + 12,
       )

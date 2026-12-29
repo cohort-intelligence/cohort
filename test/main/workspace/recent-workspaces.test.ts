@@ -20,6 +20,26 @@ async function nonGitDirectory(): Promise<string> {
 }
 
 describe('recent folders and worktrees', () => {
+  it('starts only the first discussion on Recent, not on ordinary folder open', async () => {
+    const f = await personalFixture()
+    const opened = await f.controller.openProject(await nonGitDirectory())
+    const entry = opened.recentWorkspaces![0]!
+    expect(opened.discussions.some((item) => item.projectId === entry.projectId)).toBe(false)
+    const resume = () => f.controller.command({ type: 'open-recent-workspace', id: entry.id })
+    const first = await resume()
+    const discussions = first.discussions.filter((item) => item.projectId === entry.projectId)
+    expect(discussions).toHaveLength(1)
+    await f.controller.command({ type: 'select-personal' })
+    const again = await resume()
+    expect(again.discussions.filter((item) => item.projectId === entry.projectId)).toEqual(
+      discussions,
+    )
+    const saved = await new WorkspaceStore(f.directory).load()
+    expect(saved.discussions.filter((item) => item.projectId === entry.projectId)).toEqual(
+      discussions,
+    )
+  })
+
   it('records actual worktree directories and restores the primary directory exactly', async () => {
     const f = await fixture(false)
     const primary = f.controller.snapshot().recentWorkspaces![0]!
