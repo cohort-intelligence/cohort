@@ -224,6 +224,39 @@ test('Skills popovers transmit backgrounds without fading text and all materials
   }
 })
 
+test('transparency preview follows the slider without adding an interactive composer', async ({
+  openFeedback,
+  application,
+}, testInfo) => {
+  const page = await openFeedback(popoverState())
+  const native = await application.browserWindow(page)
+  await native.evaluate((window) => window.setSize(900, 680))
+  const settings = await openSettings(page)
+  const preview = settings.getByRole('figure', { name: 'Live preview' })
+  const slider = settings.getByRole('slider', { name: 'Transparency', exact: true })
+  const glass = preview.locator('.settings-transparency-glass')
+  const background = () => glass.evaluate((element) => getComputedStyle(element).backgroundColor)
+  await expect(preview.getByRole('textbox')).toHaveCount(0)
+  for (const theme of ['light', 'dark']) {
+    await settings.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await slider.fill('5')
+    await expect(settings.locator('.settings-transparency-value')).toHaveText('5%')
+    const before = await background()
+    await preview.scrollIntoViewIfNeeded()
+    await settings.screenshot({ path: testInfo.outputPath(`${theme}-05.png`) })
+    await slider.fill('65')
+    await expect.poll(background).not.toBe(before)
+    await expect(settings.locator('.settings-transparency-value')).toHaveText('65%')
+    await settings.screenshot({ path: testInfo.outputPath(`${theme}-65.png`) })
+  }
+  await settings.getByRole('checkbox', { name: 'Reduce transparency' }).check()
+  await expect(slider).toBeDisabled()
+  await expect(glass).toHaveCSS('backdrop-filter', 'none')
+  await preview.scrollIntoViewIfNeeded()
+  await settings.screenshot({ path: testInfo.outputPath('reduced.png') })
+})
+
 test('Reduce transparency is accessible, waits for saving and retains the saved choice after failures and reload', async ({
   openFeedback,
 }) => {

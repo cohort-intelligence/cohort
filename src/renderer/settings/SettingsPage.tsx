@@ -288,12 +288,16 @@ export function SettingsPage({
                   {appearance.reduceTransparency ? 'Off' : `${appearance.surfaceTransparency}%`}
                 </output>
               </div>
-              <div className="settings-transparency-preview" aria-hidden="true">
-                <span className="settings-transparency-backdrop">
-                  Coordinator · Review changes · /compact · /review · /permissions · Ready
-                </span>
-                <span className="settings-transparency-glass">Floating surface preview</span>
-              </div>
+              <figure className="settings-transparency-preview">
+                <figcaption>Live preview</figcaption>
+                <div className="settings-transparency-scene" aria-hidden="true">
+                  <div className="settings-transparency-backdrop">
+                    <span />
+                    <span />
+                  </div>
+                  <span className="settings-transparency-glass">Message the team…</span>
+                </div>
+              </figure>
             </div>
             <TerminalFontSetting
               family={terminalFontFamily}

@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Preview floating surface transparency on a miniature chat as you adjust
+  the slider in **Settings > Appearance**.
 - Find imports by app and scope, search by name, and filter by source and
   status without losing selections. Review hidden selections before importing.
 - Manage Skills and MCP servers in separate tabs under **Skills & MCP**.
