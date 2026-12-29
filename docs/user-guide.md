@@ -335,8 +335,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
 **Esc** or the back arrow to return without losing drafts or reading position).
 
 - **Global > Appearance:** Select **System**, **Light**, or **Dark** monochrome
-  themes, configure **Terminal font**, and toggle **Accessibility > Reduce
-  transparency** (OS accessibility preferences always take precedence).
+  themes and configure **Terminal font**. Drag **Transparency** under **Floating
+  surfaces** to see the effect on a sample chat in **Live preview**. Turn on
+  **Accessibility > Reduce transparency** for solid backgrounds (OS accessibility
+  preferences always take precedence).
 - **Global > Providers:** Manage Built-in accounts and Saved custom Provider
   connections.
 - **Global > Skills & MCP:** Choose **Skills** to add or review Skills, or

@@ -274,30 +274,63 @@
   border-radius: 6px;
 }
 .settings-transparency-preview {
-  position: relative;
-  display: grid;
-  place-items: center;
-  max-width: 380px;
-  min-block-size: 48px;
-  margin-top: 10px;
-  padding: 8px 12px;
+  max-inline-size: 380px;
+  margin: 12px 0 0;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
   overflow: hidden;
 }
-.settings-transparency-backdrop {
-  grid-area: 1 / 1;
+.settings-transparency-preview figcaption {
+  margin-block-end: 8px;
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
+}
+.settings-transparency-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
   user-select: none;
+  pointer-events: none;
+}
+.settings-transparency-backdrop {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+}
+.settings-transparency-backdrop span {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.settings-transparency-backdrop span::before,
+.settings-transparency-backdrop span::after {
+  content: '';
+  border-radius: 999px;
+  background: currentColor;
+}
+.settings-transparency-backdrop span::before {
+  block-size: 20px;
+  opacity: 0.55;
+}
+.settings-transparency-backdrop span::after {
+  block-size: 6px;
+  inline-size: 68%;
+  opacity: 0.65;
+}
+.settings-transparency-backdrop span:last-child::after {
+  inline-size: 92%;
+  opacity: 0.35;
 }
 .settings-transparency-glass {
   grid-area: 1 / 1;
-  padding: 6px 14px;
+  justify-self: end;
+  inline-size: 68%;
+  padding: 10px 14px;
   border: 1px solid var(--glass-border);
   border-radius: 10px;
   background-color: var(--acrylic-glass-float);
