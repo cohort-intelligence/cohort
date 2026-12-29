@@ -67,9 +67,18 @@ original configs or executing any commands.
   importing for an Agent, check the target name and select items explicitly.
   **Add to library only** skips assignment. Draft selections take effect only
   after saving the Team or creating the Agent.
-- In a mixed review, the footer counts all selected Skills and MCP servers,
-  including those hidden by a filter. **Select all shown** affects only the
-  visible items. Use **View selected** to review the full selection.
+- **Import Skills** and **Import MCP Servers** show only the corresponding sources.
+  Only **Import from tools** in the global library combines both types. New,
+  enabled items that need no configuration are preselected for library imports.
+  Review the selection before importing. Expand **Details** for full descriptions.
+- Sources are grouped by app and scope (**User** or **This repository**).
+  Choose a Skill folder or MCP file manually if no matching source appears.
+  In chat, **Hide sources** gives the results more room.
+- Search names and combine type, source and status filters without rescanning.
+  A shared item matches each of its source apps but appears only once. The footer
+  counts hidden selections; **Select all shown** affects only visible eligible
+  items. **View selected** ignores filters, **Back to results** restores them,
+  and **Clear filters** resets the search without changing the selection.
 - The library import result lists imported and skipped counts and names servers
   needing configuration. Choose **Configure** to open the credential editor.
   Checking a connection is a separate action; its result appears on the card

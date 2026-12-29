@@ -301,16 +301,16 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-.plugin-import-shortcut {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+.plugin-target {
+  margin-block-start: 4px;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.plugin-import-shortcut {
+  margin-block: 14px;
+}
+.plugin-dialog-direct .plugin-import-shortcut {
+  margin-block-end: 0;
 }
 .plugin-preview-toolbar {
   display: flex;
@@ -471,8 +471,45 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.tool-import-source-group:has(+ .tool-import-source-group) {
-  margin-block-end: 24px;
+.tool-import-scope {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 6px;
+}
+.tool-import-scope > strong {
+  padding: 10px 0 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.tool-import-scope + .tool-import-scope {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 4px;
+  margin-block-start: 4px;
+}
+.tool-import-scope > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 4px;
+}
+.tool-import-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+.tool-import-filters input {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+}
+.tool-import-filters select {
+  flex: 1 1 115px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: 12px;
+}
+.tool-import-dialog .tool-import-toolbar,
+.tool-import-dialog .tool-import-details {
+  font-size: 12px;
 }
 .tool-import-source-group > legend {
   max-inline-size: 100%;
@@ -560,9 +597,6 @@
 .tool-import-source-line {
   padding-block: 8px;
   border-radius: 6px;
-}
-.tool-import-source-line + .tool-import-source-line {
-  margin-block-start: 4px;
 }
 .tool-import-source-line:has(input:checked),
 .tool-import-item[data-selected='true'] {
@@ -654,6 +688,12 @@
   padding: 0 10px 8px 32px;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+.tool-import-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .tool-import-item-content p {
   margin: 0 0 4px;

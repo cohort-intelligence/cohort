@@ -1,5 +1,6 @@
 import { ToolImportSources } from './ToolImportSources'
-import { ToolImportReview, type ToolImportFilter } from './ToolImportReview'
+import { ToolImportReview } from './ToolImportReview'
+import { filterCandidates, initialFilters } from './tool-import-filters'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check } from 'lucide-react'
 import type { WorkspaceSnapshot } from '../../shared/contracts'
@@ -59,7 +60,9 @@ export function ImportFromToolsDialog({
   const targetName = target
     ? pluginTargetState(snapshot, target)?.member.name.trim() || 'this Agent'
     : ''
-  const [filter, setFilter] = useState<ToolImportFilter>('all')
+  const [filters, setFilters] = useState(initialFilters)
+  const [selectedOnly, setSelectedOnly] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const committing = form.operation === 'commit'
   const reading = form.operation === 'scan'
   const results = form.progress
@@ -70,10 +73,16 @@ export function ImportFromToolsDialog({
     !form.selectionPending && (form.step === 'review' || (direct && form.importReady))
   const candidates = showCandidates ? (form.preview?.candidates ?? []) : []
   const selected = candidates.filter((candidate) => form.selected.includes(candidate.id))
-  const visibleCandidates =
-    filter === 'selected'
-      ? selected
-      : candidates.filter((candidate) => filter === 'all' || candidate.kind === filter)
+  const visibleCandidates = selectedOnly ? selected : filterCandidates(candidates, filters)
+  const hiddenCount =
+    selected.length -
+    visibleCandidates.filter((candidate) => form.selected.includes(candidate.id)).length
+  const filtered =
+    selectedOnly ||
+    filters.type !== 'all' ||
+    filters.source ||
+    filters.status ||
+    filters.query.trim()
   const needsConfiguration = done
     ? (results?.imported ?? []).flatMap(({ pluginId }) => {
         const plugin = snapshot.settings?.global.plugins.find(
@@ -138,18 +147,13 @@ export function ImportFromToolsDialog({
     >
       <header className="plugin-dialog-header">
         <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
-          Import from tools
+          {kind === 'skill'
+            ? 'Import Skills'
+            : kind === 'mcp'
+              ? 'Import MCP Servers'
+              : 'Import from tools'}
         </h2>
-        {(kind || target) && (
-          <span className="muted tool-import-context">
-            {[
-              kind === 'skill' ? 'Skills only' : kind === 'mcp' ? 'MCP servers only' : '',
-              targetName,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        )}
+        {targetName && <span className="muted tool-import-context">{targetName}</span>}
         {candidates.length > 0 && (
           <label className="tool-import-select-all">
             <input
@@ -161,7 +165,7 @@ export function ImportFromToolsDialog({
               }}
               onChange={(event) => form.selectCandidates(importableIds, event.target.checked)}
             />
-            {filter === 'all' ? 'Select all' : 'Select all shown'}
+            {filtered ? 'Select all shown' : 'Select all'}
           </label>
         )}
       </header>
@@ -186,6 +190,7 @@ export function ImportFromToolsDialog({
         )}
         <form
           id={`${id}-form`}
+          aria-labelledby={`${id}-title`}
           method="post"
           onSubmit={(event) => {
             event.preventDefault()
@@ -194,13 +199,29 @@ export function ImportFromToolsDialog({
             else form.scan()
           }}
         >
-          {showSources && <ToolImportSources id={id} form={form} />}
+          {showSources && direct && showCandidates && (
+            <button
+              type="button"
+              className="text-link"
+              aria-expanded={!collapsed}
+              aria-controls={`${id}-sources`}
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              {collapsed ? 'Show sources' : 'Hide sources'} · {form.sourceIds.length} selected
+            </button>
+          )}
+          {showSources && (
+            <div id={`${id}-sources`} hidden={direct && showCandidates && collapsed}>
+              <ToolImportSources id={id} form={form} />
+            </div>
+          )}
           {showCandidates && (
             <ToolImportReview
               form={form}
               visibleCandidates={visibleCandidates}
-              filter={filter}
-              setFilter={setFilter}
+              filters={filters}
+              setFilters={setFilters}
+              selectedOnly={selectedOnly}
               direct={direct}
             />
           )}
@@ -246,23 +267,28 @@ export function ImportFromToolsDialog({
         )}
       </div>
       <footer className="plugin-dialog-footer">
+        {showSources && !direct && (
+          <p className="muted" role="status">
+            {form.sourceIds.length} {form.sourceIds.length === 1 ? 'source' : 'sources'} selected
+          </p>
+        )}
         {candidates.length > 0 && !committing && (
           <div className="tool-import-toolbar">
             <span role="status" className="muted">
               {kind ? `${selected.length} selected` : `${counts(selected)} selected`}
+              {hiddenCount > 0 && ` · ${hiddenCount} hidden by filters`}
             </span>
-            {!kind && (
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => {
-                  setFilter(filter === 'selected' ? 'all' : 'selected')
-                  body.current?.scrollTo(0, 0)
-                }}
-              >
-                {filter === 'selected' ? 'Show all' : 'View selected'}
-              </button>
-            )}
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => {
+                setSelectedOnly(!selectedOnly)
+                if (direct) setCollapsed(true)
+                body.current?.scrollTo(0, 0)
+              }}
+            >
+              {selectedOnly ? 'Back to results' : 'View selected'}
+            </button>
           </div>
         )}
         {committing && (

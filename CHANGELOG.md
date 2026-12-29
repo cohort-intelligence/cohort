@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Find imports by app and scope, search by name, and filter by source and
+  status without losing selections. Review hidden selections before importing.
 - Manage Skills and MCP servers in separate tabs under **Skills & MCP**.
   **Manage library** opens the matching tab from chat.
 - Import Skills or MCP servers separately from their respective setup dialogs.

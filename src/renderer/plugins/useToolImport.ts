@@ -27,7 +27,7 @@ interface Props {
 }
 function defaultCandidate(candidate: ToolImportCandidate): boolean {
   return (
-    candidate.enabled && candidate.duplicate === 'new' && candidate.availability !== 'unsupported'
+    candidate.enabled && candidate.duplicate === 'new' && candidate.availability === 'importable'
   )
 }
 function identity(candidate: ToolImportCandidate): string {
@@ -53,6 +53,7 @@ export function useToolImport({
   const [preview, setPreview] = useState<ToolImportPreview | null>(null)
   const [previewSources, setPreviewSources] = useState<string[]>()
   const [selected, setSelected] = useState<string[]>([])
+  const choices = useRef(new Map<string, boolean>())
   const [copyConfiguredValues, setCopyConfiguredValues] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [operation, setOperation] = useState<Operation | null>(null)
@@ -105,7 +106,12 @@ export function useToolImport({
     perform('discover', async () => {
       const result = await window.cohort.discoverToolImportSources(projectId)
       if (disposed.current) return
-      const sources = result.sources.filter((source) => !kind || source.kinds.includes(kind))
+      const sources = result.sources.filter(
+        (source) =>
+          !kind ||
+          source.kinds.includes(kind) ||
+          (source.status === 'error' && !source.kinds.length),
+      )
       setCatalogue({ ...result, sources })
       if (!direct)
         setSourceIds(
@@ -145,14 +151,10 @@ export function useToolImport({
       attemptedSources.current = sourceIds
       const requestId = crypto.randomUUID()
       scanRef.current = requestId
-      const prior = new Map(
-        preview?.candidates.map((candidate) => [
-          identity(candidate),
-          {
-            selected: selected.includes(candidate.id),
-            copy: copyConfiguredValues.includes(candidate.id),
-          },
-        ]),
+      const priorCopies = new Set(
+        preview?.candidates
+          .filter((candidate) => copyConfiguredValues.includes(candidate.id))
+          .map(identity),
       )
       let result: ToolImportPreview
       try {
@@ -177,7 +179,7 @@ export function useToolImport({
           (candidate) =>
             candidate.availability !== 'unsupported' &&
             (candidate.duplicate !== 'existing' || Boolean(target)) &&
-            (prior.get(identity(candidate))?.selected ?? (!target && defaultCandidate(candidate))),
+            (choices.current.get(identity(candidate)) ?? (!target && defaultCandidate(candidate))),
         )
         .map((candidate) => candidate.id)
       setSelected(nextSelected)
@@ -185,7 +187,10 @@ export function useToolImport({
         candidates
           .filter(
             (candidate) =>
-              nextSelected.includes(candidate.id) && prior.get(identity(candidate))?.copy,
+              nextSelected.includes(candidate.id) &&
+              candidate.duplicate !== 'existing' &&
+              candidate.availableCredentialNames.length > 0 &&
+              priorCopies.has(identity(candidate)),
           )
           .map((candidate) => candidate.id),
       )
@@ -253,6 +258,16 @@ export function useToolImport({
       } else setStep('done')
     })
   }
+  const selectCandidates = (ids: string[], checked: boolean) => {
+    const targetIds = new Set(ids)
+    for (const candidate of preview?.candidates ?? []) {
+      if (targetIds.has(candidate.id)) choices.current.set(identity(candidate), checked)
+    }
+    setSelected((current) =>
+      checked ? [...new Set([...current, ...ids])] : current.filter((id) => !targetIds.has(id)),
+    )
+    if (!checked) setCopyConfiguredValues((current) => current.filter((id) => !targetIds.has(id)))
+  }
   const progress =
     snapshot.toolImportProgress?.previewId === preview?.id ? snapshot.toolImportProgress : null
   return {
@@ -278,20 +293,8 @@ export function useToolImport({
     blocked: Boolean(snapshot.settings?.globalError),
     toggleSource: (id: string, checked: boolean) =>
       setSourceIds((current) => toggle(current, id, checked)),
-    toggleCandidate: (id: string, checked: boolean) => {
-      setSelected((current) => toggle(current, id, checked))
-      if (!checked) setCopyConfiguredValues((current) => current.filter((value) => value !== id))
-    },
-    selectCandidates: (ids: string[], checked: boolean) => {
-      const targetIds = new Set(ids)
-      setSelected((current) =>
-        checked
-          ? [...new Set([...current, ...ids])]
-          : current.filter((value) => !targetIds.has(value)),
-      )
-      if (!checked)
-        setCopyConfiguredValues((current) => current.filter((value) => !targetIds.has(value)))
-    },
+    toggleCandidate: (id: string, checked: boolean) => selectCandidates([id], checked),
+    selectCandidates,
     toggleCredentials: (id: string, checked: boolean) =>
       setCopyConfiguredValues((current) => toggle(current, id, checked)),
   }

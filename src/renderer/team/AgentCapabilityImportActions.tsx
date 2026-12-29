@@ -77,14 +77,6 @@ export function AgentCapabilityImportActions(props: Props) {
         >
           Add tools
         </button>
-        <button
-          type="button"
-          className="text-link"
-          disabled={blocked}
-          onClick={() => library.importFromTools(target)}
-        >
-          Import from tools
-        </button>
         {props.showLibraryLink && (
           <button
             type="button"

@@ -46,7 +46,7 @@ async function openImport(page: Page, entryScreenshot?: string) {
   ).toBeEnabled()
   for (const source of await dialog
     .locator('label.tool-import-source-line')
-    .filter({ hasText: 'Codex user Skills' })
+    .filter({ hasText: 'Codex Skills' })
     .getByRole('checkbox')
     .all())
     await source.uncheck()
@@ -119,17 +119,17 @@ async function chooseHandoffSkill(importer: Locator) {
   await clearSources(importer)
   await importer
     .locator('label.tool-import-source-line')
-    .filter({ hasText: 'Shared user Skills' })
+    .filter({ hasText: 'Shared Skills' })
     .first()
     .getByRole('checkbox')
     .check()
 }
 
-async function previewHandoff(importer: Locator, mixed = false) {
+async function previewHandoff(importer: Locator) {
   await chooseHandoffSkill(importer)
-  const source = importer.getByRole('checkbox', { name: 'Copilot CLI MCP', exact: true })
-  if (mixed) await source.check()
-  else await expect(source).toHaveCount(0)
+  await expect(
+    importer.getByRole('checkbox', { name: 'Copilot CLI MCP', exact: true }),
+  ).toHaveCount(0)
   await importer.getByRole('button', { name: 'Review items', exact: true }).click()
   await expect(importer.getByRole('button', { name: 'Import and select in draft' })).toBeDisabled()
   await importer.getByRole('checkbox', { name: 'Select all', exact: true }).check()
@@ -178,8 +178,8 @@ for (const { theme, width } of [
     }))
     expect(Math.abs(resumed.top - Math.min(scroll, resumed.limit))).toBeLessThanOrEqual(1)
     await add.click()
-    await addDialog.getByRole('button', { name: 'Import from tools', exact: true }).click()
-    const importer = page.getByRole('dialog', { name: 'Import from tools', exact: true })
+    await addDialog.getByRole('button', { name: 'Import from tools…', exact: true }).click()
+    const importer = page.getByRole('dialog', { name: 'Import Skills', exact: true })
     await expect(page.locator('dialog:modal')).toHaveCount(1)
     await previewHandoff(importer)
     await expect(importer).toContainText('Selections take effect after Create Agent.')
@@ -253,8 +253,8 @@ test('contextual import retries only failed assignment and restores the original
   const addSkill = page.getByRole('dialog', { name: 'Add Skill', exact: true })
   await expect(addSkill).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('chat-import-entry.png') })
-  await addSkill.getByRole('button', { name: 'Import from tools', exact: true }).click()
-  const importer = page.getByRole('dialog', { name: 'Import from tools', exact: true })
+  await addSkill.getByRole('button', { name: 'Import from tools…', exact: true }).click()
+  const importer = page.getByRole('dialog', { name: /^Import (Skills|MCP Servers)$/ })
   const header = importer.locator('header')
   const selectAll = header.getByRole('checkbox', { name: 'Select all', exact: true })
   const enable = importer.getByRole('button', {
@@ -265,13 +265,13 @@ test('contextual import retries only failed assignment and restores the original
     importer.getByRole('button', { name: 'Choose Skill folder', exact: true }),
   ).toBeEnabled()
   await expect(selectAll).toHaveCount(0)
-  await expect(importer.getByText('Skills only · Reviewer')).toBeVisible()
+  await expect(importer.getByText('Reviewer', { exact: true })).toBeVisible()
   await expect(enable).toBeDisabled()
   await expect(importer.locator('input[name="sourceLocations"]:checked')).toHaveCount(0)
   await expect(importer.getByRole('button', { name: 'Review items', exact: true })).toHaveCount(0)
   await expect(importer.getByRole('combobox', { name: 'Tool format', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('chat-import-sources.png') })
-  const title = importer.getByRole('heading', { name: 'Import from tools', exact: true })
+  const title = importer.getByRole('heading', { name: 'Import Skills', exact: true })
   await title.hover()
   await importer.getByRole('button', { name: 'Source folders for GitHub Copilot CLI' }).hover()
   const folders = importer.getByRole('tooltip')
@@ -280,7 +280,7 @@ test('contextual import retries only failed assignment and restores the original
   await title.hover()
   await expect(folders).toBeHidden()
   const capabilities = importer.getByRole('group', { name: 'Items to import', exact: true })
-  await importer.getByRole('checkbox', { name: 'Claude user Skills', exact: true }).check()
+  await importer.getByRole('checkbox', { name: 'Claude Skills', exact: true }).check()
   const empty = capabilities.getByText('No items found in the selected sources.', { exact: true })
   await expect(empty).toBeVisible()
   await expect(selectAll).toHaveCount(0)
@@ -293,10 +293,21 @@ test('contextual import retries only failed assignment and restores the original
   await expect(enable).toBeDisabled()
   await expect(importer.getByRole('button', { name: 'Choose MCP file' })).toHaveCount(0)
   await expect(importer.getByText('Copilot CLI MCP')).toHaveCount(0)
+  await importer.getByRole('button', { name: /Hide sources/ }).click()
+  await expect(importer.getByRole('button', { name: 'Choose Skill folder' })).toBeHidden()
+  await expect(importer.getByRole('combobox', { name: 'Import capability type' })).toHaveCount(0)
+  await importer.getByRole('searchbox').fill('HANDOFF')
   await skill.check()
-  await expect(selectAll).toBeChecked()
+  await expect(header.getByRole('checkbox', { name: 'Select all shown' })).toBeChecked()
   await expect(enable).toBeEnabled()
   await page.screenshot({ path: testInfo.outputPath('chat-import-selection.png') })
+  await importer.getByRole('button', { name: /Show sources/ }).click()
+  await importer.getByRole('checkbox', { name: 'Claude Skills', exact: true }).check()
+  const shared = importer.getByRole('checkbox', { name: 'Shared Skills', exact: true }).first()
+  await shared.uncheck()
+  await expect(empty).toBeVisible()
+  await shared.check()
+  await expect(skill).toBeChecked()
   await application.evaluate(({ ipcMain }, channel) => {
     const handlers = Reflect.get(ipcMain, '_invokeHandlers')
     if (!(handlers instanceof Map)) throw new Error('Expected native IPC handlers.')
@@ -354,9 +365,10 @@ test('contextual import retries only failed assignment and restores the original
     .getByRole('dialog', { name: 'Add tools' })
     .getByRole('button', { name: 'Import from tools' })
     .click()
-  await expect(importer.getByText('MCP servers only · Reviewer')).toBeVisible()
+  await expect(importer).toHaveAccessibleName('Import MCP Servers')
+  await expect(importer.getByText('Reviewer', { exact: true })).toBeVisible()
   await expect(importer.getByRole('button', { name: 'Choose Skill folder' })).toHaveCount(0)
-  await expect(importer.getByText('Shared user Skills')).toHaveCount(0)
+  await expect(importer.getByText('Shared Skills')).toHaveCount(0)
   const chooseMcpFile = importer.getByRole('button', { name: 'Choose MCP file', exact: true })
   await expect(chooseMcpFile).toBeEnabled()
   await nativeSelection(application, join(directory, 'home', '.copilot', 'mcp-config.json'), () =>
@@ -395,7 +407,7 @@ test('contextual import retries only failed assignment and restores the original
   await menu.getByRole('button', { name: 'Add Skill', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Add Skill', exact: true })
-    .getByRole('button', { name: 'Import from tools', exact: true })
+    .getByRole('button', { name: 'Import from tools…', exact: true })
     .click()
   await chooseHandoffSkill(importer)
   await expect(skill).not.toBeChecked()
@@ -426,15 +438,30 @@ test('contextual imports update Team and New Agent drafts without submitting oth
   const capabilities = editor.locator('summary').filter({ hasText: /^Capabilities/ })
   await reviewer.click()
   await capabilities.click()
-  const importButton = editor.getByRole('button', { name: 'Import from tools', exact: true })
+  const importButton = editor.getByRole('button', { name: 'Add Skill', exact: true })
   await importButton.click()
-  const importer = page.getByRole('dialog', { name: 'Import from tools', exact: true })
-  await previewHandoff(importer, true)
+  await page
+    .getByRole('dialog', { name: 'Add Skill' })
+    .getByRole('button', { name: 'Import from tools…' })
+    .click()
+  const importer = page.getByRole('dialog', { name: 'Import Skills', exact: true })
+  await previewHandoff(importer)
   await expect(importer.getByText(/Selections take effect after Save Team/)).toBeVisible()
   await importer.getByRole('button', { name: 'Import and select in draft', exact: true }).click()
   await expect(importer).toBeHidden()
   await expect(reviewer).toHaveAttribute('aria-pressed', 'true')
   await expect(importButton).toBeFocused()
+  await editor.getByRole('button', { name: 'Add tools', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Add tools' })
+    .getByRole('button', { name: 'Import from tools…' })
+    .click()
+  const servers = page.getByRole('dialog', { name: 'Import MCP Servers' })
+  await expect(servers.getByRole('checkbox', { name: 'Copilot CLI MCP' })).toBeChecked()
+  await servers.getByRole('button', { name: 'Review items' }).click()
+  await servers.getByRole('checkbox', { name: 'Import Handoff MCP' }).check()
+  await servers.getByRole('button', { name: 'Import and select in draft' }).click()
+  await expect(servers).toBeHidden()
   const skill = editor.getByRole('checkbox', { name: 'Use handoff-skill', exact: true })
   await expect(skill).toBeChecked()
   await roster.getByRole('button', { name: 'Coordinator', exact: true }).click()
@@ -586,7 +613,7 @@ test('real desktop previews portable sources, imports immutable copies without s
   const header = dialog.locator('header')
   const selectAll = header.getByRole('checkbox', { name: 'Select all', exact: true })
   await expect(selectAll).toHaveCount(0)
-  const sharedSources = dialog.getByRole('checkbox', { name: 'Shared user Skills', exact: true })
+  const sharedSources = dialog.getByRole('checkbox', { name: 'Shared Skills', exact: true })
   await expect(sharedSources).toHaveCount(2)
   await expect(sharedSources.nth(0)).toBeChecked()
   await expect(sharedSources.nth(0)).toHaveAccessibleDescription('skills')
@@ -595,10 +622,11 @@ test('real desktop previews portable sources, imports immutable copies without s
   await expect(cached).not.toBeChecked()
   await expect(cached).toHaveAccessibleDescription(join('plugins', 'cache'))
   const copilot = dialog.getByRole('group', { name: 'GitHub Copilot CLI', exact: true })
-  const repository = copilot.getByRole('checkbox', {
+  const repository = copilot.getByRole('group', { name: 'This repository' }).getByRole('checkbox', {
     name: 'Repository Copilot Skills',
     exact: true,
   })
+  await expect(repository).toBeVisible()
   await expect(repository).not.toBeChecked()
   await expect(repository).toHaveAccessibleDescription(join('.github', 'skills'))
   const vsProfile = dialog.getByRole('checkbox', {
@@ -609,9 +637,7 @@ test('real desktop previews portable sources, imports immutable copies without s
   await expect(vsProfile).toHaveAccessibleDescription(
     join('profiles', 'fixture-profile', 'mcp.json'),
   )
-  await expect(
-    dialog.getByRole('checkbox', { name: 'VS Code user MCP', exact: true }),
-  ).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'VS Code MCP', exact: true })).toBeChecked()
   await expect(body).not.toContainText(directory, { useInnerText: true })
   const sourceWidth = await body.evaluate((element) => element.scrollWidth - element.clientWidth)
   expect(sourceWidth).toBeLessThanOrEqual(1)
@@ -666,7 +692,10 @@ test('real desktop previews portable sources, imports immutable copies without s
     sharedCard.getByRole('checkbox', { name: 'Import shared-imported', exact: true }),
   ).toBeChecked()
   await expect(title).toBeFocused()
-  await expect(dialog.getByRole('button', { name: 'Import 4 items', exact: true })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Import 1 item', exact: true })).toBeEnabled()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Import Needs review tools' }),
+  ).not.toBeChecked()
   await expect(dialog.getByText('No compatible resources were found in this source.')).toHaveCount(
     0,
   )
@@ -703,14 +732,41 @@ test('real desktop previews portable sources, imports immutable copies without s
   await expect(sharedCard).toBeVisible()
   await expect(dialog.getByRole('article', { name: 'Fixture source tools' })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('global-import-selected.png') })
-  await typeFilter.selectOption('mcp')
+  await dialog.getByRole('button', { name: 'Back to results' }).click()
+  await expect(typeFilter).toHaveValue('mcp')
   await shown.check()
   await typeFilter.selectOption('all')
   await selectAll.press('Space')
   await expect(selectAll).not.toBeChecked()
-  await expect(dialog.getByText('0 selected', { exact: true })).toBeVisible()
+  await expect(dialog.locator('footer')).toContainText('0 Skills · 0 MCP servers selected')
   await expect(dialog.getByRole('button', { name: 'Import 0 items', exact: true })).toBeDisabled()
   await page.screenshot({ path: testInfo.outputPath('global-import-clear-all.png') })
+  const search = dialog.getByRole('searchbox', { name: 'Search by name' })
+  const appFilter = dialog.getByRole('combobox', { name: 'Filter by source' })
+  const statusFilter = dialog.getByRole('combobox', { name: 'Filter by status' })
+  await search.fill(' SHARED ')
+  await statusFilter.selectOption('importable')
+  for (const source of ['codex', 'copilot-cli']) {
+    await appFilter.selectOption(source)
+    await expect(sharedCard).toHaveCount(1)
+  }
+  await shown.check()
+  await search.press('Enter')
+  await expect(dialog.getByRole('button', { name: 'Import 1 item', exact: true })).toBeEnabled()
+  await page.screenshot({ path: testInfo.outputPath('search-combined.png') })
+  await search.fill('no such item')
+  await expect(dialog.getByText('No items match these filters.')).toBeVisible()
+  await expect(dialog.locator('footer')).toContainText('1 hidden by filters')
+  await page.screenshot({ path: testInfo.outputPath('search-empty.png') })
+  await dialog.getByRole('button', { name: 'View selected' }).click()
+  await expect(sharedCard).toBeVisible()
+  await dialog.getByRole('button', { name: 'Back to results' }).click()
+  await expect(search).toHaveValue('no such item')
+  await expect(appFilter).toHaveValue('copilot-cli')
+  await expect(statusFilter).toHaveValue('importable')
+  await dialog.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(search).toHaveValue('')
+  await expect(selectAll).toBeChecked({ indeterminate: true })
   await selectAll.press('Space')
   await disabledAtSource.uncheck()
   await expect(dialog.getByRole('article', { name: 'repository-skill', exact: true })).toHaveCount(
@@ -923,6 +979,49 @@ test('real desktop previews portable sources, imports immutable copies without s
   expect(errors).toEqual([])
 })
 
+test('search across three apps imports only the four reviewed items out of 100', async ({
+  application,
+  directory,
+}, testInfo) => {
+  const page = await application.firstWindow()
+  const home = join(directory, 'home')
+  await file(
+    join(home, '.claude', 'skills', 'release-review', 'SKILL.md'),
+    '---\nname: release-review\ndescription: Review changes before publishing.\n---\nReview the patch.\n',
+  )
+  await file(join(home, '.codex', 'config.toml'), '[mcp_servers.docs]\ncommand="node"\n')
+  const servers = Object.fromEntries(
+    Array.from({ length: 98 }, (_, index) => [
+      `service-${index}`,
+      { command: 'node', args: [`service-${index}`] },
+    ]),
+  )
+  await file(join(home, '.copilot', 'mcp-config.json'), JSON.stringify({ mcpServers: servers }))
+  await setAppearance(page, 'light')
+  const { dialog } = await openImport(page)
+  await dialog.getByRole('button', { name: 'Review items' }).click()
+  await expect(dialog.getByText('Showing 100 of 100')).toBeVisible()
+  await dialog.getByRole('checkbox', { name: 'Select all', exact: true }).uncheck()
+  const names = ['release-review', 'docs', 'service-35', 'service-90']
+  const search = dialog.getByRole('searchbox')
+  for (const name of names) {
+    await search.fill(name)
+    await dialog.getByRole('checkbox', { name: `Import ${name}`, exact: true }).check()
+  }
+  await expect(dialog.locator('footer')).toContainText('3 hidden by filters')
+  await page.screenshot({ path: testInfo.outputPath('01-search-light.png') })
+  await dialog.getByRole('button', { name: 'View selected' }).click()
+  await expect(dialog.getByRole('article')).toHaveCount(4)
+  await page.screenshot({ path: testInfo.outputPath('02-review-light.png') })
+  await dialog.getByRole('button', { name: 'Import 4 items' }).click()
+  await expect(dialog.getByRole('heading', { name: '4 items imported' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('03-result-light.png') })
+  const saved = await page.evaluate(async () =>
+    (await window.cohort.bootstrap()).settings!.global.plugins.map((entry) => entry.plugin.name),
+  )
+  expect(saved.sort()).toEqual(names.sort())
+})
+
 test('real desktop supports native manual selection and cancels read-only scans on close', async ({
   application,
   directory,
@@ -940,6 +1039,7 @@ test('real desktop supports native manual selection and cancels read-only scans 
   await expect(dialog.getByRole('button', { name: 'Review items', exact: true })).toBeDisabled()
   await expect(dialog.getByRole('combobox', { name: 'Tool format', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('manual-import-browse-light.png') })
+  await expect(dialog.getByText(/find your app/i)).toHaveCount(0)
   await nativeSelection(application, manual, () =>
     dialog.getByRole('button', { name: 'Choose MCP file', exact: true }).click(),
   )
@@ -970,6 +1070,27 @@ test('real desktop supports native manual selection and cancels read-only scans 
     animations: 'disabled',
   })
   await dialog.getByRole('button', { name: 'Back to sources', exact: true }).click()
+  const original = await readFile(manual, 'utf8')
+  await file(
+    manual,
+    JSON.stringify({
+      servers: {
+        'Manual source': { command: 'node', env: { MISSING_REVIEW_VALUE: '${input:token}' } },
+      },
+      inputs: [{ id: 'token', type: 'promptString', password: true }],
+    }),
+  )
+  await dialog.getByRole('button', { name: 'Review items' }).click()
+  await expect(
+    dialog
+      .getByRole('article', { name: 'Manual source' })
+      .getByText('Needs configuration', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Import Manual source', exact: true }),
+  ).not.toBeChecked()
+  await dialog.getByRole('button', { name: 'Back to sources' }).click()
+  await file(manual, original)
   const unsupported = join(dirname(manual), 'unrelated.json')
   await file(unsupported, '{"otherSettings":true}')
   await nativeSelection(application, unsupported, () =>
@@ -1060,6 +1181,58 @@ test('real desktop supports native manual selection and cancels read-only scans 
   await page.screenshot({ path: testInfo.outputPath('manual-import-library-light.png') })
 })
 
+test('library Skill imports preselect eligible items and preserve explicit deselection', async ({
+  application,
+  directory,
+}, testInfo) => {
+  const page = await application.firstWindow()
+  await setAppearance(page, 'light')
+  await mkdir(join(directory, 'home', '.claude', 'skills'), { recursive: true })
+  const description = 'Review the release notes and confirm the version number before publishing. '
+    .repeat(8)
+    .trim()
+  for (const name of ['release-notes', 'review-changes']) {
+    await file(
+      join(directory, 'home', '.agents', 'skills', name, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: ${description}\n---\nInstructions.\n`,
+    )
+  }
+  const settings = await openSettings(page)
+  await settings.getByRole('tab', { name: 'Skills & MCP' }).click()
+  await settings.getByRole('button', { name: 'Add Skill', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Add Skill' })
+    .getByRole('button', { name: 'Import from tools…' })
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Import Skills', exact: true })
+  const review = dialog.getByRole('button', { name: 'Review items' })
+  await expect(review).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Choose MCP file' })).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('01-skill-sources.png') })
+  await review.click()
+  await expect(dialog.getByRole('checkbox', { name: 'Select all', exact: true })).toBeChecked()
+  await expect(dialog.getByRole('button', { name: 'Import 2 items' })).toBeEnabled()
+  const card = dialog.getByRole('article', { name: 'release-notes' })
+  const text = card.getByText(description, { exact: true })
+  await expect.poll(() => text.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('02-preselected.png') })
+  await card.getByText(/^Details/).click()
+  await expect.poll(() => text.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('03-expanded.png') })
+  const selected = card.getByRole('checkbox')
+  await selected.uncheck()
+  await dialog.getByRole('button', { name: 'Back to sources' }).click()
+  const shared = dialog.getByRole('checkbox', { name: 'Shared Skills', exact: true })
+  for (const source of await shared.all()) await source.uncheck()
+  await review.click()
+  await expect(dialog.getByText('No items found in the selected sources.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Back to sources' }).click()
+  await shared.first().check()
+  await review.click()
+  await expect(selected).not.toBeChecked()
+  await expect(dialog.getByRole('button', { name: 'Import 1 item' })).toBeEnabled()
+})
+
 test('manual Skill snapshots retain review filters and source selections across step boundaries', async ({
   application,
   directory,
@@ -1102,7 +1275,7 @@ test('manual Skill snapshots retain review filters and source selections across 
   const filter = dialog.getByRole('combobox', { name: 'Import capability type', exact: true })
   await filter.selectOption('mcp')
   await expect(candidate).toHaveCount(0)
-  await expect(dialog.getByText('No MCP tools found.', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('No items match these filters.', { exact: true })).toBeVisible()
   await filter.selectOption('skill')
   await dialog.getByRole('button', { name: 'Back to sources', exact: true }).click()
   await expect(dialog.locator('input[name="sourceLocations"]:checked')).toHaveCount(1)

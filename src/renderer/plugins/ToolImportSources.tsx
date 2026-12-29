@@ -132,38 +132,68 @@ export function ToolImportSources({
             label={tool.label}
             sources={sources}
           />
-          {sources.map((source) => {
-            const sourceId = `${id}-${source.id}`
-            return source.status === 'error' ? (
-              <p key={source.id} className="error" role="alert">
-                {source.label}: {source.message}
-              </p>
-            ) : (
-              <label key={source.id} className="tool-import-source-line">
-                <input
-                  name="sourceLocations"
-                  type="checkbox"
-                  value={source.id}
-                  aria-labelledby={`${sourceId}-name`}
-                  aria-describedby={source.displayPath ? `${sourceId}-path` : undefined}
-                  checked={form.sourceIds.includes(source.id)}
-                  onChange={(event) => form.toggleSource(source.id, event.target.checked)}
-                />
-                <span>
-                  <span id={`${sourceId}-name`}>{source.label}</span>
-                  {source.displayPath && (
-                    <code id={`${sourceId}-path`} className="muted">
-                      <bdi dir="ltr">{source.displayPath.relative}</bdi>
-                    </code>
-                  )}
-                </span>
-              </label>
+          {(['user', 'project', 'manual'] as const).map((scope) => {
+            const scoped = sources.filter((source) => source.scope === scope)
+            if (!scoped.length) return null
+            return (
+              <div
+                key={scope}
+                className="tool-import-scope"
+                role="group"
+                aria-labelledby={`${id}-${tool.id}-${scope}`}
+              >
+                <strong className="muted" id={`${id}-${tool.id}-${scope}`}>
+                  {scope === 'user'
+                    ? 'User'
+                    : scope === 'project'
+                      ? 'This repository'
+                      : 'Selected location'}
+                </strong>
+                <div>
+                  {scoped.map((source) => {
+                    const sourceId = `${id}-${source.id}`
+                    return source.status === 'error' ? (
+                      <p key={source.id} className="error" role="alert">
+                        {source.label}: {source.message}
+                      </p>
+                    ) : (
+                      <label key={source.id} className="tool-import-source-line">
+                        <input
+                          name="sourceLocations"
+                          type="checkbox"
+                          value={source.id}
+                          aria-labelledby={`${sourceId}-name`}
+                          aria-describedby={source.displayPath ? `${sourceId}-path` : undefined}
+                          checked={form.sourceIds.includes(source.id)}
+                          onChange={(event) => form.toggleSource(source.id, event.target.checked)}
+                        />
+                        <span>
+                          <span id={`${sourceId}-name`}>
+                            {source.label.replace(/ user (Skills|MCP)$/, ' $1')}
+                          </span>
+                          {source.displayPath && (
+                            <code id={`${sourceId}-path`} className="muted">
+                              <bdi dir="ltr">{source.displayPath.relative}</bdi>
+                            </code>
+                          )}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
             )
           })}
         </fieldset>
       ))}
       {catalogue && groups.length === 0 && (
-        <p className="tool-import-empty muted">No local sources found.</p>
+        <p className="tool-import-empty muted">
+          {form.kind === 'skill'
+            ? 'No Skill sources found. Choose a folder to continue.'
+            : form.kind === 'mcp'
+              ? 'No MCP sources found. Choose a file to continue.'
+              : 'No local sources found. Choose a Skill folder or MCP file to continue.'}
+        </p>
       )}
       {catalogue && (
         <div className="tool-import-manual actions">
