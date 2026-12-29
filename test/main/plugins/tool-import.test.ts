@@ -225,11 +225,63 @@ describe('Extensible native tool sources', () => {
     )
     expect(preview.candidates).toHaveLength(2)
     expect(
-      preview.candidates.find((candidate) => candidate.kind === 'skill')?.origins,
-    ).toHaveLength(2)
+      preview.candidates
+        .find((candidate) => candidate.kind === 'skill')
+        ?.origins.map((origin) => origin.toolId)
+        .sort(),
+    ).toEqual(['codex', 'copilot-cli', 'cursor'])
     expect(preview.candidates.find((candidate) => candidate.kind === 'mcp')?.origins).toHaveLength(
       2,
     )
+  })
+
+  it('imports Cursor user and repository definitions without copying secrets or dropping incompatible options', async () => {
+    const f = await fixture()
+    const user = join(f.home, '.cursor')
+    const project = join(f.project, '.cursor')
+    await skill(join(user, 'skills', 'personal'), 'personal')
+    await skill(join(project, 'skills', 'review'), 'review')
+    await skill(join(f.project, '.agents', 'skills', 'shared'), 'shared')
+    await file(join(user, 'mcp.json'), {
+      mcpServers: {
+        docs: {
+          url: 'https://example.invalid/mcp',
+          headers: { Authorization: 'synthetic-private' },
+        },
+        oauth: { url: 'https://example.invalid/mcp', auth: { CLIENT_SECRET: 'synthetic-private' } },
+      },
+    })
+    await file(join(project, 'mcp.json'), {
+      mcpServers: {
+        local: { command: 'node', args: ['${workspaceFolder}'], env: { ALIAS: '${env:EXTERNAL}' } },
+        file: { command: 'node', envFile: '.env' },
+        dynamic: { command: '${command:pick}' },
+      },
+    })
+    const catalogue = await f.importer.discover({ directory: f.project, root: f.project })
+    const signal = new AbortController().signal
+    const preview = await f.importer.preview(detected(catalogue, 'cursor'), signal)
+    expect(JSON.stringify(preview)).not.toContain('synthetic-private')
+    expect(
+      preview.candidates
+        .filter((item) => item.availability === 'unsupported')
+        .map((item) => item.name)
+        .sort(),
+    ).toEqual(['dynamic', 'file', 'oauth'])
+    await f.importer.commit(request(preview), signal, () => {})
+    const entries = (await f.store.global()).plugins
+    expect(entries.map((entry) => entry.plugin.name).sort()).toEqual([
+      'docs',
+      'local',
+      'personal',
+      'review',
+      'shared',
+    ])
+    expect(entries.find((entry) => entry.plugin.name === 'local')?.plugin).toMatchObject({
+      args: [f.project],
+      environmentAliases: { ALIAS: 'EXTERNAL' },
+    })
+    expect(JSON.stringify(entries)).not.toContain('synthetic-private')
   })
 
   it('distinguishes default Claude settings in the home from Skills in its config directory', async () => {
@@ -525,7 +577,7 @@ ${JSON.stringify({
       new AbortController().signal,
     )
     expect(preview.candidates).toHaveLength(3)
-    expect(preview.candidates.every((candidate) => candidate.origins.length === 2)).toBe(true)
+    expect(preview.candidates.every((candidate) => candidate.origins.length === 3)).toBe(true)
     expect(
       preview.candidates.filter((candidate) => candidate.availability === 'unsupported'),
     ).toHaveLength(2)

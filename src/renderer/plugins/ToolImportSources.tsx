@@ -13,6 +13,8 @@ function ToolSourceIcon({ toolId }: { toolId: string }) {
       return <ProviderLogo provider={MODEL_PROVIDER.codex} size={size} />
     case 'claude':
       return <ProviderLogo provider={MODEL_PROVIDER.claudeCode} size={size} />
+    case 'cursor':
+      return <ProviderLogo provider={MODEL_PROVIDER.cursor} size={size} />
     case 'copilot-cli':
       return (
         <span

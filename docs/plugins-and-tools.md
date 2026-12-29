@@ -91,8 +91,10 @@ Supported sources:
 | **Codex**                     | Shared `.agents/skills`, Codex Skills, and `config.toml` MCP servers (`CODEX_HOME` respected)                                     |
 | **Claude Code**               | User/repository Skills, cached Plugin Skill components, user/project MCP records, and `.mcp.json` (`CLAUDE_CONFIG_DIR` respected) |
 | **GitHub Copilot CLI**        | User/shared/repository Skills, installed Plugin Skill components, and native MCP JSON (`COPILOT_HOME` respected)                  |
+| **Cursor**                    | User and repository `.cursor/skills`, shared `.agents/skills`, and `.cursor/mcp.json` (`mcpServers`)                              |
 | **GitHub Copilot in VS Code** | User/profile and repository `mcp.json` (including JSONC and explicit input placeholders)                                          |
 
+- Cursor imports local stdio and HTTP servers. Use explicit `env` references instead of `envFile`. OAuth `auth` settings, explicit SSE transports and unsupported variable expressions are reported per server, not executed or silently dropped.
 - VS Code discovery reads server definitions from `mcp.json`, not the running
   editor's list of tools. Empty or comment-only files contribute no servers.
   Servers provided only by extensions are not discovered through these files.

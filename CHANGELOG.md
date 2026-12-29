@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Import Cursor Skills and MCP servers from user and repository settings
+  through **Skills & MCP > Import from tools**.
 - Preview floating surface transparency on a miniature chat as you adjust
   the slider in **Settings > Appearance**.
 - Find imports by app and scope, search by name, and filter by source and

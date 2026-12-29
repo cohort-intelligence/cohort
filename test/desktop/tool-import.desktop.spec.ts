@@ -614,7 +614,7 @@ test('real desktop previews portable sources, imports immutable copies without s
   const selectAll = header.getByRole('checkbox', { name: 'Select all', exact: true })
   await expect(selectAll).toHaveCount(0)
   const sharedSources = dialog.getByRole('checkbox', { name: 'Shared Skills', exact: true })
-  await expect(sharedSources).toHaveCount(2)
+  await expect(sharedSources).toHaveCount(3)
   await expect(sharedSources.nth(0)).toBeChecked()
   await expect(sharedSources.nth(0)).toHaveAccessibleDescription('skills')
   await expect(sharedSources.nth(1)).toBeChecked()
@@ -746,7 +746,7 @@ test('real desktop previews portable sources, imports immutable copies without s
   const statusFilter = dialog.getByRole('combobox', { name: 'Filter by status' })
   await search.fill(' SHARED ')
   await statusFilter.selectOption('importable')
-  for (const source of ['codex', 'copilot-cli']) {
+  for (const source of ['codex', 'cursor', 'copilot-cli']) {
     await appFilter.selectOption(source)
     await expect(sharedCard).toHaveCount(1)
   }
@@ -978,6 +978,39 @@ test('real desktop previews portable sources, imports immutable copies without s
   expect((await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.team).toEqual(team)
   expect(errors).toEqual([])
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`imports Cursor Skills and MCP together in ${theme}`, async ({
+    application,
+    directory,
+  }, testInfo) => {
+    const page = await application.firstWindow()
+    const cursor = join(directory, 'home', '.cursor')
+    await file(
+      join(cursor, 'skills', 'release-review', 'SKILL.md'),
+      '---\nname: release-review\ndescription: Review changes before publishing.\n---\nReview the patch.\n',
+    )
+    await file(
+      join(cursor, 'mcp.json'),
+      JSON.stringify({ mcpServers: { docs: { url: 'https://example.invalid/mcp' } } }),
+    )
+    await setAppearance(page, theme)
+    const { dialog } = await openImport(page, testInfo.outputPath('01-entry.png'))
+    const group = dialog.getByRole('group', { name: 'Cursor', exact: true })
+    await expect(group.getByRole('checkbox', { name: 'Cursor Skills' })).toBeChecked()
+    await expect(group.getByRole('checkbox', { name: 'Cursor MCP' })).toBeChecked()
+    await page.screenshot({ path: testInfo.outputPath('02-sources.png') })
+    await dialog.getByRole('button', { name: 'Review items' }).click()
+    for (const name of ['release-review', 'docs'])
+      await expect(
+        dialog.getByRole('checkbox', { name: `Import ${name}`, exact: true }),
+      ).toBeChecked()
+    await page.screenshot({ path: testInfo.outputPath('03-review.png') })
+    await dialog.getByRole('button', { name: 'Import 2 items' }).click()
+    await expect(dialog.getByRole('heading', { name: '2 items imported' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('04-result.png') })
+  })
+}
 
 test('search across three apps imports only the four reviewed items out of 100', async ({
   application,
