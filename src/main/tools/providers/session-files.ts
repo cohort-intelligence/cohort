@@ -1,13 +1,14 @@
 import { z } from 'zod'
+import { BUILTIN_TOOL } from '../../../shared/host-tool-names'
 import { defineAgentTool } from '../../agents/runtime/define-tool'
 import type { ManagedTool } from '../interfaces'
 import type { SessionFileStore } from '../storage/session-files'
 
 export const SESSION_FILE_TOOL_IDS = {
-  list: 'builtin/session_file_list',
-  read: 'builtin/session_file_read',
-  write: 'builtin/session_file_write',
-  delete: 'builtin/session_file_delete',
+  list: `builtin/${BUILTIN_TOOL.sessionFileList}`,
+  read: `builtin/${BUILTIN_TOOL.sessionFileRead}`,
+  write: `builtin/${BUILTIN_TOOL.sessionFileWrite}`,
+  delete: `builtin/${BUILTIN_TOOL.sessionFileDelete}`,
 } as const
 
 export const SESSION_FILE_MUTATING_TOOL_IDS = new Set<string>([
@@ -39,7 +40,7 @@ const writeParameters = z.object({
 export function sessionFileTools(store: SessionFileStore): ManagedTool[] {
   return [
     {
-      ...defineAgentTool('session_file_list', {
+      ...defineAgentTool(BUILTIN_TOOL.sessionFileList, {
         description:
           'List files and directories stored in this conversation’s isolated session scratch directory.',
         parameters: listParameters,
@@ -56,7 +57,7 @@ export function sessionFileTools(store: SessionFileStore): ManagedTool[] {
       },
     },
     {
-      ...defineAgentTool('session_file_read', {
+      ...defineAgentTool(BUILTIN_TOOL.sessionFileRead, {
         description:
           'Read a UTF-8 text file from this conversation’s isolated session scratch directory.',
         parameters: pathParameters,
@@ -73,7 +74,7 @@ export function sessionFileTools(store: SessionFileStore): ManagedTool[] {
       },
     },
     {
-      ...defineAgentTool('session_file_write', {
+      ...defineAgentTool(BUILTIN_TOOL.sessionFileWrite, {
         description:
           'Write or overwrite a UTF-8 text file (such as a temporary script, plan, or analysis artifact) in this conversation’s isolated session scratch directory without modifying the project repository. Returns the written absolute path so authorized shell commands can execute or reference it.',
         parameters: writeParameters,
@@ -90,7 +91,7 @@ export function sessionFileTools(store: SessionFileStore): ManagedTool[] {
       },
     },
     {
-      ...defineAgentTool('session_file_delete', {
+      ...defineAgentTool(BUILTIN_TOOL.sessionFileDelete, {
         description:
           'Delete a file or directory from this conversation’s isolated session scratch directory.',
         parameters: pathParameters,

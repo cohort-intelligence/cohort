@@ -92,6 +92,23 @@ busy, dirty and cancellation policies remain with their owner.
   Do not repeat what the interaction already communicates in UI copy. For example,
   omit reminders that selections save immediately when the controls make this clear.
 
+### Tool titles in chat history
+
+Every non-MCP tool must have a short, verb-first title in the conversation
+summary, including tools that change the Team. Show `Update Agent`, not
+`app/update_agent` or `update_agent`. The action must make sense even when
+arguments are missing or truncated. A bounded, redacted target may add context;
+never use raw arguments as the title. Keep the original tool identity in the
+expanded details for troubleshooting.
+
+Register cohort-owned names in the [shared tool catalog](../src/shared/host-tool-names.ts)
+and add a matching action and icon to the [summary rules](../src/renderer/conversation/tool-activity.ts)
+in the same change. Cover both the bare name and the `app/` or `builtin/` ID in
+[conversation tests](../test/renderer/conversation/activity-groups.test.ts).
+For native tools, cover the names emitted by the Harness, including prefixes.
+Keep dedicated Agent call and Team meeting cards where available. MCP tools,
+including bundled MCP servers, retain their own presentation rules.
+
 ## CSS organization
 
 [styles.css](../src/renderer/styles.css) imports ordered

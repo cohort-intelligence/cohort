@@ -354,6 +354,48 @@ test('busy Coordinator accepts additional instructions while retaining a separat
   }
 })
 
+test('Team tool summaries keep technical IDs in expanded details', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Set up the review team'
+  topic.messages = []
+  state.activities = ['app/create_agent', 'update_agent', 'app/propose_plugin_setup'].map(
+    (label, index) => ({
+      id: `team-tool-${index}`,
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      runId: null,
+      memberId: topic.memberId,
+      kind: index === 1 ? undefined : 'tool',
+      label,
+      detail: '',
+      status: 'complete',
+      createdAt: index + 1,
+    }),
+  )
+  const fixture = await fixtureWindow(state)
+  try {
+    await fixture.setViewportSize({ width: 1120, height: 720 })
+    await setAppearance(fixture, 'light')
+    const rows = fixture.locator('.tool-activity-entry')
+    await expect(rows.locator('summary')).toHaveText([
+      'Create Agent',
+      'Update Agent',
+      'Propose plugin setup',
+    ])
+    await captureStep(fixture, '01-team-tools-light.png')
+    await fixture.setViewportSize({ width: 800, height: 720 })
+    await setAppearance(fixture, 'dark')
+    await rows.first().locator('summary').press('Enter')
+    await expect(rows.first().locator('.activity-tool-identity code')).toHaveText(
+      'app/create_agent',
+    )
+    await captureStep(fixture, '02-team-tool-details-dark.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('conversation tool details track a call from arguments to result', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const topic = state.discussions[0]!

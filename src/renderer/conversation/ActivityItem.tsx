@@ -22,7 +22,7 @@ import type { Activity } from '../../shared/contracts'
 import { ACTIVITY_KIND, ACTIVITY_STATUS } from '../../shared/runtime-values'
 import type { ToolAuthorizationSource } from '../../shared/tool-settings'
 import { TimelineTime, useTimelineTimestamp } from './TimelineTime'
-import { describeToolCall } from './tool-activity'
+import { describeToolCall, isNonMcpTool } from './tool-activity'
 
 interface Props {
   activity: Activity
@@ -110,7 +110,8 @@ function ToolSummary({
 
 export function ActivityItem({ activity, memberName, projectPath, toolProvider, onExpand }: Props) {
   const approval = activity.kind === ACTIVITY_KIND.approval
-  const tool = activity.kind === ACTIVITY_KIND.tool
+  const tool =
+    activity.kind === ACTIVITY_KIND.tool || (!activity.kind && isNonMcpTool(activity.label))
   const { label, status, toolArguments, toolAuthorization } = activity
   const running = status === ACTIVITY_STATUS.running
   const complete = status === ACTIVITY_STATUS.complete
