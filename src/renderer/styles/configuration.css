@@ -481,8 +481,31 @@
   min-block-size: 32px;
   font-size: 12px;
 }
-.agent-capability-filters > .agent-capability-select-all {
-  align-self: flex-end;
+.agent-capability-bulk {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+}
+.agent-capability-bulk .muted {
+  margin-inline-start: auto;
+}
+.agent-capability-selected {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+.agent-capability-selected[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+@media (forced-colors: active) {
+  .agent-capability-selected[aria-pressed='true'] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
 }
 .agent-capability-header > .agent-capability-select-all {
   flex-shrink: 0;

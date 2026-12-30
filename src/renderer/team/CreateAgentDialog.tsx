@@ -8,7 +8,7 @@ import {
 } from '../../shared/contracts'
 import { createUserAgentSchema } from '../../shared/agent-setup'
 import { COMMAND } from '../../shared/command-types'
-import { assignPlugin, effectiveProvider } from '../../shared/agent-settings'
+import { assignPlugin, assignPlugins, effectiveProvider } from '../../shared/agent-settings'
 import { providerLabel } from '../../shared/provider-runtime'
 import { TEAM_LIMITS } from '../../shared/team-values'
 import { useAsyncAction } from '../components/useAsyncAction'
@@ -195,6 +195,17 @@ export function CreateAgentDialog({
                 team={project.team}
                 member={member}
                 saveLabel="Create Agent"
+                selectAll={(plugins) =>
+                  setMember(
+                    assignPlugins(
+                      project.team,
+                      member,
+                      plugins.map((plugin) => plugin.id),
+                      true,
+                    ),
+                  )
+                }
+                clearAll={(ids) => setMember(assignPlugins(project.team, member, ids, false))}
                 toggle={(id, selected) =>
                   setMember(assignPlugin(project.team, member, id, selected))
                 }

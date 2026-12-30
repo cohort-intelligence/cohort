@@ -19,7 +19,8 @@ interface Props {
   team: TeamDefinition
   member: TeamMember
   toggle(id: string, selected: boolean): void
-  selectAll?(plugins: Plugin[]): void
+  selectAll(plugins: Plugin[]): void
+  clearAll?(ids: string[]): void
   type?: 'skill' | 'mcp'
   saveLabel?: CapabilityDraftSave
   quick?: {
@@ -35,14 +36,12 @@ export function AgentCapabilityPicker({
   member,
   toggle,
   selectAll,
+  clearAll,
   type,
   saveLabel,
   quick,
 }: Props) {
   const library = usePluginLibrary()
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'skill' | 'mcp'>('all')
-  const id = useId()
   const saved = effectivePluginIds(team, member)
   const assigned = quick?.pendingMember ? effectivePluginIds(team, quick.pendingMember) : saved
   const teamIds = new Set(team.plugins.map((plugin) => plugin.id))
@@ -54,71 +53,140 @@ export function AgentCapabilityPicker({
       .filter((entry) => !teamIds.has(entry.plugin.id))
       .map((entry) => entry.plugin),
   ]
-  const pluginIds = new Set(plugins.map((plugin) => plugin.id))
+  const rows = plugins.map((plugin) => {
+    const entry = entries.get(plugin.id)
+    const result = checks.get(plugin.id)
+    const conflict = entry && teamIds.has(plugin.id) && !samePluginDefinition(plugin, entry.plugin)
+    const unavailable =
+      !plugin.enabled || (entry && !entry.plugin.enabled)
+        ? 'Disabled. Review this capability in the global library or Team settings.'
+        : conflict
+          ? 'Team and library definitions differ. Review this capability in Team settings.'
+          : plugin.type === 'skill' &&
+              result &&
+              result.status !== 'ready' &&
+              result.status !== 'unchecked'
+            ? result.message || statusLabels[result.status]
+            : null
+    return {
+      plugin,
+      unavailable,
+      updateable: Boolean(
+        quick && plugin.type === 'skill' && entry && !conflict && canUpdatePlugin(entry),
+      ),
+      source: entry && !conflict ? 'Global library' : 'Team definition',
+      status:
+        unavailable ??
+        (result ? statusLabels[result.status] : plugin.type === 'mcp' ? 'Not checked' : null),
+    }
+  })
+  return (
+    <CapabilityPicker
+      rows={rows}
+      saved={saved}
+      assigned={assigned}
+      toggle={toggle}
+      selectAll={selectAll}
+      clearAll={clearAll}
+      type={type}
+      quick={quick}
+      saveLabel={saveLabel}
+      name={member.name}
+      renderTools={
+        quick?.renderServiceTools
+          ? (plugin) => plugin.type === 'mcp' && quick.renderServiceTools?.(plugin)
+          : undefined
+      }
+    />
+  )
+}
+
+type Capability = Pick<Plugin, 'id' | 'name' | 'type'>
+interface PickerProps<T extends Capability> {
+  rows: {
+    plugin: T
+    unavailable: string | null
+    status: string | null
+    source: string
+    updateable?: boolean
+  }[]
+  assigned: Set<string>
+  saved?: Set<string>
+  name: string
+  saveLabel?: CapabilityDraftSave | 'Save template'
+  toggle(id: string, selected: boolean): void
+  selectAll(plugins: T[]): void
+  clearAll?(ids: string[]): void
+  type?: Props['type']
+  quick?: Props['quick']
+  renderTools?(plugin: T): ReactNode
+}
+
+export function CapabilityPicker<T extends Capability>({
+  rows,
+  assigned,
+  saved = assigned,
+  name,
+  saveLabel,
+  toggle,
+  selectAll,
+  clearAll,
+  type,
+  quick,
+  renderTools,
+}: PickerProps<T>) {
+  const library = usePluginLibrary()
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'all' | 'skill' | 'mcp'>('all')
+  const id = useId()
+  const [selectedOnly, setSelectedOnly] = useState(false)
   const label = type === 'skill' ? 'Skills' : type === 'mcp' ? 'MCP services' : 'Skills and MCP'
   const selectedCount = type
-    ? plugins.filter((plugin) => plugin.type === type && assigned.has(plugin.id)).length
+    ? rows.filter(({ plugin }) => plugin.type === type && assigned.has(plugin.id)).length
     : assigned.size
   const text = query.trim().toLowerCase()
+  const filtered = Boolean(text || filter !== 'all' || selectedOnly)
   const assignedOnly = Boolean(quick && !quick.showAll && !text)
   // Show pending additions without moving saved rows during an automatic removal.
   const listed = assignedOnly && assigned !== saved ? new Set([...saved, ...assigned]) : assigned
-  // Enabling a library capability adds it to the Team; that must not move its row.
-  const matching = plugins
+  const matching = rows
     .filter(
-      (plugin) =>
+      ({ plugin }) =>
         (!type || plugin.type === type) &&
         (filter === 'all' || plugin.type === filter) &&
+        (!selectedOnly || assigned.has(plugin.id)) &&
         plugin.name.toLowerCase().includes(text),
     )
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-    .map((plugin) => {
-      const entry = entries.get(plugin.id)
-      const result = checks.get(plugin.id)
-      const conflict =
-        entry && teamIds.has(plugin.id) && !samePluginDefinition(plugin, entry.plugin)
-      const selected = assigned.has(plugin.id)
-      const unavailable =
-        !plugin.enabled || (entry && !entry.plugin.enabled)
-          ? 'Disabled. Review this capability in the global library or Team settings.'
-          : conflict
-            ? 'Team and library definitions differ. Review this capability in Team settings.'
-            : plugin.type === 'skill' &&
-                result &&
-                result.status !== 'ready' &&
-                result.status !== 'unchecked'
-              ? result.message
-              : null
-      return {
-        plugin,
-        selected,
-        unavailable,
-        updateable: Boolean(
-          quick && plugin.type === 'skill' && entry && !conflict && canUpdatePlugin(entry),
-        ),
-        source: entry && !conflict ? 'Global library' : 'Team definition',
-        status:
-          unavailable ??
-          (result ? statusLabels[result.status] : plugin.type === 'mcp' ? 'Not checked' : null),
-      }
-    })
+    .sort(
+      ({ plugin: a }, { plugin: b }) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+    )
+    .map((row) => ({ ...row, selected: assigned.has(row.plugin.id) }))
   const visible = assignedOnly ? matching.filter(({ plugin }) => listed.has(plugin.id)) : matching
-  const missing = [...listed].filter((id) => !pluginIds.has(id) && id.toLowerCase().includes(text))
+  const pluginIds = new Set(rows.map(({ plugin }) => plugin.id))
+  const missing =
+    filter === 'all'
+      ? [...listed].filter((id) => !pluginIds.has(id) && id.toLowerCase().includes(text))
+      : []
   const candidates = matching
     .filter(({ selected, unavailable }) => !selected && !unavailable)
     .map(({ plugin }) => plugin)
+  const toClear = [
+    ...visible.filter((row) => row.selected).map(({ plugin }) => plugin.id),
+    ...missing,
+  ]
+  const resultCount = visible.length + missing.length
   const scope = (
     <p className="muted agent-capability-scope" id={`${id}-scope`}>
       <strong role="status">{selectedCount} selected</strong>
       {quick ? null : (
         <>
           {' '}
-          for {member.name.trim() || 'this Agent'}.{saveLabel && ` Choose ${saveLabel} to apply.`}
+          for {name.trim() || 'this Agent'}.{saveLabel && ` Choose ${saveLabel} to apply.`}
         </>
       )}
     </p>
   )
-  const bulkButton = selectAll && (
+  const bulkButton = (
     <button
       type="button"
       className="text-link agent-capability-select-all"
@@ -135,7 +203,7 @@ export function AgentCapabilityPicker({
         if (candidates.length) selectAll(candidates)
       }}
     >
-      {text || filter !== 'all' ? 'Select all matching' : 'Select all'}
+      {filtered ? 'Select all matching' : 'Select all'}
     </button>
   )
   const searchLabel = `Search ${type === 'skill' ? 'Skills' : type === 'mcp' ? 'tool services' : 'capabilities'}`
@@ -178,6 +246,7 @@ export function AgentCapabilityPicker({
             <input
               name="capabilitySearch"
               type="search"
+              placeholder="Search Skills and MCP…"
               value={query}
               maxLength={160}
               onChange={(event) => setQuery(event.target.value)}
@@ -206,16 +275,45 @@ export function AgentCapabilityPicker({
             </select>
           </label>
         )}
-        {!quick && bulkButton}
+        {!quick && (
+          <div className="agent-capability-bulk">
+            {bulkButton}
+            {clearAll && (
+              <button
+                type="button"
+                className="text-link agent-capability-select-all"
+                aria-controls={`${id}-choices`}
+                aria-disabled={!toClear.length}
+                onClick={() => {
+                  if (toClear.length) clearAll(toClear)
+                }}
+              >
+                {filtered ? 'Clear matching' : 'Clear all'}
+              </button>
+            )}
+            <span className="muted">
+              {resultCount} {resultCount === 1 ? 'result' : 'results'}
+            </span>
+            <button
+              type="button"
+              className="agent-capability-selected"
+              aria-pressed={selectedOnly}
+              aria-controls={`${id}-choices`}
+              onClick={() => setSelectedOnly(!selectedOnly)}
+            >
+              Selected only
+            </button>
+          </div>
+        )}
       </search>
       <div className="agent-capability-list" id={`${id}-choices`}>
         {!visible.length && !missing.length && (
           <p className="muted" role="status">
-            {text
+            {filtered
               ? 'No matching capabilities.'
               : assignedOnly
                 ? `No ${label} selected.`
-                : plugins.length
+                : rows.length
                   ? 'No capabilities of this type.'
                   : 'No capabilities yet. Add a Skill or connect an MCP service to get started.'}
           </p>
@@ -257,7 +355,7 @@ export function AgentCapabilityPicker({
               (selected || saved.has(plugin.id)) &&
               plugin.type === 'mcp' &&
               !unavailable &&
-              quick.renderServiceTools?.(plugin)}
+              renderTools?.(plugin)}
           </div>
         ))}
         {missing.map((pluginId) => (

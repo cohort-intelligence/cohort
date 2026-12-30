@@ -120,6 +120,12 @@ Describe your goal in a discussion to the **Coordinator**:
 - Click **+** in the sidebar's **Project Team** (or **New Agent** in
   **Settings > Repository > Agent Team**) to add an Agent directly with its own
   name, instructions, runtime, and Skills/MCP selections.
+- In **Skills and MCP**, search by name and filter by type. **Select all**
+  skips disabled and unassignable items. With filters active, **Select all
+  matching** and **Clear matching** affect only the results, keeping hidden
+  selections intact. Use **Selected only** to review choices or remove all
+  filters and choose **Clear all** to start over. The same controls are
+  available when editing Team members and Agent Library templates.
 - Initial runtime values are copied once; each Agent's runtime and capability
   selections are saved independently rather than dynamically inherited from Team
   defaults.

@@ -5,7 +5,7 @@ import {
   type TeamDefinition,
   type TeamMember,
 } from '../../shared/contracts'
-import { assignPlugin } from '../../shared/agent-settings'
+import { assignPlugin, assignPlugins } from '../../shared/agent-settings'
 import { usePluginLibrary } from '../plugins/PluginLibraryContext'
 import { selectImportedPlugins, type CapabilityDraftSave } from '../plugins/plugin-import-target'
 import { AgentCapabilityPicker } from './AgentCapabilityPicker'
@@ -60,6 +60,10 @@ export function AgentDraftCapabilities({
         saveLabel={saveLabel}
         toggle={toggle}
         selectAll={selectAll}
+        clearAll={(ids) => {
+          setError(null)
+          change(team, assignPlugins(team, member, ids, false))
+        }}
       />
       {error && (
         <p className="error" role="alert">

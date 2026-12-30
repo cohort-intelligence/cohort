@@ -15,6 +15,8 @@ and this project adheres to
 - Save teammates to **Agent Library** and reuse independent copies across
   projects. Ask the Coordinator to reuse a template or prepare a save preview.
   Creating a project teammate never adds it to the library automatically.
+- Search, filter, select or clear matching Skills and MCP services when
+  configuring Agents and templates. Use **Selected only** to review choices.
 - Import Cursor Skills and MCP servers from user and repository settings
   through **Skills & MCP > Import from tools**.
 - Preview floating surface transparency on a miniature chat as you adjust
