@@ -296,8 +296,12 @@ controller or a captured mutable-state snapshot:
   separate from activation. Recent removal restores focus to the next filtered
   entry or folder-opening action. Opening an entry validates it
   and restores that exact worktree; removal changes only the recent list.
-  Recent rows omit branch metadata. A successful open leaves the home for the
-  workspace; activating Project returns to the home.
+  Before changing project state, Recent also checks that Git discovery resolves
+  to the saved directory, not an enclosing repository.
+  Recent rows show the cached workspace type and last known branch. Opening a
+  recent directory uses its current checkout without switching branches. After
+  loading repository history, main creates a discussion only if none exists, so
+  the renderer enters chat directly. Activating Project returns to the home.
   Navigation follows actual directory/open events, not HEAD-sensitive source
   tokens, so background refreshes do not interrupt browsing. Cancels, failures
   and removal keep the home open. Settings returns to the same Project home.
@@ -329,6 +333,10 @@ metadata and per-discussion histories/assets under the application's user-data
 root. [Repository identity](../src/main/projects/source-workspaces.ts) hashes the
 canonical Git common directory (or canonical non-Git directory), so all linked
 worktrees share one Team and session list without writing configuration to source.
+Renderer view state remembers discussion IDs per canonical directory within each
+project, independently of HEAD and the repository-wide Agent tab. A first visit
+uses the project selection. Missing discussions fall back to the first active
+record or, if all are archived, the first history entry.
 [History storage](../src/main/workspace/store.ts) keeps the repository index,
 active scope, Instant-presence flag and recent directories in the root workspace
 file. Repository metadata and version-2 discussion histories are persisted

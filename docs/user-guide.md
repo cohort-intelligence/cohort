@@ -51,16 +51,24 @@ when coming from Instant; click the top-left folder name or press **Cmd+O /
 Ctrl+O** to open another folder directly).
 
 - Recent folders and worktrees appear newest first (up to 20 entries), with
-  search by name or path, a **Worktree** badge when applicable, and individual
+  search by name or path, a **Local**, **Worktree**, or **Folder** badge, the
+  last known Git branch when available, and individual
   removal (**x**) that only removes the shortcut without deleting files or
   history.
-- Each recent entry reopens its exact directory, including linked worktrees.
+- Selecting a recent entry goes straight to chat in that exact directory. It
+  restores the selected discussion or creates the first one if there is no
+  history. If you switched branches outside cohort, the current branch is used;
+  cohort does not switch back to the displayed branch. If the Workbench would
+  cover chat, it returns to split view or hides on narrow windows without closing tabs.
+- If a recent folder has become part of a parent Git repository, cohort stops
+  instead of opening the larger directory. Use **Open folder** to choose the
+  workspace explicitly.
 - Browsing the project home does not discard drafts, create chats, mark
   background messages read, or stop running Terminals.
 
 ### Project startup
 
-When you open a project that has no discussions yet, cohort displays a
+When you use **Open folder** for a project with no discussions, cohort displays a
 **Project startup** page before entering chat:
 
 - **Git repository:** Shows the current branch/worktree and working-tree status,
@@ -288,7 +296,10 @@ the form in place. All three actions stay available while you fill in the form.
   worktrees). New worktree destinations must not already exist and must sit
   outside source worktrees and cohort data.
 - Project identity, Team configuration, and discussions stay shared across the
-  main checkout and all linked worktrees of the same repository.
+  main checkout and all linked worktrees of the same repository. Each directory
+  remembers its last selected discussion, even after restarting cohort. Switching
+  branches in the same directory does not change that selection. On the first
+  visit to a worktree, the project's current discussion stays selected.
 - Branch checkout in cohort waits for active work using that directory to finish
   or stop. External or Agent-initiated branch/HEAD changes do not interrupt
   running Agents or split discussion history.

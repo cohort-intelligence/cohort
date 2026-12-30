@@ -6,6 +6,7 @@ import { expect, type ElectronApplication, type Page } from '@playwright/test'
 import { gitArguments, gitEnvironment } from '../../src/main/projects/git-safety'
 import { test } from '../support/feedback-test'
 import { setAppearance } from '../support/settings'
+import { openWorkspaceTool } from '../support/workbench'
 
 const execute = promisify(execFile)
 
@@ -50,6 +51,120 @@ async function openProjectFolder(application: ElectronApplication, page: Page, r
     })
   }
 }
+
+test('Recent skips startup for a worktree and a plain folder without discussions', async ({
+  application,
+  directory,
+}, info) => {
+  const page = await application.firstWindow()
+  const repo = await createRepo(join(directory, 'atlas'))
+  const linked = join(directory, 'atlas-search')
+  await git(repo, 'worktree', 'add', '-b', 'feat/search', linked)
+  const plain = join(directory, 'notes')
+  await mkdir(plain)
+  const startup = page.getByRole('region', { name: 'Project startup' })
+  const recent = page.getByRole('region', { name: 'Recent workspaces' })
+  const project = page.getByRole('button', { name: 'Project', exact: true })
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
+  await setAppearance(page, 'dark')
+  for (const folder of [repo, linked, plain]) {
+    await openProjectFolder(application, page, folder)
+    await expect(startup).toBeVisible()
+  }
+  await project.click()
+  await expect(recent.getByText('Folder', { exact: true })).toBeVisible()
+  await expect(recent.getByText('main', { exact: true })).toBeVisible()
+  await expect(recent.getByText('feat/search', { exact: true })).toBeVisible()
+  await capture('01-recent-dark.png')
+  await git(linked, 'switch', '-c', 'feat/refine-search')
+  await recent.getByRole('button', { name: 'Open atlas-search worktree' }).click()
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose source workspace' })).toContainText(
+    'feat/refine-search',
+  )
+  await expect(startup).toHaveCount(0)
+  await capture('02-worktree-dark.png')
+  await setAppearance(page, 'light')
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(900, 760)
+  })
+  await project.click()
+  await expect(recent.getByText('feat/refine-search', { exact: true })).toBeVisible()
+  await capture('03-recent-light.png')
+  await recent.getByRole('button', { name: 'Open notes', exact: true }).click()
+  await expect(recent).toBeHidden()
+  await expect(page.locator('.header-folder')).toHaveText('notes')
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await expect(startup).toHaveCount(0)
+  await capture('04-folder-light.png')
+})
+
+test('Recent restores separate discussion selections in a checkout and worktree after reload', async ({
+  application,
+  directory,
+}, info) => {
+  const page = await application.firstWindow()
+  const repo = await createRepo(join(directory, 'atlas'))
+  const linked = join(directory, 'atlas-search')
+  await git(repo, 'worktree', 'add', '-b', 'feat/search', linked)
+  const current = page.locator('.discussion-row[aria-current="page"]')
+  const capture = (name: string) =>
+    page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
+  const rename = async (title: string) => {
+    await current.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Rename discussion', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Topic title' }).fill(title)
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(current).toHaveText(title)
+  }
+  const resume = async (name: string) => {
+    await page.getByRole('button', { name: 'Project', exact: true }).click()
+    const entry = page.getByRole('button', { name, exact: true })
+    await entry.focus()
+    await entry.press('Enter')
+    await expect(page.getByRole('region', { name: 'Recent workspaces' })).toBeHidden()
+  }
+  await setAppearance(page, 'dark')
+  await openProjectFolder(application, page, repo)
+  await openProjectFolder(application, page, linked)
+  await resume('Open atlas')
+  await rename('Release plan')
+  await capture('05-primary.png')
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(1440, 900)
+  })
+  await openWorkspaceTool(page, 'Files')
+  await page.getByRole('button', { name: 'Expand workspace tool', exact: true }).click()
+  await expect(page.locator('.composer textarea')).toBeHidden()
+  await resume('Open atlas')
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await expect(page.locator('.workbench-files')).toBeVisible()
+  await resume('Open atlas-search worktree')
+  await expect(current).toHaveText('Release plan')
+  await page
+    .locator('.sidebar')
+    .getByRole('button', { name: 'New discussion', exact: true })
+    .click()
+  await expect(current).toHaveText('tab')
+  await rename('Search ranking')
+  await capture('06-search.png')
+  await page.reload()
+  await expect(current).toHaveText('Search ranking')
+  await setAppearance(page, 'light')
+  await application.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.setSize(900, 760)
+  })
+  await resume('Open atlas')
+  await expect(current).toHaveText('Release plan')
+  await expect(page.locator('.discussion-row')).toHaveCount(2)
+  await expect(page.locator('.composer textarea')).toBeVisible()
+  await capture('07-primary-restored.png')
+  await resume('Open atlas-search worktree')
+  await expect(current).toHaveText('Search ranking')
+  await expect(page.locator('.discussion-row')).toHaveCount(2)
+  await capture('08-search-restored.png')
+})
 
 test('Project startup guides Git init for plain folders and inline worktree/branch setup for repositories', async ({
   application,

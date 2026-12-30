@@ -8,7 +8,15 @@ import { useWorkspaceView } from './workspace/useWorkspaceView'
 import { useWorkspaceActions } from './workspace/useWorkspaceActions'
 import { useAgentCreationFlow } from './workspace/useAgentCreationFlow'
 import { renderWorkspaceSettings } from './settings/WorkspaceSettings'
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import { BrandMark } from './components/BrandMark'
 import type { WorkspaceSnapshot } from '../shared/contracts'
 import { UPDATE_STATUS } from '../shared/app-updates'
@@ -153,6 +161,17 @@ export function App({
         ? 'expanded'
         : 'split'
   const workbenchFullscreen = workbenchMode === 'compact' || workbenchMode === 'expanded'
+  const [recentTarget, setRecentTarget] = useState<string | null>(null)
+  useLayoutEffect(() => {
+    if (!recentTarget) return
+    if (recentTarget === directory && !projectHomeOpen && !workbench.contextError) {
+      if (!workbench.context) return
+      if (workbench.dimensions.compact && workbenchVisible) workbench.hide()
+      else if (workbenchMode === 'expanded')
+        workbench.change((previous) => ({ ...previous, expanded: false }))
+    }
+    setRecentTarget(null)
+  }, [recentTarget, directory, projectHomeOpen, workbench, workbenchVisible, workbenchMode])
   const selectConversationAgent = (id: string): void => {
     if (workbenchFullscreen) workbench.hide()
     selectAgent(id)
@@ -610,7 +629,12 @@ export function App({
           openProject={openProject}
           openRecent={async (id) => {
             const success = await openRecent(id)
-            if (success) setProjectHomeOpen(false)
+            if (success) {
+              const latest = snapshotRef.current
+              const opened = latest?.projects.find((item) => item.id === latest.activeProjectId)
+              if (opened) setRecentTarget(projectDirectory(opened))
+              setProjectHomeOpen(false)
+            }
             return success
           }}
           removeRecent={(id) => command({ type: COMMAND.removeRecentWorkspace, id })}

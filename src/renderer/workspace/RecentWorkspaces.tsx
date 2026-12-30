@@ -85,7 +85,7 @@ export function RecentWorkspaces({
                 <button
                   className="recent-workspace"
                   title={item.path}
-                  aria-describedby={`${id}-${item.id}-path`}
+                  aria-describedby={`${id}-${item.id}-meta ${id}-${item.id}-path`}
                   aria-label={`Open ${item.name}${item.worktree ? ' worktree' : ''}`}
                   aria-current={activePath === item.path ? 'page' : undefined}
                   aria-busy={busy === item.id}
@@ -99,15 +99,23 @@ export function RecentWorkspaces({
                   <span className="recent-workspace-details">
                     <span className="recent-workspace-name">
                       <strong>{item.name}</strong>
+                      <span id={`${id}-${item.id}-meta`} className="recent-workspace-meta">
+                        <span className="badge">
+                          {item.worktree ? 'Worktree' : item.branch ? 'Local' : 'Folder'}
+                        </span>
+                        {item.branch && (
+                          <span
+                            className="recent-workspace-branch"
+                            title={`Last opened on ${item.branch}`}
+                          >
+                            {item.branch}
+                          </span>
+                        )}
+                      </span>
                     </span>
                     <span id={`${id}-${item.id}-path`} className="recent-workspace-path">
                       {item.path}
                     </span>
-                    {item.worktree && (
-                      <span className="recent-workspace-meta">
-                        <span className="badge">Worktree</span>
-                      </span>
-                    )}
                   </span>
                 </button>
                 <button

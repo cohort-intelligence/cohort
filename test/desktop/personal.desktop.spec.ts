@@ -350,7 +350,7 @@ test('Project home searches names and paths in recency order and preserves brows
     await expect(search).toBeFocused()
     await expect(search).toHaveCSS('outline-style', 'none')
     await expect(recents.locator('.project-search-field')).toHaveCSS('outline-width', '2px')
-    await expect(recents.locator('.recent-workspace-name')).toHaveText([
+    await expect(recents.locator('.recent-workspace-name strong')).toHaveText([
       'Atlas',
       'Design notes',
       'Research',
@@ -379,7 +379,7 @@ test('Project home searches names and paths in recency order and preserves brows
     await search.fill(
       state.recentWorkspaces!.find((item) => item.name === 'Research')!.path.toUpperCase(),
     )
-    await expect(recents.locator('.recent-workspace-name')).toHaveText(['Research'])
+    await expect(recents.locator('.recent-workspace-name strong')).toHaveText(['Research'])
     await recents
       .getByRole('button', { name: 'Remove Research from recent workspaces', exact: true })
       .click()
@@ -389,7 +389,7 @@ test('Project home searches names and paths in recency order and preserves brows
     await expect(search).toBeFocused()
     await expect(recents.locator('li')).toHaveCount(5)
     await search.fill('er')
-    await expect(recents.locator('.recent-workspace-name')).toHaveText([
+    await expect(recents.locator('.recent-workspace-name strong')).toHaveText([
       'Experiments',
       'Older work',
     ])
@@ -566,8 +566,10 @@ test('Project contains recent folders and removal without losing the current Ins
     await fixture.getByRole('button', { name: 'Project', exact: true }).click()
     await expect(recents.locator('li')).toHaveCount(6)
     await expect(recents.getByText('Worktree', { exact: true })).toHaveCount(1)
-    await expect(recents.getByText('feature/notes', { exact: true })).toHaveCount(0)
-    await expect(recents.getByText('main', { exact: true })).toHaveCount(0)
+    await expect(recents.getByText('feature/notes', { exact: true })).toBeVisible()
+    await expect(
+      recents.getByRole('button', { name: 'Open Atlas', exact: true }),
+    ).toHaveAccessibleDescription(/Local\s*main/)
     await expect(recents.getByText('Older work', { exact: true })).toHaveCount(1)
     for (const theme of ['light', 'dark']) {
       await setAppearance(fixture, theme)

@@ -29,6 +29,9 @@ and this project adheres to
 
 ### Changed
 
+- Recent projects now show the last known branch and open directly in chat.
+  Each worktree remembers its selected discussion while sharing the repository's
+  Team and discussion history.
 - New Claude Code connections use the API key or Bearer token you enter under
   **Environment variables**, without a separate authentication selector.
 

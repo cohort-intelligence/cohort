@@ -20,6 +20,26 @@ async function nonGitDirectory(): Promise<string> {
 }
 
 describe('recent folders and worktrees', () => {
+  it('starts only the first discussion on Recent, not on ordinary folder open', async () => {
+    const f = await personalFixture()
+    const opened = await f.controller.openProject(await nonGitDirectory())
+    const entry = opened.recentWorkspaces![0]!
+    expect(opened.discussions.some((item) => item.projectId === entry.projectId)).toBe(false)
+    const resume = () => f.controller.command({ type: 'open-recent-workspace', id: entry.id })
+    const first = await resume()
+    const discussions = first.discussions.filter((item) => item.projectId === entry.projectId)
+    expect(discussions).toHaveLength(1)
+    await f.controller.command({ type: 'select-personal' })
+    const again = await resume()
+    expect(again.discussions.filter((item) => item.projectId === entry.projectId)).toEqual(
+      discussions,
+    )
+    const saved = await new WorkspaceStore(f.directory).load()
+    expect(saved.discussions.filter((item) => item.projectId === entry.projectId)).toEqual(
+      discussions,
+    )
+  })
+
   it('records actual worktree directories and restores the primary directory exactly', async () => {
     const f = await fixture(false)
     const primary = f.controller.snapshot().recentWorkspaces![0]!
@@ -74,6 +94,29 @@ describe('recent folders and worktrees', () => {
     expect(restored.activeProjectId).toBeNull()
     expect(restored.recentWorkspaces).toEqual(before)
     expect(inspect).not.toHaveBeenCalled()
+  })
+
+  it('does not widen a recent folder to a newly initialized parent repository', async () => {
+    const f = await personalFixture()
+    const parent = await nonGitDirectory()
+    const folder = join(parent, 'notes')
+    await mkdir(folder)
+    const opened = await f.controller.openProject(folder)
+    const entry = opened.recentWorkspaces![0]!
+    const before = await f.controller.command({ type: 'select-personal' })
+    await testGit(parent, 'init', '--initial-branch=main', '--quiet')
+
+    await expect(
+      f.controller.command({ type: 'open-recent-workspace', id: entry.id }),
+    ).rejects.toThrow(/Open folder/)
+    const after = f.controller.snapshot()
+    expect(after.activeProjectId).toBeNull()
+    expect(after.projects).toEqual(before.projects)
+    expect(after.discussions).toEqual(before.discussions)
+    expect(after.recentWorkspaces).toEqual(before.recentWorkspaces)
+
+    const explicit = await f.controller.openProject(folder)
+    expect(explicit.recentWorkspaces![0]!.path).toBe(await realpath(parent))
   })
 
   it('keeps unavailable recents, reports the error and does not change the active scope', async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { errorMessage, type Project, type WorkspaceSnapshot } from '../../shared/contracts'
-import { reconcileWorkspaceView, type WorkspaceView } from '../../shared/tabs'
+import { discussionSelection, reconcileWorkspaceView, type WorkspaceView } from '../../shared/tabs'
+import { workspaceContexts } from '../../shared/personal'
 import { saveWorkspaceUI } from './ui-storage'
 import { ATTACHMENT_LIMITS, uniqueAttachments, type Attachment } from '../../shared/attachments'
 
@@ -35,16 +36,21 @@ export function useWorkspaceNavigation(
   }, [])
 
   const selectDiscussion = (id: string, memberId?: string): void => {
-    const target = snapshotRef.current?.discussions.find((item) => item.id === id)
-    if (!target) return
+    const latest = snapshotRef.current
+    const target = latest?.discussions.find((item) => item.id === id)
+    if (!latest || !target) return
+    const owner = workspaceContexts(latest).find((item) => item.id === target.projectId)
+    if (!owner) return
     setUI((current) => ({
       ...current,
       projects: {
         ...current.projects,
-        [target.projectId]: {
-          discussionId: id,
-          memberId: memberId ?? current.projects[target.projectId]?.memberId ?? null,
-        },
+        [owner.id]: discussionSelection(
+          owner,
+          current.projects[owner.id],
+          id,
+          memberId ?? current.projects[owner.id]?.memberId ?? null,
+        ),
       },
     }))
   }
@@ -55,6 +61,7 @@ export function useWorkspaceNavigation(
       projects: {
         ...current.projects,
         [project.id]: {
+          ...current.projects[project.id],
           discussionId: current.projects[project.id]?.discussionId ?? null,
           memberId,
         },
