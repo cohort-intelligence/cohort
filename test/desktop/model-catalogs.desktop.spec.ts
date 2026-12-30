@@ -374,7 +374,6 @@ test('the composer saves a replacement without changing another Agent on the ret
   team.members.push({
     id: 'reviewer',
     name: 'Reviewer',
-    role: 'reviewer',
     prompt: 'Review independently.',
     model: null,
     plugins: [],

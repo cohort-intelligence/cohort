@@ -163,6 +163,8 @@ describe('evaluation driver', () => {
     const coordinator = harness.calls[0]!.context.member
     expect(coordinator.tools?.disabled).toEqual([
       'app/create_agent',
+      'app/add_agent_from_library',
+      'app/propose_agent_template',
       'app/call_agent',
       'app/team_meeting',
     ])
@@ -173,7 +175,7 @@ describe('evaluation driver', () => {
     const harness = new ScriptedHarness(async (context, tools, callbacks) => {
       const usage = (inputTokens: number) =>
         callbacks.event({ type: 'usage', usage: { inputTokens, outputTokens: 10 } })
-      if (context.member.role === 'coordinator') {
+      if (context.member.id === context.project.team.coordinatorId) {
         usage(100)
         await call(tools, 'call_agent', {
           memberId: 'implementer',
@@ -185,7 +187,7 @@ describe('evaluation driver', () => {
           readOnly: true,
         })
         callbacks.event({ type: 'message', id: 'answer', content: 'Fixed and reviewed.' })
-      } else if (context.member.role === 'implementer') {
+      } else if (context.member.id === 'implementer') {
         await applySolution(entry, context.directory)
         usage(2_000)
         callbacks.event({ type: 'message', id: 'done', content: 'Rounded to the nearest cent.' })
@@ -288,7 +290,7 @@ describe('evaluation schemes', () => {
   it('builds valid teams and refuses a cross-review without a different reviewer model', () => {
     expect(schemeTeam('single', models).members.map((member) => member.id)).toEqual(['coordinator'])
     const team = schemeTeam('team', models)
-    expect(team.members.map((member) => member.role)).toEqual([
+    expect(team.members.map((member) => member.id)).toEqual([
       'coordinator',
       'implementer',
       'reviewer',

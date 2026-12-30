@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Save teammates to **Agent Library** and reuse independent copies across
+  projects. Ask the Coordinator to reuse a template or prepare a save preview.
+  Creating a project teammate never adds it to the library automatically.
 - Import Cursor Skills and MCP servers from user and repository settings
   through **Skills & MCP > Import from tools**.
 - Preview floating surface transparency on a miniature chat as you adjust
@@ -29,6 +32,8 @@ and this project adheres to
 
 ### Changed
 
+- Define Agents by their instructions and capabilities instead of selecting
+  a role. Existing Teams keep their designated Coordinator.
 - Chat history shows readable actions such as **Update Agent** instead of
   internal tool names for non-MCP tools. Expand a call to see its original ID.
 - Recent projects now show the last known branch and open directly in chat.

@@ -29,7 +29,6 @@ import {
   AGENT_RUN_PHASE,
   CONNECTION_STATUS,
 } from '../../shared/runtime-values'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import type { ApprovalBroker } from '../approvals/approval-broker'
 import type { Harness, HarnessEvent, HarnessTools, RunContext } from './interfaces/invocation'
 import { InterruptedRun } from './runtime/errors'
@@ -119,7 +118,7 @@ export class AgentInvocation {
     const work = () => this.execute(signal)
     if (
       !readOnly &&
-      (purpose === AGENT_RUN_PHASE.delegation || member.role !== MEMBER_ROLE.coordinator)
+      (purpose === AGENT_RUN_PHASE.delegation || member.id !== this.collaborators.coordinatorId())
     )
       return this.collaborators.operations.withWorkspace(directory, this.runId, signal, work)
     return work()
@@ -362,13 +361,14 @@ export class AgentInvocation {
   private startup(context: RunContext): string {
     if (this.request.compaction || isPersonal(context.project)) return ''
     const { member, purpose, discussion } = this.request
-    return member.role === MEMBER_ROLE.coordinator && purpose === AGENT_RUN_PHASE.discussion
+    return member.id === context.project.team.coordinatorId &&
+      purpose === AGENT_RUN_PHASE.discussion
       ? `\n\nCoordinator startup context:\nDiscussion title: ${discussion.title}\nTitle source: ${discussion.titleSource}\n` +
           `Current Team members:\n${JSON.stringify(
-            context.project.team.members.map(({ id, name, role }) => ({ id, name, role })),
+            context.project.team.members.map(({ id, name }) => ({ id, name })),
           )}\n` +
           'Name pending discussions with name_discussion. Read current members, available connected Providers/model catalogues and Skill/MCP IDs with list_agent_capabilities. ' +
-          'Reuse members or add only those needed with create_agent; use update_agent to change a requested idle teammate and remove_agent to remove requested idle teammates. ' +
+          'Reuse existing teammates first. Search list_agent_capabilities for Agent Library templates. Use add_agent_from_library with templateId and revision for existing templates. If none fit, use create_agent for project-only teammates. Neither writes to the library. Only if the user asks to save a teammate, call propose_agent_template with its memberId to offer an editable preview; the user must save it. Use update_agent to change a requested idle teammate and remove_agent to remove requested idle teammates. ' +
           'When asked to import Skills or connect HTTPS MCP services, use propose_plugin_setup. Group a Skill collection by source and multiple services by target, using separate Skill and MCP cards. It only creates a review card; never say resources were added or ask for a secret in chat. ' +
           'These tools add one Agent or a batch of Agents (pass agents together when creating multiple teammates so setup is confirmed once), not a complete Team replacement. Use returned Provider references and catalogue model IDs; assigning a Provider or capabilities beyond the Coordinator asks the user and does not grant Tool execution permissions. Report readiness separately from saved configuration. ' +
           'Use call_agent for execution or focused review and team_meeting for discussion. Continue after their results and give the user a final outcome grounded in evidence. Do not fill all eight slots automatically.'

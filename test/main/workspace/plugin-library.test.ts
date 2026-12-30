@@ -33,7 +33,6 @@ async function fixture() {
   team.members.push({
     id: 'reviewer',
     name: 'Reviewer',
-    role: 'reviewer',
     prompt: 'Review carefully.',
     model: null,
     plugins: [],

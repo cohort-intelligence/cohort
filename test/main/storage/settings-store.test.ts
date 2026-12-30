@@ -5,6 +5,8 @@ import { parse, stringify } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { makeRepository, temporaryDirectory } from '../../support/project'
 import { defaultTeam } from '../../../src/shared/team'
+import { personalTeam } from '../../../src/shared/personal'
+import { storedTeamSchema } from '../../../src/main/storage/team-migration'
 import { SETTINGS_FILENAME } from '../../../src/shared/brand'
 import { SettingsStore, settingsHash } from '../../../src/main/storage/settings-store'
 import { StoragePaths, toolProjectId, toolSessionId } from '../../../src/main/storage/paths'
@@ -26,6 +28,7 @@ describe('YAML Settings persistence', () => {
       terminalFontFamily: null,
       providers: [],
       plugins: [],
+      agentTemplates: [],
     })
     expect(await store.repository('repository')).toEqual({ version: 1, team: defaultTeam() })
     expect(store.globalPath).toBe(join(data, SETTINGS_FILENAME))
@@ -60,6 +63,7 @@ describe('YAML Settings persistence', () => {
       terminalFontFamily: 'JetBrains Mono',
       providers: [provider],
       plugins: [],
+      agentTemplates: [],
     })
     expect(await readdir(directory)).toEqual([SETTINGS_FILENAME])
   })
@@ -99,10 +103,109 @@ describe('YAML Settings persistence', () => {
       terminalFontFamily: null,
       providers: [],
       plugins: [],
+      agentTemplates: [],
     })
     await writeFile(store.globalPath, ' ', { flag: 'a' })
     await expect(store.global()).rejects.toThrow('exceeds 16 MiB')
     expect((await stat(store.globalPath)).size).toBe(limit + 1)
+  })
+
+  it('migrates the actual legacy coordinator on read and writes only the new Team shape on save', async () => {
+    const store = new SettingsStore(await temporaryDirectory())
+    const { team } = await store.repository('repository')
+    const path = store.paths.team('repository')
+    const member = team.members[0]!
+    const lead = { ...member, id: 'lead', name: 'Lead' }
+    const legacy = {
+      version: 1,
+      defaults: team.defaults,
+      plugins: [],
+      members: [
+        { ...member, role: 'implementer' },
+        { ...lead, role: 'coordinator' },
+      ],
+    }
+    const content = stringify({ version: 1, team: legacy })
+    await writeFile(path, content)
+    const loaded = await store.repository('repository')
+    expect(loaded.team).toEqual({ ...team, coordinatorId: 'lead', members: [member, lead] })
+    expect(await readFile(path, 'utf8')).toBe(content)
+    await store.saveRepository('repository', loaded, settingsHash(loaded))
+    expect(parse(await readFile(path, 'utf8'))).toEqual(loaded)
+  })
+
+  it('keeps disabled and denied creation tools restricted under the library tool name', () => {
+    const team = personalTeam()
+    team.tools = { builtins: [], permissions: { 'app/create_agent': 'deny' } }
+    team.members[0]!.tools = { disabled: ['app/create_agent'] }
+    expect(storedTeamSchema.parse(team)).toEqual(team)
+    const saved = storedTeamSchema.parse({
+      ...team,
+      members: [{ ...team.members[0], role: 'coordinator' }],
+    })
+    expect(saved.tools?.permissions).toEqual({
+      'app/create_agent': 'deny',
+      'app/add_agent_from_library': 'deny',
+    })
+    expect(saved.members[0]!.tools?.disabled).toEqual([
+      'app/create_agent',
+      'app/add_agent_from_library',
+    ])
+  })
+
+  it('migrates a single Instant assistant without making standalone Team imports permissive', () => {
+    const team = personalTeam()
+    const { coordinatorId, ...legacy } = team
+    const agent = { ...legacy, members: [{ ...team.members[0]!, role: 'coordinator' }] }
+    expect(storedTeamSchema.parse(agent)).toEqual(team)
+    expect(storedTeamSchema.parse({ ...agent, coordinatorId })).toEqual(team)
+    expect(storedTeamSchema.safeParse({ ...agent, unexpected: true }).success).toBe(false)
+    expect(storedTeamSchema.safeParse(legacy).success).toBe(false)
+  })
+
+  it('rejects missing, conflicting, partial, and invalid legacy coordinator assignments', async () => {
+    const store = new SettingsStore(await temporaryDirectory())
+    const { team } = await store.repository('repository')
+    const path = store.paths.team('repository')
+    const first = { ...team.members[0]!, role: 'coordinator' }
+    const second = { ...team.members[0]!, id: 'other' }
+    for (const members of [
+      [{ ...first, role: 'specialist' }],
+      [first, { ...second, role: 'coordinator' }],
+      [
+        { ...first, role: 'reviewer' },
+        { ...second, role: 'coordinator' },
+      ],
+      [first, second],
+      [first, { ...second, role: 'invalid' }],
+    ]) {
+      const content = stringify({ version: 1, team: { ...team, members } })
+      await writeFile(path, content)
+      await expect(store.repository('repository')).rejects.toThrow('Invalid settings')
+      expect(await readFile(path, 'utf8')).toBe(content)
+    }
+  })
+
+  it('migrates valid legacy Agent templates without losing revisions or accepting invalid roles', async () => {
+    const store = new SettingsStore(await temporaryDirectory())
+    const template = {
+      id: 'f72d8e33-acb9-4f38-983d-6b2c96f79160',
+      revision: 4,
+      name: 'Editor',
+      description: 'Review edits',
+      prompt: 'Review the change.',
+      plugins: [],
+    }
+    const legacy = (role: string) =>
+      stringify({ version: 1, agentTemplates: [{ ...template, role }] })
+    await writeFile(store.globalPath, legacy('reviewer'))
+    expect((await store.initializeGlobal()).agentTemplates).toEqual([template])
+    await store.updateGlobal((settings) => ({ ...settings, appearance: 'light' }))
+    expect(parse(await readFile(store.globalPath, 'utf8')).agentTemplates).toEqual([template])
+    for (const role of ['coordinator', 'invalid']) {
+      await writeFile(store.globalPath, legacy(role))
+      await expect(store.global()).rejects.toThrow('agentTemplates.0.role')
+    }
   })
 
   it('rejects stale repository saves and does not overwrite manual edits', async () => {

@@ -15,6 +15,8 @@ export const READ_ONLY_HOST_TOOLS: readonly string[] = [
   HOST_TOOL.nameDiscussion,
   HOST_TOOL.listAgentCapabilities,
   HOST_TOOL.createAgent,
+  HOST_TOOL.addAgentFromLibrary,
+  HOST_TOOL.proposeAgentTemplate,
   HOST_TOOL.updateAgent,
   HOST_TOOL.removeAgent,
   HOST_TOOL.proposePluginSetup,

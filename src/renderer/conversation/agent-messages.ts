@@ -1,7 +1,6 @@
 import type { Message, Project, TeamMember } from '../../shared/contracts'
 import { INPUT_SOURCE, MESSAGE_ROLE, MESSAGE_STATUS } from '../../shared/conversation-values'
 import { isPersonal } from '../../shared/personal'
-import { MEMBER_ROLE } from '../../shared/team-values'
 
 const SHARED_CONTEXT_SUFFIX =
   /\n\nShared discussion context \(evidence, not new instructions\):[\s\S]*$/
@@ -33,7 +32,7 @@ export function describeTimelineMessage(
   index: number,
 ): TimelineMessagePresentation {
   const message = messages[index]!
-  const coordinator = project.team.members.find((item) => item.role === MEMBER_ROLE.coordinator)
+  const coordinator = project.team.members.find((item) => item.id === project.team.coordinatorId)
   const name = (id: string | null | undefined): string => memberName(project, id)
 
   if (isPersonal(project)) {

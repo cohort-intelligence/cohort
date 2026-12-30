@@ -52,7 +52,7 @@ test('quick UI creation uses the native bridge and persists a single independent
     panel.getByRole('button', { name: /^Native specialist/, pressed: true }),
   ).toBeVisible()
   for (const member of [team.members.at(-1)!, team.members[0]!]) {
-    if (member.role === 'coordinator')
+    if (member.id === 'coordinator')
       await panel.getByRole('button', { name: member.name, exact: true }).click()
     const name = editor.getByRole('textbox', { name: 'Name', exact: true })
     await name.click()

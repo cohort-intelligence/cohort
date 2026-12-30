@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import type { Discussion, Message, Project, TeamMember, WorkspaceSnapshot } from './contracts'
+import type { Discussion, Message, Project, TeamDefinition, WorkspaceSnapshot } from './contracts'
 import { MESSAGE_ROLE } from './conversation-values'
-import { MEMBER_ROLE } from './team-values'
 import { ATTACHMENT_LIMITS, attachmentSchema, linkAttachmentSchema } from './attachments'
 import { isPersonal, workspaceContexts } from './personal'
 import { projectDirectory } from './project-workspace'
@@ -38,14 +37,11 @@ export function conversationKey(projectId: string, discussionId: string, memberI
   return JSON.stringify([projectId, discussionId, memberId])
 }
 
-export function agentTabs(members: TeamMember[], selectedId: string | null | undefined) {
-  const ids = members.map((member) => member.id)
+export function agentTabs(team: TeamDefinition | undefined, selectedId: string | null | undefined) {
+  const ids = team?.members.map((member) => member.id) ?? []
   return {
     ids,
-    activeId:
-      selectedId && ids.includes(selectedId)
-        ? selectedId
-        : (members.find((member) => member.role === MEMBER_ROLE.coordinator)?.id ?? ids[0] ?? null),
+    activeId: selectedId && ids.includes(selectedId) ? selectedId : (team?.coordinatorId ?? null),
   }
 }
 
@@ -98,7 +94,7 @@ export function reconcileWorkspaceView(
       project,
       saved,
       selected?.id ?? null,
-      agentTabs(project.team.members, saved?.memberId ?? selected?.memberId).activeId,
+      agentTabs(project.team, saved?.memberId ?? selected?.memberId).activeId,
     )
     if (
       saved?.discussionId === selection.discussionId &&

@@ -1,7 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
-import { agentCreationSchema, type CreateAgentInput } from '../../src/shared/agent-setup'
+import {
+  agentCreationSchema,
+  type AddLibraryAgentInput,
+  type CreateAgentInput,
+} from '../../src/shared/agent-setup'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
 import { codexResponse, codexServer, type CodexResponseItem } from '../support/codex-server'
 import { feedbackState } from '../support/feedback'
@@ -12,12 +16,19 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
   application,
   directory,
 }, info) => {
-  let nextAgent: CreateAgentInput | undefined
+  type Action = CreateAgentInput | AddLibraryAgentInput | { memberId: string }
+  let nextAgent: Action | undefined
   const model = await codexServer((request, count): CodexResponseItem[] => {
     if (!nextAgent) return [codexResponse('Agent setup is complete.')]
-    const tool = request.tools.find(({ name }) => name?.endsWith('_create_agent'))?.name
-    if (!tool) throw new Error('Coordinator create_agent tool not found.')
     const agent = nextAgent
+    const toolName =
+      'memberId' in agent
+        ? '_propose_agent_template'
+        : 'templateId' in agent
+          ? '_add_agent_from_library'
+          : '_create_agent'
+    const tool = request.tools.find(({ name }) => name?.endsWith(toolName))?.name
+    if (!tool) throw new Error(`Coordinator tool missing: ${toolName}`)
     nextAgent = undefined
     return [
       {
@@ -25,7 +36,9 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
         id: `item-${count}`,
         call_id: `call-${count}`,
         name: tool,
-        arguments: JSON.stringify({ agent, reason: 'Create the requested teammate.' }),
+        arguments: JSON.stringify(
+          'memberId' in agent ? agent : { agent, reason: 'Create the requested teammate.' },
+        ),
       },
     ]
   })
@@ -124,7 +137,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
       discussionId,
     )
     const composer = page.getByRole('textbox', { name: 'Message', exact: true })
-    const send = async (agent: CreateAgentInput, text: string) => {
+    const send = async (agent: Action, text: string) => {
       nextAgent = agent
       await composer.fill(text)
       await page.getByRole('button', { name: 'Send message', exact: true }).click()
@@ -139,7 +152,6 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     const coordinator = page.getByRole('tab', { name: 'Coordinator', exact: true })
     const reviewer = {
       name: 'PR Reviewer',
-      role: 'reviewer' as const,
       prompt:
         'Review pull requests for correctness and regression risk. Return actionable findings.',
     }
@@ -148,7 +160,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     await send(reviewer, 'Create a Reviewer to review pull requests.')
     const receipt = page.getByRole('region', { name: reviewer.name, exact: true })
     const reviewerTab = page.getByRole('tab', { name: reviewer.name, exact: true })
-    await expect(receipt.getByText('Reviewer / No Skills or MCP assigned')).toBeVisible()
+    await expect(receipt.getByText('No Skills or MCP assigned')).toBeVisible()
     await expect(
       receipt.getByRole('button', { name: `Configure Agent: ${reviewer.name}`, exact: true }),
     ).toBeVisible()
@@ -158,7 +170,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     await expect(reviewerTab).toHaveAttribute('aria-selected', 'false')
     const beforeOpen = await snapshot()
     expect(beforeOpen.approvals).toEqual([])
-    expect(beforeOpen.activities.some((activity) => activity.kind === 'approval')).toBe(false)
+    expect(beforeOpen.settings!.global.agentTemplates).toEqual([])
     expect(beforeOpen.executions.map(({ memberId }) => memberId)).toEqual(['coordinator'])
     await capture('01-agent-created-dark.png')
 
@@ -174,7 +186,6 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
 
     const releaseAgent = {
       name: 'Release Reviewer',
-      role: 'reviewer' as const,
       prompt: 'Review every release for regressions and missing verification.',
       plugins: [skill.id, tracker.id],
     }
@@ -187,10 +198,9 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     await expect(configuredReceipt).toHaveCount(0)
     await page.getByRole('button', { name: 'Confirm setup', exact: true }).click()
     await expect(
-      configuredReceipt.getByText(
-        'Reviewer / 1 Skill and 1 MCP service (1 needed attention at creation)',
-        { exact: true },
-      ),
+      configuredReceipt.getByText('1 Skill and 1 MCP service (1 needed attention at creation)', {
+        exact: true,
+      }),
     ).toBeVisible()
     await idle()
     const configure = configuredReceipt.getByRole('button', {
@@ -241,6 +251,23 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
 
     const project = (await snapshot()).projects.find(({ id }) => id === projectId)!
     const reviewerId = project.team.members.find(({ name }) => name === reviewer.name)!.id
+    await send({ memberId: reviewerId }, 'Save the PR Reviewer to my Agent Library.')
+    const review = page.getByRole('button', { name: 'Review and save to Agent Library' })
+    await expect(review).toBeVisible()
+    await idle()
+    await capture('04-review-request.png')
+    await review.click()
+    const preview = page.getByRole('dialog', { name: 'Save to Agent Library' })
+    await expect(preview.getByLabel('Instructions (required)')).toHaveValue(reviewer.prompt)
+    await preview.getByRole('button', { name: 'Cancel' }).click()
+    expect((await snapshot()).settings!.global.agentTemplates).toEqual([])
+    await review.click()
+    await preview.getByLabel('When to use').fill('Check changes before merging.')
+    await capture('05-template-preview.png')
+    await preview.getByRole('button', { name: 'Save template' }).click()
+    await expect(preview).toBeHidden()
+    const saved = (await snapshot()).settings!.global.agentTemplates[0]!
+    expect(saved).toMatchObject({ ...reviewer, description: 'Check changes before merging.' })
     await page.evaluate(
       ({ project, reviewerId }) =>
         window.cohort.command({
@@ -259,9 +286,25 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     expect(completed.executions.map(({ memberId }) => memberId)).toEqual([
       'coordinator',
       'coordinator',
+      'coordinator',
     ])
     expect(completed.agentRuns).toEqual([])
-    expect(model.requests).toHaveLength(4)
+    expect(model.requests).toHaveLength(6)
+    await expect(review).toHaveCount(0)
+    await send(
+      { templateId: saved.id, revision: saved.revision },
+      'Add my PR Reviewer again from the library.',
+    )
+    await expect(reviewerTab).toBeVisible()
+    await idle()
+    const reused = await snapshot()
+    expect(reused.settings!.global.agentTemplates).toEqual(
+      completed.settings!.global.agentTemplates,
+    )
+    const copy = reused.projects.find((item) => item.id === projectId)!.team.members.at(-1)!
+    expect(copy.id).not.toBe(reviewerId)
+    expect(copy.prompt).toBe(reviewer.prompt)
+    await capture('06-library-reused.png')
   } finally {
     await model.close()
   }
@@ -358,7 +401,6 @@ test('the creation receipt previews three of each capability and keeps the rest 
       agentCreation: agentCreationSchema.parse({
         memberId: reviewer.id,
         name: reviewer.name,
-        role: reviewer.role,
         instructionsPreview: reviewer.prompt,
         capabilities: team.plugins.map(({ id, name, type }) => ({
           id,
@@ -379,7 +421,7 @@ test('the creation receipt previews three of each capability and keeps the rest 
     page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
   await setAppearance(page, 'dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(receipt).toContainText('Reviewer / 16 Skills and 14 MCP services')
+  await expect(receipt).toContainText('16 Skills and 14 MCP services')
   await expect(receipt.getByText('(2 needed attention at creation)', { exact: true })).toBeVisible()
   await expect(disclosure.locator('..')).not.toHaveAttribute('open')
   await expect(skillList).toBeHidden()
@@ -473,7 +515,6 @@ test('Coordinator discovers connected Providers and creates a cross-Provider Age
             reason: 'Create an independent cross-model reviewer on Review Model.',
             agent: {
               name: 'Cross-Model Reviewer',
-              role: 'reviewer',
               prompt:
                 'Independently inspect pull requests on a second model and report concrete regression risks.',
               provider: { type: 'profile', id: reviewProfileId },
@@ -608,7 +649,7 @@ test('Coordinator discovers connected Providers and creates a cross-Provider Age
 
     await page.getByRole('button', { name: 'Confirm setup', exact: true }).click()
     const receipt = page.getByRole('region', { name: 'Cross-Model Reviewer', exact: true })
-    await expect(receipt.getByText('Reviewer / 1 Skill and 0 MCP services')).toBeVisible()
+    await expect(receipt.getByText('1 Skill and 0 MCP services')).toBeVisible()
     await expect(receipt.getByText('Review Model / review-model-v1')).toBeVisible()
     await expect
       .poll(async () => (await snapshot()).discussions.find(({ id }) => id === discussionId))
@@ -663,18 +704,15 @@ test('Coordinator creates a multi-Agent Team batch in one Confirm setup approval
           agents: [
             {
               name: 'Frontend Implementer',
-              role: 'implementer',
               prompt: 'Build and verify UI components.',
             },
             {
               name: 'Backend Implementer',
-              role: 'implementer',
               prompt: 'Implement backend APIs and persistence.',
               plugins: [skillId],
             },
             {
               name: 'Cross-Model Reviewer',
-              role: 'reviewer',
               prompt: 'Independently review diffs on Review Model.',
               provider: { type: 'profile', id: reviewProfileId },
               model: 'review-model-v1',
@@ -851,10 +889,9 @@ test('Coordinator manages Agent Team CRUD conversationally with Manual confirmat
           arguments: JSON.stringify({
             reason: 'Create UI Builder and Docs Reviewer.',
             agents: [
-              { name: 'UI Builder', role: 'implementer', prompt: 'Build UI updates.' },
+              { name: 'UI Builder', prompt: 'Build UI updates.' },
               {
                 name: 'Docs Reviewer',
-                role: 'reviewer',
                 prompt: 'Review documentation.',
                 plugins: [skillId],
               },

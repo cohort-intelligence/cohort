@@ -1,0 +1,30 @@
+.template-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.template-row,
+.template-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.template-row {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.template-summary {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 4px;
+}
+.template-row .actions,
+.template-row h2 {
+  margin: 0;
+}
+.template-choice input {
+  width: auto;
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { memberFixture } from '../../support/renderer'
 import { OperationRegistry } from '../../../src/main/agents/operations'
 
-const member = memberFixture('agent', 'specialist')
+const member = memberFixture('agent')
 const signal = () => new AbortController().signal
 function deferred() {
   let resolve!: () => void

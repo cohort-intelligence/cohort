@@ -32,7 +32,7 @@ import {
 import { projectDirectory, workspaceLabel } from '../../shared/project-workspace'
 import { ACTIVITY_STATUS, AGENT_RUN_OWNER, AGENT_RUN_PHASE } from '../../shared/runtime-values'
 import { buildCompactionPrompt, buildSkillInvocationPrompt } from '../../shared/slash-commands'
-import { MEMBER_ROLE, PLUGIN_TYPE } from '../../shared/team-values'
+import { PLUGIN_TYPE } from '../../shared/team-values'
 import { AgentInvocation } from '../agents/agent-invocation'
 import type { Harness } from '../agents/interfaces/invocation'
 import {
@@ -89,7 +89,7 @@ interface WorkspaceExecutionHost {
     label: string,
     detail: string,
     status?: Activity['status'],
-    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate'>,
+    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate' | 'templateMemberId'>,
   ): void
   changed(streaming?: boolean): void
   publish(): void
@@ -210,11 +210,9 @@ export class WorkspaceExecution {
           operation.memberId &&
           !operation.coordinatorHandled
         ) {
-          const member = this.services.teamSettings.member(
-            this.host.project(operation.projectId),
-            operation.memberId,
-          )
-          if (member.role !== MEMBER_ROLE.coordinator) {
+          const project = this.host.project(operation.projectId)
+          const member = this.services.teamSettings.member(project, operation.memberId)
+          if (member.id !== project.team.coordinatorId) {
             try {
               await this.delegation.coordinate(
                 operation,

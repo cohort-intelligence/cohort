@@ -239,11 +239,7 @@ export async function newTopic(
 }
 
 export function executionTeam(team: TeamDefinition): TeamDefinition {
-  const members = team.members.filter(
-    (member) =>
-      !['implementer', 'reviewer'].includes(member.id) &&
-      !['implementer', 'reviewer'].includes(member.role),
-  )
+  const members = team.members.filter((member) => !['implementer', 'reviewer'].includes(member.id))
   return {
     ...team,
     members: [
@@ -251,7 +247,6 @@ export function executionTeam(team: TeamDefinition): TeamDefinition {
       {
         id: 'implementer',
         name: 'Implementer',
-        role: 'implementer',
         model: null,
         plugins: [],
         prompt:
@@ -262,7 +257,6 @@ export function executionTeam(team: TeamDefinition): TeamDefinition {
       {
         id: 'reviewer',
         name: 'Reviewer',
-        role: 'reviewer',
         model: null,
         plugins: [],
         prompt:
@@ -295,7 +289,7 @@ export function interactionState(base: WorkspaceSnapshot): WorkspaceSnapshot {
   const state = structuredClone(base)
   const source = state.projects.find((item) => item.id === state.activeProjectId)!
   const coordinator = {
-    ...source.team.members.find((member) => member.role === 'coordinator')!,
+    ...source.team.members.find((member) => member.id === 'coordinator')!,
     name: 'Coordinator',
     model: null,
     reasoningEffort: null,

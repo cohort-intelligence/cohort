@@ -87,8 +87,7 @@ function fixture() {
     releaseAgent: vi.fn(),
     callMember: vi.fn<Collaborators['callMember']>(),
     listAgentCapabilities: vi.fn<Collaborators['listAgentCapabilities']>(),
-    createAgent: vi.fn<Collaborators['createAgent']>(),
-    createAgents: vi.fn<Collaborators['createAgents']>(),
+    addAgents: vi.fn<Collaborators['addAgents']>(),
     updateAgent: vi.fn<Collaborators['updateAgent']>(),
     removeAgents: vi.fn<Collaborators['removeAgents']>(),
     coordinate: vi.fn<Collaborators['coordinate']>(),
@@ -157,6 +156,8 @@ describe('host tool ownership boundary', () => {
       'name_discussion',
       'list_agent_capabilities',
       'create_agent',
+      'add_agent_from_library',
+      'propose_agent_template',
       'update_agent',
       'remove_agent',
     ])
@@ -164,13 +165,23 @@ describe('host tool ownership boundary', () => {
     f.context.coordination = true
     expect(f.build().map((tool) => tool.name)).toEqual(['project_diff'])
     f.context.coordination = false
-    f.context.member = { ...f.context.member, id: 'specialist', role: 'specialist' }
+    f.context.member = { ...f.context.member, id: 'specialist' }
     f.context.purpose = 'delegation'
     expect(f.build().map((tool) => tool.name)).toEqual([
       'project_diff',
       'run_project_check',
       'escalate_to_coordinator',
     ])
+  })
+
+  it('grants delegation only to the Teamâ€™s designated ID, regardless of name or member order', () => {
+    const f = fixture()
+    const lead = { ...f.context.member, id: 'custom-lead', name: 'Lead' }
+    f.context.project.team.members.push(lead)
+    f.context.project.team.coordinatorId = lead.id
+    expect(f.build().map((tool) => tool.name)).not.toContain('call_agent')
+    f.context.member = lead
+    expect(f.build().map((tool) => tool.name)).toContain('call_agent')
   })
 
   it('registers pending children under the invoking run until the handler settles', async () => {

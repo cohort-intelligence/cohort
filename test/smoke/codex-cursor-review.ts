@@ -164,6 +164,8 @@ async function review(
       write,
       'filesystem/edit_file',
       'app/create_agent',
+      'app/add_agent_from_library',
+      'app/propose_agent_template',
       'app/update_agent',
       'app/remove_agent',
       'app/team_meeting',
@@ -172,7 +174,6 @@ async function review(
   team.members.push({
     id: 'implementer',
     name: 'Implementer',
-    role: 'implementer',
     settingsMode: 'explicit',
     provider: { type: author },
     model: models[author],
@@ -187,7 +188,6 @@ async function review(
     team.members.push({
       id: 'reviewer',
       name: 'Reviewer',
-      role: 'reviewer',
       settingsMode: 'explicit',
       provider: { type: 'gemini' },
       model: models.gemini,

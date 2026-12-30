@@ -71,7 +71,7 @@ describe('runtime feedback', () => {
 
   it('renders expandable inline work with immediately navigable origins and no elapsed timers', () => {
     const project = projectFixture()
-    project.team.members.push(memberFixture('agent', 'specialist'))
+    project.team.members.push(memberFixture('agent'))
     const props = {
       project,
       runs: [

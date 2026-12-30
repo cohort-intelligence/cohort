@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { testGit } from '../../support/project'
 import { defaultTeam } from '../../../src/shared/team'
 import { WorkspaceStore } from '../../../src/main/workspace/store'
-import { invoke, deferred, configuredTeam, fixture, idle } from './controller-fixture'
+import { invoke, deferred, configuredTeam, fixture, idle, saveTemplate } from './controller-fixture'
 
 describe('autonomous discussion-driven teams', () => {
   it('answers a simple request with only the Coordinator and no workflow objects', async () => {
@@ -96,6 +96,9 @@ describe('autonomous discussion-driven teams', () => {
   it('adds members, discusses ownership, executes and reviews actual source changes, then returns a grounded final result', async () => {
     const f = await fixture(false)
     const memberIds = new Map<string, string>()
+    const templates = new Map<string, { templateId: string; revision: number }>()
+    for (const member of configuredTeam().members.slice(1))
+      templates.set(member.id, await saveTemplate(f.controller, member.name, member.prompt))
     await writeFile(join(f.root, 'existing.txt'), 'Keep the user changes intact')
     await writeFile(
       join(f.root, 'verify.cjs'),
@@ -115,15 +118,11 @@ describe('autonomous discussion-driven teams', () => {
       expect(context.directory).toBe(f.root)
       const answer = (content: string) =>
         callbacks.event({ type: 'message', id: 'result', content })
-      if (context.member.role === 'coordinator') {
+      if (context.member.id === context.project.team.coordinatorId) {
         expect(tools.map((tool) => tool.name)).not.toContain('propose_task')
         for (const member of configuredTeam().members.slice(1)) {
-          await invoke(tools, 'create_agent', {
-            agent: {
-              name: member.name,
-              role: member.role,
-              prompt: member.prompt,
-            },
+          await invoke(tools, 'add_agent_from_library', {
+            agent: templates.get(member.id),
             reason: 'A focused implementer and independent reviewer will help.',
           })
           memberIds.set(member.id, f.controller.team(f.projectId).members.at(-1)!.id)
@@ -164,14 +163,14 @@ describe('autonomous discussion-driven teams', () => {
       } else if (context.purpose === 'meeting') {
         expect(context.readOnly).toBe(true)
         expect(tools.map((tool) => tool.name)).not.toContain('run_project_check')
-        if (context.member.role === 'implementer')
+        if (context.member.id === memberIds.get('implementer'))
           answer('I will update only feature.ts and run the existing test.')
         else {
           expect(prompt).toContain('I will update only feature.ts')
           expect(prompt).toContain('The team is discussing')
           answer('I will independently inspect the actual diff and check evidence.')
         }
-      } else if (context.member.role === 'implementer') {
+      } else if (context.member.id === memberIds.get('implementer')) {
         expect(context.readOnly).toBe(false)
         await writeFile(join(context.directory, 'feature.ts'), 'export const status = "done"\n')
         expect(await invoke(tools, 'run_project_check', { name: 'test' })).toMatchObject({
@@ -420,7 +419,7 @@ describe('autonomous discussion-driven teams', () => {
     let active = 0
     let peak = 0
     f.harness.behavior = async (context, _prompt, tools, callbacks) => {
-      if (context.member.role === 'coordinator') {
+      if (context.member.id === context.project.team.coordinatorId) {
         await Promise.all(
           ['implementer', 'reviewer'].map((memberId) =>
             invoke(tools, 'call_agent', {

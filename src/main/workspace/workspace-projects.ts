@@ -35,6 +35,8 @@ export type ProjectWorkspaceCommand = Extract<
   WorkspaceCommand,
   {
     type:
+      | typeof COMMAND.saveAgentTemplate
+      | typeof COMMAND.deleteAgentTemplate
       | typeof COMMAND.saveAppearance
       | typeof COMMAND.saveTransparency
       | typeof COMMAND.saveSurfaceTransparency
@@ -56,6 +58,8 @@ export type ProjectWorkspaceCommand = Extract<
 >
 
 const projectWorkspaceCommands = new Set<WorkspaceCommand['type']>([
+  COMMAND.saveAgentTemplate,
+  COMMAND.deleteAgentTemplate,
   COMMAND.saveAppearance,
   COMMAND.saveTransparency,
   COMMAND.saveSurfaceTransparency,
@@ -240,6 +244,8 @@ export class WorkspaceProjects {
 
   async execute(command: ProjectWorkspaceCommand): Promise<void> {
     switch (command.type) {
+      case COMMAND.saveAgentTemplate:
+      case COMMAND.deleteAgentTemplate:
       case COMMAND.saveAppearance:
       case COMMAND.saveTransparency:
       case COMMAND.saveSurfaceTransparency:
@@ -249,6 +255,24 @@ export class WorkspaceProjects {
         if (globalError) throw new Error(globalError)
         const updated = await this.services.settingsStore.updateGlobal((settings) => {
           switch (command.type) {
+            case COMMAND.saveAgentTemplate:
+            case COMMAND.deleteAgentTemplate: {
+              const { id, revision } =
+                command.type === COMMAND.saveAgentTemplate ? command.template : command
+              const agentTemplates = [...settings.agentTemplates]
+              const index = agentTemplates.findIndex((entry) => entry.id === id)
+              if ((agentTemplates[index]?.revision ?? 0) !== revision)
+                throw new Error(
+                  'Agent template changed or was deleted. Reload settings before trying again.',
+                )
+              if (command.type === COMMAND.deleteAgentTemplate) agentTemplates.splice(index, 1)
+              else
+                agentTemplates[index < 0 ? agentTemplates.length : index] = {
+                  ...command.template,
+                  revision: revision + 1,
+                }
+              return { ...settings, agentTemplates }
+            }
             case COMMAND.saveAppearance:
               return { ...settings, appearance: command.appearance }
             case COMMAND.saveTransparency:

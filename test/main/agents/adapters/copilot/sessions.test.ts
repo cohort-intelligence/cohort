@@ -4,7 +4,7 @@ import { callbacks, sdk, setup, tools } from './test-support'
 describe('Copilot adapter sessions', () => {
   it('attributes Coordinator inputs and recipients in both replay history and native turns', async () => {
     const { harness, context } = await setup()
-    context.member = { ...context.member, id: 'specialist', role: 'specialist' }
+    context.member = { ...context.member, id: 'specialist' }
     context.inputSource = 'coordinator'
     context.senderId = 'coordinator'
     context.history = [

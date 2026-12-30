@@ -200,7 +200,7 @@ test('connection errors stay concise, expose details and allow retry after a rej
   state.discussions = [
     fixtureDiscussion(
       project.id,
-      project.team.members.find((item) => item.role === 'coordinator')!.id,
+      project.team.members.find((item) => item.id === 'coordinator')!.id,
     ),
   ]
   state.connection = { status: 'disconnected', authenticated: false, error: null, models: [] }

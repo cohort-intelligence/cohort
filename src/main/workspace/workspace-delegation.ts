@@ -10,7 +10,6 @@ import type {
 } from '../../shared/contracts'
 import { projectDirectory } from '../../shared/project-workspace'
 import { ACTIVITY_STATUS, AGENT_RUN_PHASE } from '../../shared/runtime-values'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import { createHostTools, type MemberConclusion } from '../agents/host-tools'
 import type { HarnessTools, RunContext } from '../agents/interfaces/invocation'
 import { conversationKey, memberHistory } from '../agents/invocation-history'
@@ -75,7 +74,7 @@ export interface WorkspaceDelegationHost {
     label: string,
     detail: string,
     status?: Activity['status'],
-    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate'>,
+    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate' | 'templateMemberId'>,
   ): void
   persist(): Promise<void>
   proposePluginSetup: WorkspacePlugins['propose']
@@ -123,7 +122,7 @@ export class WorkspaceDelegation {
         sections.push(
           items
             .map(({ member, plugins, provider }) => {
-              const lines = [`${member.name} (${member.role}):`]
+              const lines = [`${member.name}:`]
               if (provider) lines.push(`- Provider: ${formatProvider(provider)}`)
               if (plugins.length)
                 lines.push(
@@ -141,8 +140,8 @@ export class WorkspaceDelegation {
       }
       sections.push(
         hasPlugins
-          ? `${hasProviders ? 'Selected Providers differ from the Coordinator’s connection and will receive those Agents’ turns. ' : ''}These capabilities are not enabled for the Coordinator. Skills and MCP integrations can execute code when used. This saves only ${totalAgents === 1 ? 'this Agent’s' : 'these Agents’'} selection; it does not check/start services or grant Tool execution permissions.`
-          : `This saves only ${totalAgents === 1 ? 'this Agent’s' : 'these Agents’'} Provider and model selection; it does not run ${totalAgents === 1 ? 'the Agent' : 'the Agents'} or change the Coordinator’s connection.`,
+          ? `${hasProviders ? 'Selected Providers differ from the Coordinator’s connection and will receive those Agents’ turns. ' : ''}These capabilities are not enabled for the Coordinator. Skills and MCP integrations can execute code when used. Setup does not check/start services or grant Tool execution permissions.`
+          : `Setup does not run ${totalAgents === 1 ? 'the Agent' : 'the Agents'} or change the Coordinator’s connection.`,
       )
       const answer = await this.services.approvals.ask(
         operation,
@@ -180,7 +179,7 @@ export class WorkspaceDelegation {
           : `Remove ${items.length} Agents from this Team`
       const lines = items.map(
         ({ member, providerName, model }) =>
-          `- ${member.name} (${member.role}) — ${providerName} / ${model ?? 'Runtime default'}`,
+          `- ${member.name} — ${providerName} / ${model ?? 'Runtime default'}`,
       )
       const detail = [
         reason,
@@ -295,16 +294,8 @@ export class WorkspaceDelegation {
             query,
             scope.signal,
           ),
-        createAgent: (scope, input, reason) =>
-          this.services.agentSetup.createAgent(
-            this.host.project(scope.operation.projectId),
-            scope.operation,
-            input,
-            this.agentSetupAuthorization(scope, reason),
-            scope.signal,
-          ),
-        createAgents: (scope, inputs, reason) =>
-          this.services.agentSetup.createAgents(
+        addAgents: (scope, inputs, reason) =>
+          this.services.agentSetup.addAgents(
             this.host.project(scope.operation.projectId),
             scope.operation,
             inputs,
@@ -339,14 +330,14 @@ export class WorkspaceDelegation {
     caller: TeamMember,
     memberIds: string[],
   ): TeamMember[] {
-    if (caller.role !== MEMBER_ROLE.coordinator)
+    const project = this.host.project(operation.projectId)
+    if (caller.id !== project.team.coordinatorId)
       throw new Error('Only the Coordinator can dispatch teammates.')
     if (new Set(memberIds).size !== memberIds.length)
       throw new Error('Duplicate meeting targets are not allowed.')
     if (memberIds.includes(caller.id)) throw new Error('The Coordinator cannot dispatch itself.')
     if (operation.dispatches + memberIds.length > MAX_COORDINATOR_DISPATCHES)
       throw new Error('This Coordinator turn exhausted its bounded member-call budget.')
-    const project = this.host.project(operation.projectId)
     const members = memberIds.map((id) => this.services.teamSettings.member(project, id))
     for (const member of members)
       if (this.services.operations.hasAgent(project.id, member.id))

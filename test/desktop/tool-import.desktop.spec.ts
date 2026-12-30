@@ -95,7 +95,6 @@ function addHandoffReviewer(page: Page, projectId: string) {
         agent: {
           id: memberId,
           name: 'Reviewer',
-          role: 'reviewer',
           prompt: 'Review carefully.',
           provider: { type: 'copilot' },
           model: null,

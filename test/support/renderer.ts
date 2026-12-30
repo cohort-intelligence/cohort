@@ -24,8 +24,8 @@ export function projectFixture(id = 'project'): Project {
   }
 }
 
-export function memberFixture(id: string, role: TeamMember['role']): TeamMember {
-  return { id, name: id, role, prompt: 'Instructions', model: null, plugins: [] }
+export function memberFixture(id: string): TeamMember {
+  return { id, name: id, prompt: 'Instructions', model: null, plugins: [] }
 }
 
 export function executionFixture(): Execution {

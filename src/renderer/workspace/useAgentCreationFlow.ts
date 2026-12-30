@@ -6,6 +6,8 @@ import { duplicateAgentDraft, newAgentDraft } from '../team/team-editor'
 export interface AgentDraft {
   member: TeamMember
   title?: string
+  libraryAction?: 'choose' | 'save'
+  skipped?: string[]
 }
 
 interface Options {
@@ -31,6 +33,13 @@ export function useAgentCreationFlow({
   const [agentProjectId, setAgentProjectId] = useState<string>()
   const [agentDraft, setAgentDraft] = useState<AgentDraft>()
   const [agentProviderSetup, setAgentProviderSetup] = useState<'requested' | 'open' | null>(null)
+  const [manageLibrary, setManageLibrary] = useState(false)
+  useEffect(() => {
+    if (!manageLibrary) return
+    settings.show('global')
+    settings.changeCategory('agents')
+    setManageLibrary(false)
+  }, [manageLibrary, settings.show, settings.changeCategory])
   const [createdAgent, setCreatedAgent] = useState<{ projectId: string; memberId: string }>()
   const [configuredAgent, setConfiguredAgent] = useState<{
     projectId: string
@@ -56,7 +65,8 @@ export function useAgentCreationFlow({
     }
     if (!project || personal) return
     const member = newAgentDraft(project.team)
-    setAgentDraft({ member })
+    const hasTemplates = snapshotRef.current?.settings?.global.agentTemplates?.length
+    setAgentDraft({ member, libraryAction: hasTemplates ? 'choose' : undefined })
     setAgentProjectId(project.id)
   }
 
@@ -109,6 +119,18 @@ export function useAgentCreationFlow({
     createdMemberId: createdAgent?.projectId === project?.id ? createdAgent?.memberId : undefined,
     selectedMemberRequest: configuredAgent?.projectId === project?.id ? configuredAgent : undefined,
     openAgentCreation,
+    saveTemplate(member: TeamMember) {
+      if (!project || personal || agentProjectId) return
+      setAgentDraft({ member, libraryAction: 'save' })
+      setAgentProjectId(project.id)
+    },
+    chooseTemplate(member: TeamMember, skipped: string[]) {
+      setAgentDraft({ member, skipped })
+    },
+    openLibrary() {
+      closeAgent()
+      setManageLibrary(true)
+    },
     duplicateAgent,
     configureAgent,
     changeAgent,

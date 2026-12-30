@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { afterEach, expect, vi } from 'vitest'
 import { makeRepository, temporaryDirectory, testGit } from '../../support/project'
@@ -75,6 +76,15 @@ export async function invoke(tools: HarnessTools, name: string, args: unknown): 
   })
 }
 
+export async function saveTemplate(controller: WorkspaceController, name: string, prompt: string) {
+  const id = randomUUID()
+  await controller.command({
+    type: 'save-agent-template',
+    template: { id, revision: 0, name, description: '', prompt, plugins: [] },
+  })
+  return { templateId: id, revision: 1 }
+}
+
 export function deferred() {
   let resolve!: () => void
   const promise = new Promise<void>((done) => {
@@ -96,7 +106,6 @@ export function configuredTeam() {
     {
       id: 'implementer',
       name: 'Fixture implementer',
-      role: 'implementer',
       prompt: 'Implement the focused assignment in the selected workspace.',
       model: null,
       plugins: [],
@@ -104,7 +113,6 @@ export function configuredTeam() {
     {
       id: 'reviewer',
       name: 'Fixture reviewer',
-      role: 'reviewer',
       prompt: 'Independently inspect project_diff and run actual checks when requested.',
       model: null,
       plugins: [],

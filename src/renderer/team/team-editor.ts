@@ -4,7 +4,7 @@ import {
   type TeamDefinition,
   type TeamMember,
 } from '../../shared/contracts'
-import { MCP_TRANSPORT, MEMBER_ROLE, PLUGIN_TYPE, TEAM_LIMITS } from '../../shared/team-values'
+import { MCP_TRANSPORT, PLUGIN_TYPE, TEAM_LIMITS } from '../../shared/team-values'
 import {
   effectiveAgentTools,
   effectiveModel,
@@ -13,18 +13,10 @@ import {
 } from '../../shared/agent-settings'
 import { defaultToolSettings } from '../../shared/tool-settings'
 
-export const roleLabels = {
-  [MEMBER_ROLE.coordinator]: 'Coordinator',
-  [MEMBER_ROLE.specialist]: 'Specialist',
-  [MEMBER_ROLE.implementer]: 'Implementer',
-  [MEMBER_ROLE.reviewer]: 'Reviewer',
-}
-
 export function newTeamMember(): TeamMember {
   return {
     id: crypto.randomUUID(),
     name: 'New member',
-    role: MEMBER_ROLE.specialist,
     prompt: '',
     model: null,
     reasoningEffort: null,
@@ -33,7 +25,7 @@ export function newTeamMember(): TeamMember {
 }
 
 export function newAgentDraft(team: TeamDefinition): TeamMember {
-  const coordinator = team.members.find((member) => member.role === MEMBER_ROLE.coordinator)
+  const coordinator = team.members.find((member) => member.id === team.coordinatorId)
   if (!coordinator) throw new Error('The Team needs a Coordinator before creating another Agent.')
   return {
     ...newTeamMember(),
@@ -56,7 +48,6 @@ export function duplicateAgentDraft(team: TeamDefinition, source: TeamMember): T
   return {
     ...newTeamMember(),
     name: base ? `${base}${suffix}` : '',
-    role: source.role === MEMBER_ROLE.coordinator ? MEMBER_ROLE.specialist : source.role,
     prompt: source.prompt,
     settingsMode: 'explicit',
     provider: structuredClone(effectiveProvider(team, source)),

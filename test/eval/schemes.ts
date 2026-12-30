@@ -34,7 +34,6 @@ const members = {
   implementer: {
     id: 'implementer',
     name: 'Implementer',
-    role: 'implementer' as const,
     prompt:
       'Implement the focused assignment in the selected workspace. Run the project tests and report what actually changed.',
     model: null,
@@ -43,7 +42,6 @@ const members = {
   reviewer: {
     id: 'reviewer',
     name: 'Reviewer',
-    role: 'reviewer' as const,
     prompt:
       'Independently review the actual diff against the request. Run the project tests, look for missed cases and regressions, and report concrete findings.',
     model: null,
@@ -71,9 +69,13 @@ export function schemeTeam(scheme: Scheme, models: SchemeModels): TeamDefinition
   const coordinator = team.members[0]!
   if (scheme === 'single') {
     coordinator.tools = {
-      disabled: [HOST_TOOL.createAgent, HOST_TOOL.callAgent, HOST_TOOL.teamMeeting].map(
-        (name) => `app/${name}`,
-      ),
+      disabled: [
+        HOST_TOOL.createAgent,
+        HOST_TOOL.addAgentFromLibrary,
+        HOST_TOOL.proposeAgentTemplate,
+        HOST_TOOL.callAgent,
+        HOST_TOOL.teamMeeting,
+      ].map((name) => `app/${name}`),
     }
     return teamSchema.parse(team)
   }

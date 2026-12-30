@@ -1,5 +1,4 @@
 import { AGENT_RUN_PHASE } from '../../shared/runtime-values'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import { READ_ONLY_GUIDANCE_TOOLS } from '../approvals/permissions'
 import type { HarnessTools } from './interfaces/invocation'
 import type { HostToolRun, HostToolCollaborators } from './tools/contracts'
@@ -24,7 +23,7 @@ export function createHostTools(
   if (context.coordination)
     return tools.filter((tool) => READ_ONLY_GUIDANCE_TOOLS.includes(tool.name))
   if (
-    context.member.role === MEMBER_ROLE.coordinator &&
+    context.member.id === context.project.team.coordinatorId &&
     context.purpose === AGENT_RUN_PHASE.discussion &&
     !context.coordination
   )
@@ -32,7 +31,7 @@ export function createHostTools(
       ...createDelegationTools(run, collaborators, guarded),
       ...createTeamTools(run, collaborators, guarded),
     )
-  else if (context.member.role !== MEMBER_ROLE.coordinator)
+  else if (context.member.id !== context.project.team.coordinatorId)
     tools.push(...createEscalationTools(run, collaborators, guarded))
   return DELEGATED_PHASES.includes(context.purpose ?? '')
     ? context.purpose === AGENT_RUN_PHASE.meeting

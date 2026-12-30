@@ -42,7 +42,7 @@ describe('modal commands', () => {
 
   it('builds save-team commands for removing agents while protecting the coordinator', () => {
     const project = projectFixture('proj-1')
-    const reviewer = memberFixture('reviewer', 'reviewer')
+    const reviewer = memberFixture('reviewer')
     reviewer.name = 'Code Reviewer'
     project.team.members.push(reviewer)
 

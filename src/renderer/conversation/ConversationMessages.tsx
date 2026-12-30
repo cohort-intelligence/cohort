@@ -6,7 +6,6 @@ import { DISCUSSION_TITLE_SOURCE } from '../../shared/conversation-values'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { renderConversationTimeline } from './ConversationTimeline'
 import { isPersonal } from '../../shared/personal'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import { TEAM_SETUP_PROMPT } from '../workspace/project-startup'
 
 interface Props {
@@ -21,6 +20,7 @@ interface Props {
   rememberScroll(position: number): void
   openExternal(href: string): void
   openAgent(memberId: string): void
+  saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   changeDraft?(content: string): void
   runtimeActivity?: ReactNode
@@ -40,6 +40,7 @@ export function renderConversationMessages({
   rememberScroll,
   openExternal,
   openAgent,
+  saveTemplate,
   configureAgent,
   changeDraft,
   runtimeActivity,
@@ -52,7 +53,7 @@ export function renderConversationMessages({
     !personal &&
     members.length <= 1 &&
     Boolean(changeDraft) &&
-    (!member || member.role === MEMBER_ROLE.coordinator)
+    (!member || member.id === project.team.coordinatorId)
   const heading =
     !personal && discussion.titleSource === DISCUSSION_TITLE_SOURCE.pending
       ? 'What are we working on?'
@@ -98,6 +99,7 @@ export function renderConversationMessages({
           toolCatalog,
           openExternal,
           openAgent,
+          saveTemplate,
           configureAgent,
           pluginCard,
         })}

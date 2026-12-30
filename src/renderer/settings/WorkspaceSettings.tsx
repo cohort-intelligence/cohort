@@ -3,6 +3,7 @@ import { UPDATE_STATUS } from '../../shared/app-updates'
 import { COMMAND } from '../../shared/command-types'
 
 import { TeamPanel } from '../team/TeamPanel'
+import { AgentLibrary } from '../team/AgentLibrary'
 
 import { useTeamDraftCache } from '../team/useTeamDraftCache'
 
@@ -105,6 +106,13 @@ export function renderWorkspaceSettings({
           updateSnapshot={updateSnapshot}
           busyChanged={setSettingsBusy}
         />
+      }
+      agents={
+        settings.open &&
+        global &&
+        settings.category === 'agents' && (
+          <AgentLibrary snapshot={snapshot} updateSnapshot={updateSnapshot} />
+        )
       }
       plugins={
         settings.open &&

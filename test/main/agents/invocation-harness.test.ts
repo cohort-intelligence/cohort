@@ -63,7 +63,7 @@ describe('application-to-runtime invocation boundary', () => {
       f.context,
       prompt,
       [
-        { name: 'create_agent', handler: vi.fn() },
+        { name: 'add_agent_from_library', handler: vi.fn() },
         { name: 'project_diff', handler: vi.fn() },
       ],
       f.callbacks,
@@ -130,7 +130,7 @@ describe('application-to-runtime invocation boundary', () => {
 
   it('keeps conversational planning out of specialist discussions and recovery guidance', async () => {
     const f = fixture()
-    f.context.member = { ...f.context.member, id: 'specialist', role: 'specialist' }
+    f.context.member = { ...f.context.member, id: 'specialist' }
     await f.harness.run(f.context, 'Explain this code.', [], f.callbacks)
     f.context.member = f.context.project.team.members[0]!
     f.context.coordination = true
@@ -174,11 +174,13 @@ describe('application-to-runtime invocation boundary', () => {
 
   it('does not authorize Agent configuration tools outside the Coordinator discussion', async () => {
     const f = fixture()
-    const tools = ['list_agent_capabilities', 'create_agent', 'update_agent'].map((name) => ({
-      name,
-      handler: vi.fn(),
-    }))
-    f.context.member = { ...f.context.member, id: 'specialist', role: 'specialist' }
+    const tools = ['list_agent_capabilities', 'add_agent_from_library', 'update_agent'].map(
+      (name) => ({
+        name,
+        handler: vi.fn(),
+      }),
+    )
+    f.context.member = { ...f.context.member, id: 'specialist' }
     await f.harness.run(f.context, 'Inspect.', tools, f.callbacks)
     f.context.member = f.context.project.team.members[0]!
     for (const purpose of ['meeting', 'recovery'] as const) {
@@ -224,17 +226,19 @@ describe('application-to-runtime invocation boundary', () => {
     await f.harness.run(
       f.context,
       'Review.',
-      [{ name: 'create_agent', handler: vi.fn() }],
+      [{ name: 'add_agent_from_library', handler: vi.fn() }],
       f.callbacks,
     )
     const options = vi.mocked(f.runtime.invoke).mock.calls[0]![1]!
-    expect(await options.authorize!({ kind: 'custom-tool', toolName: 'create_agent' })).toEqual({
+    expect(
+      await options.authorize!({ kind: 'custom-tool', toolName: 'add_agent_from_library' }),
+    ).toEqual({
       kind: 'approve-once',
     })
     expect(
       await options.authorize!({
         kind: 'custom-tool',
-        toolName: 'create_agent',
+        toolName: 'add_agent_from_library',
         managedApprovalRequired: true,
       }),
     ).toMatchObject({ kind: 'reject' })

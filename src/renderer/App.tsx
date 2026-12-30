@@ -498,6 +498,7 @@ export function App({
               })
             },
             duplicateAgent,
+            saveTemplate: agentCreation.saveTemplate,
             removeAgent: (target) => {
               if (!project) return
               setError(null)
@@ -678,6 +679,7 @@ export function App({
               : undefined,
           openExternal,
           openAgent: selectConversationAgent,
+          saveTemplate: agentCreation.saveTemplate,
           configureAgent,
           runWorkspaceCommand: async (value) => {
             updateSnapshot(await window.cohort.command(value))
@@ -724,6 +726,8 @@ export function App({
         report={report}
         agentProjectId={agentCreation.agentProjectId}
         agentDraft={agentCreation.agentDraft}
+        chooseTemplate={agentCreation.chooseTemplate}
+        openLibrary={agentCreation.openLibrary}
         changeAgent={agentCreation.changeAgent}
         configureAgentProvider={agentCreation.configureAgentProvider}
         closeAgent={agentCreation.closeAgent}

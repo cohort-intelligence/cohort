@@ -10,6 +10,8 @@ import type { WorkspaceModal as Modal } from './modal-commands'
 import type { useWorkspaceActions } from './useWorkspaceActions'
 import { WorkspaceModal } from './WorkspaceModal'
 import { CreateAgentDialog } from '../team/CreateAgentDialog'
+import { AgentTemplatePicker, TemplateEditor, templateFromMember } from '../team/AgentLibrary'
+import type { AgentDraft } from './useAgentCreationFlow'
 
 export function WorkspaceDialogs({
   snapshot,
@@ -27,6 +29,8 @@ export function WorkspaceDialogs({
   agentCreated,
   closeAgent,
   agentDraft,
+  chooseTemplate,
+  openLibrary,
   changeAgent,
   configureAgentProvider,
 }: {
@@ -44,15 +48,36 @@ export function WorkspaceDialogs({
   agentProjectId?: string
   agentCreated(memberId: string): void
   closeAgent(): void
-  agentDraft?: { member: TeamMember; title?: string }
+  agentDraft?: AgentDraft
+  chooseTemplate(member: TeamMember, skipped: string[]): void
+  openLibrary(): void
   changeAgent(member: TeamMember): void
   configureAgentProvider(): void
 }) {
   const agentProject = snapshot.projects.find((project) => project.id === agentProjectId)
   return (
     <>
-      {agentProject && agentDraft && (
+      {agentProject && agentDraft?.libraryAction === 'save' && (
+        <TemplateEditor
+          snapshot={snapshot}
+          updateSnapshot={updateSnapshot}
+          initial={() => templateFromMember(agentProject.team, agentDraft.member)}
+          close={closeAgent}
+        />
+      )}
+      {agentProject && agentDraft?.libraryAction === 'choose' && (
+        <AgentTemplatePicker
+          snapshot={snapshot}
+          team={agentProject.team}
+          member={agentDraft.member}
+          choose={chooseTemplate}
+          manage={openLibrary}
+          close={closeAgent}
+        />
+      )}
+      {agentProject && agentDraft && !agentDraft.libraryAction && (
         <CreateAgentDialog
+          skipped={agentDraft.skipped}
           key={agentProject.id}
           project={agentProject}
           snapshot={snapshot}

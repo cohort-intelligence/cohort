@@ -102,6 +102,7 @@ export const activitySchema = z.object({
   toolArguments: z.string().optional(),
   toolResult: z.string().optional(),
   toolAuthorization: toolAuthorizationSourceSchema.optional(),
+  templateMemberId: id.optional(),
   agentCreation: agentCreationSchema.optional(),
   agentUpdate: agentUpdateSchema.optional(),
   pluginSetup: conversationPluginSetupSchema.optional(),

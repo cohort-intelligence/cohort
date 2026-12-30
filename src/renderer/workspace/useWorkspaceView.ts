@@ -24,7 +24,7 @@ export function useWorkspaceView(
   const discussion = project
     ? selectedDiscussion(project, projectDiscussions, selection)
     : undefined
-  const tabs = agentTabs(project?.team.members ?? [], selection?.memberId)
+  const tabs = agentTabs(project?.team, selection?.memberId)
   const member = project?.team.members.find((item) => item.id === tabs.activeId)
   const run = snapshot?.agentRuns?.find(
     (item) => item.projectId === project?.id && item.memberId === member?.id,

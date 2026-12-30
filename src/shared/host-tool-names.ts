@@ -14,6 +14,8 @@ export const HOST_TOOL = {
   nameDiscussion: 'name_discussion',
   listAgentCapabilities: 'list_agent_capabilities',
   createAgent: 'create_agent',
+  addAgentFromLibrary: 'add_agent_from_library',
+  proposeAgentTemplate: 'propose_agent_template',
   updateAgent: 'update_agent',
   removeAgent: 'remove_agent',
   proposePluginSetup: 'propose_plugin_setup',

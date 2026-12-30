@@ -9,6 +9,7 @@ import {
   type RepositorySettings,
 } from '../../shared/settings'
 import { defaultTeam } from '../../shared/team'
+import { storedGlobalSettingsSchema, storedRepositorySettingsSchema } from './team-migration'
 import { globalSettingsPath, StoragePaths } from './paths'
 import {
   atomicWrite,
@@ -75,12 +76,12 @@ export class SettingsStore {
 
   async global(): Promise<GlobalSettings> {
     await queues.wait(this.globalPath)
-    return (await this.read(this.globalPath, globalSettingsSchema)) ?? defaultGlobalSettings()
+    return (await this.read(this.globalPath, storedGlobalSettingsSchema)) ?? defaultGlobalSettings()
   }
 
   initializeGlobal(): Promise<GlobalSettings> {
     return this.serialize(this.globalPath, async () => {
-      const saved = await this.read(this.globalPath, globalSettingsSchema)
+      const saved = await this.read(this.globalPath, storedGlobalSettingsSchema)
       if (saved) return saved
       const settings = defaultGlobalSettings()
       await this.write(this.globalPath, globalSettingsSchema, settings)
@@ -91,7 +92,7 @@ export class SettingsStore {
   updateGlobal(change: (current: GlobalSettings) => GlobalSettings): Promise<GlobalSettings> {
     return this.serialize(this.globalPath, async () => {
       const current =
-        (await this.read(this.globalPath, globalSettingsSchema)) ?? defaultGlobalSettings()
+        (await this.read(this.globalPath, storedGlobalSettingsSchema)) ?? defaultGlobalSettings()
       const next = globalSettingsSchema.parse(change(current))
       await this.write(this.globalPath, globalSettingsSchema, next)
       return next
@@ -101,7 +102,7 @@ export class SettingsStore {
   repository(repositoryId: string): Promise<RepositorySettings> {
     const path = this.paths.team(repositoryId)
     return this.serialize(path, async () => {
-      const saved = await this.read(path, repositorySettingsSchema)
+      const saved = await this.read(path, storedRepositorySettingsSchema)
       if (saved) return saved
       const settings = repositorySettingsSchema.parse({ version: 1, team: defaultTeam() })
       await this.write(path, repositorySettingsSchema, settings)
@@ -115,7 +116,7 @@ export class SettingsStore {
   }
 
   private async verifyRepositoryFile(path: string, expectedHash: string): Promise<void> {
-    const current = await this.read(path, repositorySettingsSchema)
+    const current = await this.read(path, storedRepositorySettingsSchema)
     if (!current || settingsHash(current) !== expectedHash)
       throw new Error(`Repository settings changed on disk. Reload settings before saving: ${path}`)
   }

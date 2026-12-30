@@ -29,6 +29,7 @@ interface Props {
   toolCatalog?: readonly ToolCatalogEntry[]
   openExternal(href: string): void
   openAgent?(memberId: string): void
+  saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   pluginCard?(activity: Activity): ReactNode
 }
@@ -43,6 +44,7 @@ export function renderConversationTimeline({
   toolCatalog,
   openExternal,
   openAgent,
+  saveTemplate,
   configureAgent,
   pluginCard,
 }: Props) {
@@ -67,7 +69,28 @@ export function renderConversationTimeline({
       )
     }
     if (entry.kind === 'activity') {
-      const { agentCreation, agentUpdate } = entry.item
+      const { agentCreation, agentUpdate, templateMemberId } = entry.item
+      if (templateMemberId) {
+        const target = project.team.members.find(
+          (item) => item.id === templateMemberId && item.id !== project.team.coordinatorId,
+        )
+        return (
+          <section
+            key={entry.item.id}
+            className="conversation-agent-card"
+            aria-label="Agent Library preview"
+          >
+            <div className="conversation-agent-heading">
+              <strong>{target?.name ?? 'No longer on this Team'}</strong>
+              {target && saveTemplate && (
+                <button type="button" onClick={() => saveTemplate(target)}>
+                  Review and save to Agent Library
+                </button>
+              )}
+            </div>
+          </section>
+        )
+      }
       if (agentCreation)
         return (
           <AgentCreatedCard

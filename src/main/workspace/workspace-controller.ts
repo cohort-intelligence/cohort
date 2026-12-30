@@ -224,6 +224,7 @@ export class WorkspaceController {
 
     this.agentSetup = new WorkspaceAgentSetup(this.teamSettings, this.operations, {
       library: () => this.globalSettings.plugins,
+      templates: () => this.globalSettings.agentTemplates,
       checks: () => this.pluginWorkflows.checksSnapshot(),
       credentialNames: () => this.pluginWorkflows.credentialNames,
       providers: () => this.providers,
@@ -742,7 +743,7 @@ export class WorkspaceController {
     label: string,
     detail: string,
     status: Activity['status'] = ACTIVITY_STATUS.complete,
-    metadata?: Pick<Activity, 'kind' | 'agentCreation' | 'agentUpdate'>,
+    metadata?: Pick<Activity, 'kind' | 'agentCreation' | 'agentUpdate' | 'templateMemberId'>,
   ): void {
     const discussionMessages =
       this.state.discussions.find((discussion) => discussion.id === discussionId)?.messages ?? []
@@ -787,7 +788,9 @@ export class WorkspaceController {
               projectId,
               discussion?.id ?? `project:${projectId}`,
               null,
-              discussion?.memberId ?? COORDINATOR_ID,
+              discussion?.memberId ??
+                this.state.projects.find((item) => item.id === projectId)?.team.coordinatorId ??
+                COORDINATOR_ID,
               `${command.type} failed`,
               errorMessage(error),
               ACTIVITY_STATUS.failed,
@@ -939,7 +942,7 @@ export class WorkspaceController {
             project.id,
             `project:${project.id}`,
             null,
-            COORDINATOR_ID,
+            project.team.coordinatorId,
             'Shutdown failed',
             this.models.connection.error!,
             ACTIVITY_STATUS.failed,

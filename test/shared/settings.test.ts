@@ -19,12 +19,45 @@ describe('Settings models', () => {
       terminalFontFamily: null,
       providers: [],
       plugins: [],
+      agentTemplates: [],
     })
     for (const appearance of ['system', 'light', 'dark'])
       expect(globalSettingsSchema.parse({ version: 1, appearance }).appearance).toBe(appearance)
     expect(globalSettingsSchema.safeParse({ version: 1, appearance: 'auto' }).success).toBe(false)
     expect(globalSettingsSchema.safeParse({ version: 2 }).success).toBe(false)
     expect(globalSettingsSchema.safeParse({ version: 1, typo: true }).success).toBe(false)
+  })
+
+  it('only accepts reusable member fields and unique plugin references in Agent templates', () => {
+    const plugin = { id: 'issues', type: 'mcp', name: 'Issues' }
+    const template = {
+      id: crypto.randomUUID(),
+      revision: 0,
+      name: 'Reviewer',
+      description: '',
+      prompt: 'Review changes.',
+      plugins: [plugin],
+    }
+    const save = (changes: object) =>
+      commandSchema.safeParse({
+        type: COMMAND.saveAgentTemplate,
+        template: { ...template, ...changes },
+      })
+    expect(save({}).success).toBe(true)
+    for (const changes of [
+      { id: 'invalid' },
+      { role: 'coordinator' },
+      { revision: -1 },
+      { prompt: ' ' },
+      { tools: {} },
+      { provider: { type: 'copilot' } },
+      { plugins: [plugin, plugin] },
+      { plugins: [{ ...plugin, credentials: {} }] },
+    ])
+      expect(save(changes).success).toBe(false)
+    const saved = { ...template, revision: 1 }
+    for (const agentTemplates of [[template], [saved, saved]])
+      expect(globalSettingsSchema.safeParse({ version: 1, agentTemplates }).success).toBe(false)
   })
 
   it('accepts a single terminal font family or Automatic and rejects invalid settings', () => {

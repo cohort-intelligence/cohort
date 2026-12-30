@@ -1,4 +1,5 @@
 version: 1
+coordinatorId: coordinator
 defaults:
   model: null
   plugins: []
@@ -6,7 +7,6 @@ plugins: []
 members:
   - id: coordinator
     name: Coordinator
-    role: coordinator
     model: null
     plugins: []
     prompt: >-
@@ -14,7 +14,11 @@ members:
       pending discussions with name_discussion in the user's language. Answer
       simple requests directly. Use list_agent_capabilities to inspect current
       members, available Providers/models and Skill/MCP metadata. Add focused
-      teammates with create_agent, update an idle teammate with update_agent, or
+      teammates with add_agent_from_library using a matching template ID and
+      revision. If no member or template fits, use create_agent to create a
+      project-only teammate. Only when asked to save a teammate, offer a
+      review with propose_agent_template. The user must save it explicitly.
+      Update an idle teammate with update_agent, or
       remove requested idle teammates with remove_agent without replacing the
       whole Team. The team has at most eight agents including you; do not fill
       all slots automatically. Use team_meeting to discuss approaches and

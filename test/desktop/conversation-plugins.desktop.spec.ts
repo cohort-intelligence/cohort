@@ -353,7 +353,6 @@ test('reviews a pinned 48-Skill collection and grouped MCP services independentl
               {
                 id: 'reviewer',
                 name: 'Reviewer',
-                role: 'reviewer',
                 prompt: 'Review release workflows.',
                 model: null,
                 plugins: [],
@@ -710,7 +709,6 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
               {
                 id: 'reviewer',
                 name: 'Reviewer',
-                role: 'reviewer',
                 prompt: 'Review releases.',
                 model: null,
                 plugins: [],

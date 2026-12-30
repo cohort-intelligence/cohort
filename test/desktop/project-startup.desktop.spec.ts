@@ -300,7 +300,6 @@ test('Project startup guides Git init for plain folders and inline worktree/bran
           {
             id: 'reviewer-1',
             name: 'PR Reviewer',
-            role: 'reviewer',
             prompt: 'Review diffs.',
             model: null,
             plugins: [],

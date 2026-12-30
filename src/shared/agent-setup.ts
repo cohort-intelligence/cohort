@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import { savedAgentTemplateSchema, type AgentTemplate } from './agent-library'
 import {
   teamSchema,
-  memberRoleSchema,
   reasoningEffortSchema,
   type ModelReasoningEffort,
   type ReasoningEffort,
@@ -9,7 +9,7 @@ import {
 } from './team-model'
 import type { ModelConnection } from './model-connections'
 import { pluginCheckSchema, type PluginCheck } from './plugin-library'
-import { MEMBER_ROLE, PLUGIN_TYPE, TEAM_LIMITS } from './team-values'
+import { PLUGIN_TYPE, TEAM_LIMITS } from './team-values'
 import { agentToolSelectionSchema } from './tool-settings'
 import { modelProviderSchema, type ModelProvider } from './model-provider'
 
@@ -17,7 +17,6 @@ const memberFields = teamSchema.shape.members.element.shape
 const configurationSchema = z
   .object({
     name: memberFields.name,
-    role: memberRoleSchema.exclude([MEMBER_ROLE.coordinator]),
     prompt: memberFields.prompt,
     provider: modelProviderSchema,
     model: memberFields.model.removeDefault(),
@@ -30,7 +29,6 @@ const configurationSchema = z
   .strict()
 
 export const createAgentSchema = configurationSchema.partial({
-  role: true,
   provider: true,
   model: true,
   reasoningEffort: true,
@@ -38,6 +36,14 @@ export const createAgentSchema = configurationSchema.partial({
   tools: true,
 })
 export type CreateAgentInput = z.infer<typeof createAgentSchema>
+
+export const addLibraryAgentSchema = createAgentSchema
+  .omit({ name: true, prompt: true, plugins: true })
+  .extend({
+    templateId: savedAgentTemplateSchema.shape.id,
+    revision: savedAgentTemplateSchema.shape.revision,
+  })
+export type AddLibraryAgentInput = z.infer<typeof addLibraryAgentSchema>
 
 export const createUserAgentSchema = createAgentSchema.extend({
   id: z.uuid(),
@@ -109,7 +115,7 @@ export interface AgentConfigurationResult {
 }
 
 export interface AgentRemovalResult {
-  removed: (Pick<TeamMember, 'id' | 'name' | 'role'> & {
+  removed: (Pick<TeamMember, 'id' | 'name'> & {
     provider: ModelProvider
     providerName: string
     model: string | null
@@ -121,7 +127,6 @@ export const AGENT_CREATION_PREVIEW_LIMIT = 600
 export const agentCreationSchema = z.object({
   memberId: memberFields.id,
   name: memberFields.name,
-  role: memberRoleSchema,
   instructionsPreview: z.string().max(AGENT_CREATION_PREVIEW_LIMIT),
   runtime: z
     .object({
@@ -147,7 +152,10 @@ export const agentUpdateSchema = agentCreationSchema.extend({
 export type AgentUpdate = z.infer<typeof agentUpdateSchema>
 
 export interface AgentCapabilityCatalogue {
-  members: (Pick<TeamMember, 'id' | 'name' | 'role' | 'model' | 'plugins'> & {
+  coordinatorId: string
+  agentTemplates: Pick<AgentTemplate, 'id' | 'revision' | 'name' | 'description'>[]
+  nextTemplateOffset: number | null
+  members: (Pick<TeamMember, 'id' | 'name' | 'model' | 'plugins'> & {
     provider: ModelProvider
     reasoningEffort: ReasoningEffort | null
     busy: boolean

@@ -130,7 +130,7 @@ describe('conversation response visibility', () => {
   it('groups by sender identity in timeline order, not by display name', () => {
     const project = projectFixture()
     const reviewer = {
-      ...memberFixture('reviewer', 'specialist'),
+      ...memberFixture('reviewer'),
       name: project.team.members[0]!.name,
     }
     project.team.members.push(reviewer)
@@ -207,8 +207,8 @@ describe('conversation response visibility', () => {
   it('collapses inter-agent handoffs and reports with sender-to-recipient titles and compact previews in Coordinator view', () => {
     const project = projectFixture()
     const coordinator = project.team.members[0]!
-    const implementer = { ...memberFixture('implementer', 'specialist'), name: 'Implementer' }
-    const reviewer = { ...memberFixture('reviewer', 'specialist'), name: 'Reviewer' }
+    const implementer = { ...memberFixture('implementer'), name: 'Implementer' }
+    const reviewer = { ...memberFixture('reviewer'), name: 'Reviewer' }
     project.team.members.push(implementer, reviewer)
 
     const messages: Message[] = [

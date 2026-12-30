@@ -228,10 +228,7 @@ describe('conversation read receipts', () => {
 
   it('isolates member unread feeds across projects, discussions and agents', () => {
     const project = projectFixture()
-    project.team.members = [
-      memberFixture('coordinator', 'coordinator'),
-      memberFixture('reviewer', 'reviewer'),
-    ]
+    project.team.members = [memberFixture('coordinator'), memberFixture('reviewer')]
     const discussion: Discussion = {
       id: 'discussion',
       projectId: project.id,

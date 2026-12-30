@@ -32,7 +32,6 @@ describe('saved Agent settings through the actual invocation pipeline', () => {
     team.members.push({
       id: 'reviewer',
       name: 'Reviewer',
-      role: 'reviewer',
       prompt: 'Review independently.',
       model: null,
       plugins: [],
@@ -78,7 +77,6 @@ describe('saved Agent settings through the actual invocation pipeline', () => {
     team.members.push({
       id: 'reviewer',
       name: 'Reviewer',
-      role: 'reviewer',
       prompt: 'Review independently.',
       model: null,
       plugins: [],
