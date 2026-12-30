@@ -1,6 +1,11 @@
 import { FolderOpen } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { Project, WorkspaceCommand, WorkspaceSnapshot } from '../../shared/contracts'
+import type {
+  Project,
+  TeamMember,
+  WorkspaceCommand,
+  WorkspaceSnapshot,
+} from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
 import { isModelConnected } from '../../shared/model-connections'
 import { workspaceContexts } from '../../shared/personal'
@@ -68,6 +73,7 @@ interface Options {
   workspacePicker?(branch: string | null | undefined): ReactNode
   openExternal(href: string): void
   openAgent(memberId: string): void
+  saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   runWorkspaceCommand(command: WorkspaceCommand): Promise<void>
   openWorkspacePicker(): void
@@ -93,6 +99,7 @@ export function renderWorkspaceBody({
   workspacePicker,
   openExternal,
   openAgent,
+  saveTemplate,
   configureAgent,
   runWorkspaceCommand,
   openWorkspacePicker,
@@ -269,6 +276,7 @@ export function renderWorkspaceBody({
                 },
                 openExternal,
                 openAgent,
+                saveTemplate,
                 configureAgent,
                 changeDraft: discussion.archived
                   ? undefined

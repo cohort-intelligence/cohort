@@ -38,7 +38,6 @@ function fixture() {
   const member: TeamMember = {
     id: 'agent',
     name: 'Agent',
-    role: 'specialist',
     prompt: 'Inspect the approved scope.',
     model: null,
     plugins: [],
@@ -530,7 +529,7 @@ describe('Agent invocation lifecycle', () => {
 
   it('adds Coordinator startup context only to the harness prompt and avoids recording an already stored input', async () => {
     const f = fixture()
-    const member = { ...f.request.member, role: 'coordinator' as const }
+    const member = { ...f.request.member, id: 'coordinator' }
     await f.invocation({ member, recordInput: false }).run()
     expect(f.harness.run.mock.calls[0]![1]).toContain(
       'Coordinator startup context:\nDiscussion title: Topic\nTitle source: user',

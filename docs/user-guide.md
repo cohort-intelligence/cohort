@@ -92,12 +92,17 @@ Describe your goal in a discussion to the **Coordinator**:
 - Questions and planning requests remain advisory and do not imply code edits.
 - For implementation or review, the Coordinator can work directly or organize
   focused teammates using built-in orchestration tools:
-  - `list_agent_capabilities` — reads current members, connected Provider/model
-    catalogues, and safe Plugin library metadata (never credentials or Skill
-    bodies).
-  - `create_agent` — creates one or a batch of teammates (with a single
-    **Confirm setup** card when assigning a different connected Provider or
-    library capabilities beyond the Coordinator's current selection).
+  - `list_agent_capabilities` — searches current members, Agent Library template
+    names and descriptions, connected Provider/model catalogues and safe Plugin
+    metadata. Template search does not include instructions or credentials.
+  - `add_agent_from_library` — adds independent copies of existing templates
+    by ID and revision. It cannot create or edit templates.
+  - `create_agent` — creates project teammates when there is no suitable
+    member or template. They remain available in future discussions in this
+    project. Neither addition tool writes to the global library. Both support
+    batches and ask once for other Providers or additional capabilities.
+  - `propose_agent_template` — offers a review button when you ask to save a
+    teammate. Only **Save template** in the editor adds it to the library.
   - `update_agent` — updates an idle teammate while preserving omitted fields.
   - `remove_agent` — removes one or more idle teammates after confirmation
     (unless **Allow all** is enabled), never removing the Coordinator or busy
@@ -125,6 +130,29 @@ Describe your goal in a discussion to the **Coordinator**:
   configure, rename, duplicate, archive, or delete it. Deleting a discussion
   permanently removes its saved session folder (history, attachments, tool
   outputs, approvals, and scratch files).
+
+### Reusing Agents across projects
+
+- Ask the Coordinator to use a saved template by name, for example “Add the
+  Release Reviewer from my Agent Library.” It looks for current teammates
+  first. If a template changes during setup or a dependency is missing, refresh
+  the selection or repair the template.
+- To reuse a successful teammate elsewhere, ask “Save the Release Reviewer to
+  my Agent Library” and click **Review and save to Agent Library** in chat,
+  or right-click the teammate and choose **Save to Agent Library**. Both open
+  an editable copy of the member's current settings, not the original draft.
+  Review the name, instructions and selected Skills/MCP references. Remove
+  project-specific text and secrets, and describe **When to use** the template.
+- In another project, click **+** in Project Team or **New Agent** in Team
+  settings. Search the library or choose **Create blank agent**. With an empty
+  library, the blank editor opens directly.
+- **Use template** opens an editable copy, not a live link. Missing, disabled,
+  conflicting or failed capabilities are listed before continuing without them.
+  Review the selections and runtime before clicking **Create Agent**. Templates
+  do not install plugins, copy credentials, grant permissions or transfer chat
+  history. Runtime and tool defaults come from the destination project.
+- **Settings > Global > Agent Library** lets you create, edit, duplicate and
+  delete templates. Changes do not update existing teammates.
 
 ### Message composer and slash commands
 
@@ -365,7 +393,7 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   diagnostics, toggle silent update checks on startup, manually check GitHub
   Releases for newer versions with release notes and platform-matched download
   links, and open repository links.
-- **Repository > Agent Team:** Edit Team members, roles, instructions,
+- **Repository > Agent Team:** Edit Team members, instructions,
   runtimes, capabilities, and tool permissions (visual editor or **Edit JSON**).
   Apply changes with **Save Team** or revert with **Discard Team changes**.
 - All settings live under cohort's application user-data directory

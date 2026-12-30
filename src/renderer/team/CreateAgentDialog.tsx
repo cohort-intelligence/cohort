@@ -2,7 +2,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import {
   errorMessage,
-  memberRoleSchema,
   type Project,
   type TeamMember,
   type WorkspaceSnapshot,
@@ -11,7 +10,7 @@ import { createUserAgentSchema } from '../../shared/agent-setup'
 import { COMMAND } from '../../shared/command-types'
 import { assignPlugin, effectiveProvider } from '../../shared/agent-settings'
 import { providerLabel } from '../../shared/provider-runtime'
-import { MEMBER_ROLE, TEAM_LIMITS } from '../../shared/team-values'
+import { TEAM_LIMITS } from '../../shared/team-values'
 import { useAsyncAction } from '../components/useAsyncAction'
 import { useNativeDialog } from '../components/useNativeDialog'
 import {
@@ -34,6 +33,7 @@ interface Props {
   change(member: TeamMember): void
   configureProvider(): void
   title?: string
+  skipped?: string[]
   suspended?: boolean
 }
 
@@ -47,6 +47,7 @@ export function CreateAgentDialog({
   change: setMember,
   configureProvider,
   title = 'New Agent',
+  skipped,
   suspended = false,
 }: Props) {
   const id = useId()
@@ -141,6 +142,12 @@ export function CreateAgentDialog({
             }}
           >
             <fieldset className="agent-card-fields" disabled={busy}>
+              {skipped?.length ? (
+                <p className="warning">
+                  Not added from template: {skipped.join('; ')}. Review Skills and MCP below before
+                  creating.
+                </p>
+              ) : null}
               <label className="field">
                 Name (required)
                 <input
@@ -177,20 +184,6 @@ export function CreateAgentDialog({
                   connection={snapshot.connection}
                   change={setMember}
                 />
-                <label className="field">
-                  Role
-                  <select
-                    name="role"
-                    value={member.role}
-                    onChange={(event) =>
-                      setMember({ ...member, role: memberRoleSchema.parse(event.target.value) })
-                    }
-                  >
-                    <option value={MEMBER_ROLE.specialist}>Specialist</option>
-                    <option value={MEMBER_ROLE.implementer}>Implementer</option>
-                    <option value={MEMBER_ROLE.reviewer}>Reviewer</option>
-                  </select>
-                </label>
                 <AgentToolSelection
                   team={project.team}
                   member={member}

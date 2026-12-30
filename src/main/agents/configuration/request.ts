@@ -3,7 +3,6 @@ import type { Project, TeamMember } from '../../../shared/contracts'
 import { MESSAGE_KIND } from '../../../shared/conversation-values'
 import { HOST_TOOL } from '../../../shared/host-tool-names'
 import { AGENT_RUN_PHASE } from '../../../shared/runtime-values'
-import { MEMBER_ROLE } from '../../../shared/team-values'
 import { READ_ONLY_GUIDANCE_TOOLS, READ_ONLY_HOST_TOOLS } from '../../approvals/permissions'
 import type { HarnessTools, RunContext } from '../interfaces/invocation'
 import type { AgentConnection, AgentRequest } from '../runtime/interfaces/runtime'
@@ -28,13 +27,15 @@ function authorizedHostTool(context: RunContext, name: string): boolean {
       HOST_TOOL.teamMeeting,
       HOST_TOOL.listAgentCapabilities,
       HOST_TOOL.createAgent,
+      HOST_TOOL.addAgentFromLibrary,
+      HOST_TOOL.proposeAgentTemplate,
       HOST_TOOL.updateAgent,
       HOST_TOOL.removeAgent,
       HOST_TOOL.proposePluginSetup,
     ].some((tool) => tool === name)
   )
     return (
-      context.member.role === MEMBER_ROLE.coordinator &&
+      context.member.id === context.project.team.coordinatorId &&
       (context.purpose ?? AGENT_RUN_PHASE.discussion) === AGENT_RUN_PHASE.discussion
     )
   return true

@@ -359,7 +359,7 @@ test('Team tool summaries keep technical IDs in expanded details', async () => {
   const topic = state.discussions[0]!
   topic.title = 'Set up the review team'
   topic.messages = []
-  state.activities = ['app/create_agent', 'update_agent', 'app/propose_plugin_setup'].map(
+  state.activities = ['app/add_agent_from_library', 'update_agent', 'app/propose_plugin_setup'].map(
     (label, index) => ({
       id: `team-tool-${index}`,
       projectId: topic.projectId,
@@ -379,7 +379,7 @@ test('Team tool summaries keep technical IDs in expanded details', async () => {
     await setAppearance(fixture, 'light')
     const rows = fixture.locator('.tool-activity-entry')
     await expect(rows.locator('summary')).toHaveText([
-      'Create Agent',
+      'Add Agent from library',
       'Update Agent',
       'Propose plugin setup',
     ])
@@ -388,7 +388,7 @@ test('Team tool summaries keep technical IDs in expanded details', async () => {
     await setAppearance(fixture, 'dark')
     await rows.first().locator('summary').press('Enter')
     await expect(rows.first().locator('.activity-tool-identity code')).toHaveText(
-      'app/create_agent',
+      'app/add_agent_from_library',
     )
     await captureStep(fixture, '02-team-tool-details-dark.png')
   } finally {

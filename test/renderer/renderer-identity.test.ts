@@ -109,7 +109,7 @@ describe('transparent renderer view boundaries', () => {
       ...project,
       team: {
         ...project.team,
-        members: [...project.team.members, memberFixture('reviewer', 'reviewer')],
+        members: [...project.team.members, memberFixture('reviewer')],
       },
     }
     const multiAgentMarkup = renderToStaticMarkup(

@@ -33,7 +33,7 @@ describe('Agent Card draft ownership', () => {
     })
 
     const other = projectFixture('other-project')
-    const otherMember = memberFixture('other-member', 'specialist')
+    const otherMember = memberFixture('other-member')
     other.team.members.push(otherMember)
     agentDraftBinding(drafts, setDrafts, other, otherMember).changeDraft((current) => ({
       ...current,

@@ -47,12 +47,12 @@ describe('Coordinator orchestration and authority', () => {
     const f = await fixture()
     const replacement = f.controller.team(f.projectId)
     replacement.members[0]!.id = 'replacement-coordinator'
+    replacement.coordinatorId = 'replacement-coordinator'
     await expect(
       f.controller.command({ type: 'save-team', projectId: f.projectId, team: replacement }),
     ).rejects.toThrow(/original Coordinator identity/)
     const demotion = f.controller.team(f.projectId)
-    demotion.members[0]!.role = 'specialist'
-    demotion.members[1]!.role = 'coordinator'
+    demotion.coordinatorId = demotion.members[1]!.id
     await expect(
       f.controller.command({ type: 'save-team', projectId: f.projectId, team: demotion }),
     ).rejects.toThrow(/original Coordinator identity/)
@@ -63,7 +63,6 @@ describe('Coordinator orchestration and authority', () => {
       (await new SettingsStore(f.directory).repository(f.projectId)).team.members[0],
     ).toMatchObject({
       id: 'coordinator',
-      role: 'coordinator',
       prompt: valid.members[0]!.prompt,
     })
   })

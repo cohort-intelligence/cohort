@@ -1,6 +1,5 @@
 import { INPUT_SOURCE, MESSAGE_KIND, MESSAGE_STATUS } from '../../../shared/conversation-values'
 import { AGENT_RUN_PHASE } from '../../../shared/runtime-values'
-import { COORDINATOR_ID, MEMBER_ROLE } from '../../../shared/team-values'
 import type { RunContext } from '../interfaces/invocation'
 import { isPersonal } from '../../../shared/personal'
 
@@ -42,7 +41,7 @@ export function systemPrompt(context: RunContext): string {
       ? 'CURRENT MODE: read-only team discussion. Only supplied inspection tools are available. Contribute evidence and proposals; do not edit or execute checks.'
       : 'CURRENT MODE: tool-governed collaboration in the selected workspace. Basic tools follow configured auto, ask, ask_once or deny permissions. cwd is a starting directory, not an access boundary; this is not an OS sandbox. For temporary scripts, notes or intermediate artifacts that should not modify the repository, use session_file_write / session_file_read / session_file_list / session_file_delete (or COHORT_SESSION_DIR in authorized shell commands).',
     'Preserve user changes. No workflow approval, acceptance, candidate application or delivery gate is required. Do not commit, push, publish or deploy unless the user specifically requests it.',
-    context.member.role === MEMBER_ROLE.coordinator
+    context.member.id === context.project.team.coordinatorId
       ? 'Own the conversation from goal to final result. Answer questions and plans without editing. For concrete work, act directly or configure focused teammates and delegate execution/review. Discuss disagreements and continue after member results; report meaningful progress and actual verification. Do not declare success when work remains blocked or checks are missing.'
       : 'Carry out the Coordinator assignment and return concrete evidence and blockers. Do not claim completion for the whole goal. Use escalate_to_coordinator for unresolved blockers; never bypass tool denials.',
     context.readOnly && !context.coordination && context.purpose !== AGENT_RUN_PHASE.meeting
@@ -63,6 +62,6 @@ export function inputPrompt(context: RunContext, prompt: string): string {
   const knowledge = context.knowledge.map((item) => `- ${item.content}`).join('\n')
   return (
     `Current confirmed project knowledge:\n${knowledge || '(No confirmed decisions.)'}\n\n` +
-    `${context.inputSource === INPUT_SOURCE.coordinator ? `Coordinator (${context.senderId ?? COORDINATOR_ID})` : 'User'} -> Agent ${context.member.id}:\n${prompt}`
+    `${context.inputSource === INPUT_SOURCE.coordinator ? `Coordinator (${context.senderId ?? context.project.team.coordinatorId})` : 'User'} -> Agent ${context.member.id}:\n${prompt}`
   )
 }

@@ -169,7 +169,7 @@ test('Agent Team edits one Agent at a time and saves all member drafts together'
   await reviewer.press('Tab')
   await expect(name).toBeFocused()
   await name.fill('Reviewer Two')
-  await team.getByRole('combobox', { name: 'Role', exact: true }).selectOption('specialist')
+  await expect(team.getByRole('combobox', { name: 'Role', exact: true })).toHaveCount(0)
   await instructions.fill('Review the release.')
   await runtime.click()
   await expect(model).toHaveValue('fixture-second')
@@ -196,7 +196,6 @@ test('Agent Team edits one Agent at a time and saves all member drafts together'
   expect(persisted.members[0]!.prompt).toBe('Coordinate the release.')
   expect(persisted.members[1]).toMatchObject({
     name: 'Reviewer Two',
-    role: 'specialist',
     prompt: 'Review the release.',
     model: 'fixture-second',
     settingsMode: 'explicit',

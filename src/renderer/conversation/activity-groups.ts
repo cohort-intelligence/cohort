@@ -27,6 +27,7 @@ function isWork(entry: ConversationEntry): boolean {
   const item = entry.item
   return (
     item.kind === ACTIVITY_KIND.tool &&
+    !item.templateMemberId &&
     !item.agentCreation &&
     !item.agentUpdate &&
     !item.pluginSetup &&
@@ -80,6 +81,7 @@ export function activitySections(entries: ConversationEntry[]): ActivitySection[
     if (
       entry.kind !== 'activity' ||
       entry.item.kind === ACTIVITY_KIND.approval ||
+      entry.item.templateMemberId ||
       entry.item.agentCreation ||
       entry.item.agentUpdate ||
       entry.item.pluginSetup ||

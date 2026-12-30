@@ -19,6 +19,7 @@ interface Props {
   globalError: string | null | undefined
   providers: ReactNode
   plugins: ReactNode
+  agents: ReactNode
   about: ReactNode
   updateAvailable?: boolean
   updateVersion?: string
@@ -45,6 +46,7 @@ export function SettingsPage({
   globalError,
   providers,
   plugins,
+  agents,
   about,
   updateAvailable = false,
   updateVersion,
@@ -182,6 +184,17 @@ export function SettingsPage({
           >
             <Puzzle size={16} aria-hidden="true" />
             Skills &amp; MCP
+          </button>
+          <button
+            id={`${id}-agents-tab`}
+            role="tab"
+            aria-selected={category === 'agents'}
+            aria-controls={`${id}-agents-panel`}
+            tabIndex={category === 'agents' ? 0 : -1}
+            disabled={busy}
+            onClick={() => navigation.changeCategory('agents')}
+          >
+            <Users size={16} aria-hidden="true" /> Agent Library
           </button>
           <button
             id={`${id}-about-tab`}
@@ -337,6 +350,16 @@ export function SettingsPage({
           >
             <fieldset className="settings-editor-guard" disabled={Boolean(globalError)}>
               {plugins}
+            </fieldset>
+          </section>
+          <section
+            id={`${id}-agents-panel`}
+            role="tabpanel"
+            aria-labelledby={`${id}-agents-tab`}
+            hidden={category !== 'agents'}
+          >
+            <fieldset className="settings-editor-guard" disabled={Boolean(globalError)}>
+              {agents}
             </fieldset>
           </section>
           <section

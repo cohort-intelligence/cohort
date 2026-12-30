@@ -39,7 +39,7 @@ describe('Team editor helpers', () => {
     expect(effectiveModel(team, draft)).toBe('initial-model')
   })
 
-  it('duplicates an agent into an explicit draft with copied capabilities and safe role/name', () => {
+  it('duplicates an agent into an explicit draft with copied capabilities and a new identity', () => {
     const team = defaultTeam()
     team.defaults.model = 'team-model'
     team.defaults.plugins = ['default-skill', 'excluded-skill']
@@ -47,7 +47,6 @@ describe('Team editor helpers', () => {
     const source = {
       id: 'reviewer',
       name: 'Code Reviewer',
-      role: 'reviewer' as const,
       prompt: 'Audit diffs carefully.',
       model: 'gpt-5',
       reasoningEffort: 'high' as const,
@@ -61,7 +60,6 @@ describe('Team editor helpers', () => {
     expect(copy.id).not.toBe(source.id)
     expect(copy).toMatchObject({
       name: 'Code Reviewer copy',
-      role: 'reviewer',
       prompt: 'Audit diffs carefully.',
       settingsMode: 'explicit',
       model: 'gpt-5',
@@ -72,7 +70,7 @@ describe('Team editor helpers', () => {
 
     const longCoordinator = { ...team.members[0]!, name: 'C'.repeat(TEAM_LIMITS.memberName) }
     const coordinatorCopy = duplicateAgentDraft(team, longCoordinator)
-    expect(coordinatorCopy.role).toBe('specialist')
+    expect(coordinatorCopy.id).not.toBe(team.coordinatorId)
     expect(coordinatorCopy.name.length).toBeLessThanOrEqual(TEAM_LIMITS.memberName)
     expect(coordinatorCopy.name.endsWith(' copy')).toBe(true)
   })
@@ -83,7 +81,6 @@ describe('Team editor helpers', () => {
       expect(newTeamMember()).toEqual({
         id: '00000000-0000-4000-8000-000000000000',
         name: 'New member',
-        role: 'specialist',
         prompt: '',
         model: null,
         reasoningEffort: null,

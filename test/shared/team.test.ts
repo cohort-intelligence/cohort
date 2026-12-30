@@ -17,12 +17,11 @@ describe('Coordinator-led teams', () => {
     const team = defaultTeam()
     expect(team).not.toHaveProperty('name')
     expect(() => teamSchema.parse({ ...team, name: 'Legacy team' })).toThrow()
-    expect(team.members.map((member) => member.role)).toEqual(['coordinator'])
+    expect(team.members.map((member) => member.id)).toEqual(['coordinator'])
     expect(teamSchema.parse(team)).toEqual(team)
     team.members.push({
       id: 'research',
       name: 'Research',
-      role: 'specialist',
       prompt: 'Investigate the relevant code.',
       model: null,
       plugins: [],
@@ -33,8 +32,8 @@ describe('Coordinator-led teams', () => {
   it('makes the Coordinator autonomous while retaining evidence and permission boundaries', () => {
     expect(defaultTeam().members[0]!.prompt).toBe(COORDINATOR_INITIAL_PROMPT)
     expect(COORDINATOR_INITIAL_PROMPT).toContain('Handle simple requests yourself')
-    expect(COORDINATOR_INITIAL_PROMPT).toContain('reuse existing members or add focused members')
-    expect(COORDINATOR_INITIAL_PROMPT).toContain('create_agent')
+    expect(COORDINATOR_INITIAL_PROMPT).toContain('Reuse current teammates first')
+    expect(COORDINATOR_INITIAL_PROMPT).toContain('add_agent_from_library')
     expect(COORDINATOR_INITIAL_PROMPT).toContain('list_agent_capabilities')
     expect(COORDINATOR_INITIAL_PROMPT).toContain('update_agent')
     expect(COORDINATOR_INITIAL_PROMPT).toContain('remove_agent')
@@ -61,7 +60,6 @@ describe('Coordinator-led teams', () => {
       team.members.push({
         id: `specialist-${index}`,
         name: `Specialist ${index}`,
-        role: 'specialist',
         prompt: 'Follow the approved scope.',
         model: null,
         plugins: [],
@@ -80,9 +78,9 @@ describe('Coordinator-led teams', () => {
     expect(() =>
       teamSchema.parse({
         ...team,
-        members: [team.members[0], { ...team.members[0]!, id: 'second-coordinator' }],
+        members: [{ ...team.members[0]!, role: 'coordinator' }],
       }),
-    ).toThrow(/exactly one coordinator/)
+    ).toThrow(/role/)
   })
 
   it('keeps explicit fresh Instant entry separate from scope-only history navigation', () => {
@@ -120,7 +118,6 @@ describe('Coordinator-led teams', () => {
       team.members.push({
         id: `specialist-${index}`,
         name: `Specialist ${index}`,
-        role: 'specialist',
         prompt: 'Provide focused expertise.',
         model: null,
         plugins: [],
@@ -163,6 +160,6 @@ describe('Coordinator-led teams', () => {
     const content = await readFile(resolve('team.spec.example.yaml'), 'utf8')
     const parsed = teamSchema.parse(parse(content))
     expect(parsed.members).toHaveLength(1)
-    expect(parsed.members[0]!.role).toBe('coordinator')
+    expect(parsed.coordinatorId).toBe(parsed.members[0]!.id)
   })
 })

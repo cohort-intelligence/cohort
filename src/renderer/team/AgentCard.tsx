@@ -120,7 +120,6 @@ export function AgentCard({
       <header className="agent-card-header">
         <span className="eyebrow">{section ? 'Agent settings' : 'Active agent'}</span>
         <h2>{member.name}</h2>
-        {!section && <span className="badge">{member.role}</span>}
         {(!section || run) && (
           <p className="agent-run" role="status">
             {run

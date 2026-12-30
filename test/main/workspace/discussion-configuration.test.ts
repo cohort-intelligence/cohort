@@ -10,6 +10,7 @@ import { WorkspaceStore } from '../../../src/main/workspace/store'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import {
   FakeHarness,
+  saveTemplate,
   invoke,
   deferred,
   controllers,
@@ -36,7 +37,7 @@ describe('WorkspaceController discussions and configuration', () => {
         memberId: 'coordinator',
       })
       f.harness.behavior = async (context, prompt, tools, callbacks) => {
-        expect(context.member.role).toBe('coordinator')
+        expect(context.member.id).toBe(context.project.team.coordinatorId)
         expect(prompt).toContain('Title source: pending')
         await invoke(tools, 'name_discussion', { title: 'Status filter' })
         callbacks.event({
@@ -130,6 +131,11 @@ describe('WorkspaceController discussions and configuration', () => {
 
     it('refuses Coordinator replacement and a ninth member while preserving valid additions', async () => {
       const f = await fixture(false)
+      const helpers = await Promise.all(
+        Array.from({ length: 7 }, (_, index) =>
+          saveTemplate(f.controller, `Helper ${index}`, 'Investigate a focused question.'),
+        ),
+      )
       f.harness.behavior = async (_context, _prompt, tools, callbacks) => {
         await expect(
           invoke(tools, 'update_agent', {
@@ -139,9 +145,9 @@ describe('WorkspaceController discussions and configuration', () => {
           }),
         ).rejects.toThrow(/cannot replace its own/)
         for (let index = 0; index < 7; index++)
-          await invoke(tools, 'create_agent', {
+          await invoke(tools, 'add_agent_from_library', {
             reason: 'Add a focused teammate.',
-            agent: { name: `Helper ${index}`, prompt: 'Investigate a focused question.' },
+            agent: helpers[index],
           })
         await expect(
           invoke(tools, 'create_agent', {
@@ -176,16 +182,13 @@ describe('WorkspaceController discussions and configuration', () => {
       ).discussions.at(-1)!
       const entered = deferred()
       const release = deferred()
-      const agent = {
-        name: 'Analyst',
-        prompt: 'Investigate focused questions.',
-      }
+      const agent = await saveTemplate(f.controller, 'Analyst', 'Investigate focused questions.')
       f.harness.behavior = async (context, _prompt, tools, callbacks) => {
         if (context.member.id === 'reviewer') {
           entered.resolve()
           await release.promise
         } else {
-          await invoke(tools, 'create_agent', { reason: 'Add focused expertise.', agent })
+          await invoke(tools, 'add_agent_from_library', { reason: 'Add focused expertise.', agent })
         }
         callbacks.event({
           type: 'message',
@@ -466,6 +469,7 @@ describe('WorkspaceController discussions and configuration', () => {
       f.controller.command({ type: 'set-context', discussionId: f.discussionId, paths: [] }),
     ).rejects.toThrow(/Stop/)
     const withoutRunning = defaultTeam()
+    withoutRunning.coordinatorId = 'replacement'
     withoutRunning.members[0] = { ...withoutRunning.members[0]!, id: 'replacement' }
     await expect(
       f.controller.command({ type: 'save-team', projectId: f.projectId, team: withoutRunning }),

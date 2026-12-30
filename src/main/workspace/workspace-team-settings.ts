@@ -9,8 +9,6 @@ import {
 
 import { CONNECTION_STATUS } from '../../shared/runtime-values'
 
-import { MEMBER_ROLE } from '../../shared/team-values'
-
 import { effectiveModel, effectivePluginIds, effectiveProvider } from '../../shared/agent-settings'
 import { providerDefinition } from '../../shared/provider-runtime'
 import { MODEL_PROVIDER, sameProvider } from '../../shared/model-provider'
@@ -76,7 +74,7 @@ export class WorkspaceTeamSettings {
   }
 
   coordinator(project: Project): TeamMember {
-    const member = project.team.members.find((entry) => entry.role === MEMBER_ROLE.coordinator)
+    const member = project.team.members.find((entry) => entry.id === project.team.coordinatorId)
     if (!member)
       throw new Error(
         'The Team has no coordinator. Define one in Agent Team or ask the coordinator to configure it.',
@@ -109,10 +107,7 @@ export class WorkspaceTeamSettings {
       throw new Error(
         `Stop active work for ${removedRunning.name} before removing it from the Team.`,
       )
-    if (
-      this.coordinator(project).id !==
-      team.members.find((member) => member.role === MEMBER_ROLE.coordinator)?.id
-    )
+    if (this.coordinator(project).id !== team.coordinatorId)
       throw new Error('The original Coordinator identity cannot be removed or replaced.')
     if (team.defaults.provider) providerDefinition(team.defaults.provider, this.providers)
     for (const member of team.members) {

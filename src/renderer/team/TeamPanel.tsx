@@ -7,10 +7,10 @@ import {
   type TeamDefinition,
   type WorkspaceSnapshot,
 } from '../../shared/contracts'
-import { MEMBER_ROLE, TEAM_LIMITS } from '../../shared/team-values'
+import { TEAM_LIMITS } from '../../shared/team-values'
 import { effortError } from './MemberRuntimeFields'
 import { PluginEditor } from './PluginEditor'
-import { normalizePluginFields, roleLabels, teamDefinitionInput } from './team-editor'
+import { normalizePluginFields, teamDefinitionInput } from './team-editor'
 import { createTeamDraft, teamDraftDirty, teamDraftStale, type TeamDraft } from './team-drafts'
 import { ToolSettingsEditor } from './ToolSettingsEditor'
 import type { ToolCatalogEntry } from '../../shared/tool-settings'
@@ -54,7 +54,7 @@ export function TeamPanel({
   const editor = useRef<HTMLElement>(null)
   const coordinatorRow = useRef<HTMLButtonElement>(null)
   const [selectedId, select] = useState<string>()
-  const coordinator = team.members.find((member) => member.role === MEMBER_ROLE.coordinator)
+  const coordinator = team.members.find((member) => member.id === team.coordinatorId)
   const selected =
     team.members.find((member) => member.id === selectedId) ?? coordinator ?? team.members[0]
   const createdMember = project.team.members.find((member) => member.id === createdMemberId)
@@ -148,15 +148,8 @@ export function TeamPanel({
       setError(parsed.error.issues.map((issue) => issue.message).join('\n'))
       return
     }
-    const savedCoordinator = project.team.members.find(
-      (member) => member.role === MEMBER_ROLE.coordinator,
-    )!
-    if (
-      !parsed.data.members.some(
-        (member) => member.id === savedCoordinator.id && member.role === MEMBER_ROLE.coordinator,
-      )
-    ) {
-      setError('The existing Coordinator cannot be removed, replaced or assigned a different role.')
+    if (parsed.data.coordinatorId !== project.team.coordinatorId) {
+      setError('The existing Coordinator cannot be removed or replaced.')
       return
     }
     const capabilityError = parsed.data.members
@@ -263,7 +256,6 @@ export function TeamPanel({
               <ul>
                 {team.members.map((member) => {
                   const name = member.name.trim() || 'Unnamed Agent'
-                  const role = roleLabels[member.role]
                   return (
                     <li key={member.id}>
                       <button
@@ -274,7 +266,9 @@ export function TeamPanel({
                         onClick={() => select(member.id)}
                       >
                         <span>{name}</span>
-                        {name !== role && <small className="muted">{role}</small>}
+                        {member === coordinator && name !== 'Coordinator' && (
+                          <small className="muted">Coordinator</small>
+                        )}
                       </button>
                     </li>
                   )
@@ -294,7 +288,7 @@ export function TeamPanel({
                 importBlocked={advanced || saving || stale}
                 change={change}
                 remove={() => {
-                  if (selected.role === MEMBER_ROLE.coordinator) return
+                  if (selected.id === team.coordinatorId) return
                   coordinatorRow.current?.focus()
                   select(undefined)
                   change({

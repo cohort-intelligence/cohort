@@ -11,7 +11,6 @@ import {
 import type { AgentCreation, AgentUpdate } from '../../shared/agent-setup'
 import type { TeamMember } from '../../shared/contracts'
 import type { PluginCheck } from '../../shared/plugin-library'
-import { roleLabels } from '../team/team-editor'
 import './agent-created-card.css'
 
 const CAPABILITY_PREVIEW_LIMIT = 3
@@ -41,7 +40,7 @@ export function AgentCreatedCard({
   configureAgent,
 }: Props) {
   const headingId = useId()
-  const { name, role, instructionsPreview, runtime, capabilities } = creation
+  const { name, instructionsPreview, runtime, capabilities } = creation
   const updated = kind === 'updated'
   const changedFields = 'changedFields' in creation ? creation.changedFields : []
   const runtimeSummary = runtime
@@ -94,7 +93,7 @@ export function AgentCreatedCard({
                 </>
               )}
               <span>
-                {roleLabels[role]} / {counts}
+                {counts}
                 {mcpIssues.length > 0 && (
                   <>
                     {' '}

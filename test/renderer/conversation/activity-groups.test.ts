@@ -84,7 +84,6 @@ describe('compact conversation activity', () => {
         agentCreation: {
           memberId: 'reviewer',
           name: 'PR Reviewer',
-          role: 'reviewer',
           instructionsPreview: 'Review pull requests.',
           capabilities: [],
         },
@@ -94,7 +93,6 @@ describe('compact conversation activity', () => {
         agentUpdate: {
           memberId: 'reviewer',
           name: 'PR Reviewer',
-          role: 'reviewer',
           instructionsPreview: 'Review pull requests carefully.',
           capabilities: [],
           changedFields: ['Instructions'],

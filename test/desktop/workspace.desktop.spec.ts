@@ -72,7 +72,6 @@ test('real window enforces isolation and independent agent/topic drafts across r
   const observer = {
     id: 'observer',
     name: 'Observer',
-    role: 'specialist' as const,
     prompt: 'Inspect the fixture without editing it.',
     model: null,
     plugins: [],
@@ -231,8 +230,8 @@ test('composer shows the actual recipient before and after typing', async () => 
   const discussion = state.discussions[0]!
   state.agentRuns = []
   const recipients = [
-    source.team.members.find((member) => member.role === 'coordinator')!,
-    source.team.members.find((member) => member.role === 'reviewer')!,
+    source.team.members.find((member) => member.id === 'coordinator')!,
+    source.team.members.find((member) => member.id === 'reviewer')!,
   ]
   const fixture = await fixtureWindow(state)
   try {
@@ -283,7 +282,7 @@ test('composer shows the actual recipient before and after typing', async () => 
   const singleAgentState = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   singleAgentState.agentRuns = []
   const coordinatorOnly = singleAgentState.projects[0]!.team.members.find(
-    (member) => member.role === 'coordinator',
+    (member) => member.id === 'coordinator',
   )!
   singleAgentState.projects[0]!.team.members = [coordinatorOnly]
   const singleFixture = await fixtureWindow(singleAgentState)
@@ -405,7 +404,7 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
   const topic = state.discussions[0]!
   const otherTopic = state.discussions[1]!
   const reviewerName = `Reviewer ${'W'.repeat(70)}`
-  state.projects[0]!.team.members.find((member) => member.role === 'reviewer')!.name = reviewerName
+  state.projects[0]!.team.members.find((member) => member.id === 'reviewer')!.name = reviewerName
   for (let index = 0; index < 18; index++)
     state.discussions.push({
       ...topic,
@@ -799,7 +798,6 @@ test('Project Team hover and right-click menu configures, renames, duplicates an
   const reviewer = {
     id: 'reviewer-menu-test',
     name: 'Reviewer',
-    role: 'reviewer' as const,
     prompt: 'Review diffs and verify edge cases.',
     model: null,
     plugins: [],

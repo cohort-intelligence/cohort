@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MODEL_REASONING_EFFORT, SESSION_REASONING_EFFORT } from './runtime-values'
-import { MCP_TRANSPORT, MEMBER_ROLE, PLUGIN_TYPE, TEAM_LIMITS } from './team-values'
+import { MCP_TRANSPORT, PLUGIN_TYPE, TEAM_LIMITS } from './team-values'
 import { agentToolSelectionSchema, toolSettingsSchema } from './tool-settings'
 import { modelProviderSchema } from './model-provider'
 
@@ -11,8 +11,6 @@ export const reasoningEffortSchema = z.enum(SESSION_REASONING_EFFORT)
 export type ReasoningEffort = z.infer<typeof reasoningEffortSchema>
 export const modelReasoningEffortSchema = z.enum(MODEL_REASONING_EFFORT)
 export type ModelReasoningEffort = z.infer<typeof modelReasoningEffortSchema>
-export const memberRoleSchema = z.enum(MEMBER_ROLE)
-export type MemberRole = z.infer<typeof memberRoleSchema>
 
 const pluginBase = { id, name: text.max(TEAM_LIMITS.pluginName), enabled: z.boolean() }
 export const pluginSchema = z.discriminatedUnion('type', [
@@ -71,6 +69,7 @@ export type Plugin = z.infer<typeof pluginSchema>
 export const teamSchema = z
   .object({
     version: z.literal(1),
+    coordinatorId: id,
     defaults: z.object({
       model: text.nullable().default(null),
       plugins: z.array(id).default([]),
@@ -82,7 +81,6 @@ export const teamSchema = z
           .object({
             id,
             name: text.max(TEAM_LIMITS.memberName),
-            role: memberRoleSchema,
             prompt: text.max(TEAM_LIMITS.prompt),
             settingsMode: z.literal('explicit').optional(),
             provider: modelProviderSchema.nullable().optional(),
@@ -108,7 +106,7 @@ export const teamSchema = z
     if (memberIds.size !== team.members.length || pluginIds.size !== team.plugins.length) {
       context.addIssue({ code: 'custom', message: 'Member and Plugin IDs must be unique.' })
     }
-    if (team.members.filter((member) => member.role === MEMBER_ROLE.coordinator).length !== 1) {
+    if (!memberIds.has(team.coordinatorId)) {
       context.addIssue({ code: 'custom', message: 'The team needs exactly one coordinator.' })
     }
     for (const member of team.members)

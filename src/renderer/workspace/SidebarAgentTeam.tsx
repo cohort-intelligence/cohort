@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AgentRun, Approval, Discussion, Project, TeamMember } from '../../shared/contracts'
 import { agentMessages } from '../../shared/tabs'
 import { MESSAGE_STATUS } from '../../shared/conversation-values'
-import { MEMBER_ROLE, TEAM_LIMITS } from '../../shared/team-values'
+import { TEAM_LIMITS } from '../../shared/team-values'
 import { focusWithoutRing, useAnchoredContextMenu } from '../components/ContextMenu'
 import { navigateTabs } from '../components/navigateTabs'
 import { runPhaseLabel } from './runtime-feedback'
@@ -21,6 +21,7 @@ export interface AgentTeamNavigation {
   configureAgent(memberId: string, source?: HTMLElement): void
   renameAgent(member: TeamMember, name: string): Promise<boolean>
   duplicateAgent(member: TeamMember): void
+  saveTemplate(member: TeamMember): void
   removeAgent(member: TeamMember): void
 }
 
@@ -60,6 +61,7 @@ export function SidebarAgentTeam({
   configureAgent,
   renameAgent,
   duplicateAgent,
+  saveTemplate,
   removeAgent,
 }: Props) {
   const atLimit = project.team.members.length >= TEAM_LIMITS.members
@@ -362,8 +364,21 @@ export function SidebarAgentTeam({
             >
               Duplicate Agent
             </button>
-            {target.role !== MEMBER_ROLE.coordinator && (
+            {target.id !== project.team.coordinatorId && (
               <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={blocked}
+                  onPointerMove={(event) => focusWithoutRing(event.currentTarget)}
+                  onClick={() => {
+                    menu.closeMenu(false)
+                    origin?.focus()
+                    saveTemplate(target)
+                  }}
+                >
+                  Save to Agent Library
+                </button>
                 <div className="context-menu-separator" role="separator" />
                 <button
                   type="button"

@@ -6,6 +6,7 @@ import type {
   AgentCapabilityQuery,
   AgentConfigurationResult,
   AgentRemovalResult,
+  AddLibraryAgentInput,
   CreateAgentInput,
   CreateUserAgentInput,
   UpdateAgentInput,
@@ -36,7 +37,7 @@ import {
 } from '../../shared/model-provider'
 import { isPersonal } from '../../shared/personal'
 import { providerDefinition, providerLabel } from '../../shared/provider-runtime'
-import { MEMBER_ROLE } from '../../shared/team-values'
+import type { AgentTemplate } from '../../shared/agent-library'
 import { defaultToolSettings } from '../../shared/tool-settings'
 import type { Operation, OperationRegistry } from '../agents/operations'
 import { InterruptedRun } from '../agents/runtime/errors'
@@ -131,24 +132,19 @@ export class WorkspaceAgentSetup {
     const coordinatorProvider = effectiveProvider(project.team, coordinator)
     const provider = structuredClone(input.provider ?? coordinatorProvider)
     const sameAsCoordinator = sameProvider(provider, coordinatorProvider)
+    const coordinatorModel = effectiveModel(project.team, coordinator)
     const tools = effectiveAgentTools(project.team, coordinator)
     return {
       id: randomUUID(),
       name: input.name,
-      role: input.role ?? MEMBER_ROLE.specialist,
       prompt: input.prompt,
       settingsMode: 'explicit',
       provider,
-      model:
-        input.model !== undefined
-          ? input.model
-          : sameAsCoordinator
-            ? effectiveModel(project.team, coordinator)
-            : null,
+      model: input.model !== undefined ? input.model : sameAsCoordinator ? coordinatorModel : null,
       reasoningEffort:
         input.reasoningEffort !== undefined
           ? input.reasoningEffort
-          : sameAsCoordinator
+          : sameAsCoordinator && (input.model === undefined || input.model === coordinatorModel)
             ? coordinator.reasoningEffort
             : null,
       plugins: [],
@@ -160,39 +156,68 @@ export class WorkspaceAgentSetup {
     }
   }
 
-  async createAgent(
+  async addAgents(
     project: Project,
     operation: Operation,
-    input: CreateAgentInput,
-    authorize: AgentSetupAuthorization,
-    signal: AbortSignal,
-  ): Promise<AgentConfigurationResult> {
-    const [result] = await this.createAgents(project, operation, [input], authorize, signal)
-    return result!
-  }
-
-  createAgents(
-    project: Project,
-    operation: Operation,
-    inputs: CreateAgentInput[],
+    inputs: (AddLibraryAgentInput | CreateAgentInput)[],
     authorize: AgentSetupAuthorization,
     signal: AbortSignal,
   ): Promise<AgentConfigurationResult[]> {
     this.requireCoordinator(project, operation, signal)
-    if (!inputs.length) throw new Error('Provide at least one Agent to create.')
     const coordinator = this.settings.coordinator(project)
-    return this.saveAgents(
-      project,
-      inputs.map((input) => ({
-        requested: this.buildCreatedMember(project, coordinator, input),
-        pluginIds: input.plugins ?? [],
-      })),
-      {
-        check: () => this.requireCoordinator(project, operation, signal),
-        authority: coordinator,
-        authorize,
-      },
-    )
+    const library = new Map(this.host.library().map(({ plugin }) => [plugin.id, plugin]))
+    const existing = new Map(this.host.templates().map((template) => [template.id, template]))
+    const selected = new Set<AgentTemplate>()
+    const plans = inputs.map((input) => {
+      if (!('templateId' in input))
+        return {
+          requested: this.buildCreatedMember(project, coordinator, input),
+          pluginIds: input.plugins ?? [],
+        }
+      const template = existing.get(input.templateId)
+      if (!template || template.revision !== input.revision)
+        throw new Error(
+          'Agent template changed or was deleted. Search list_agent_capabilities again.',
+        )
+      selected.add(template)
+      const pluginIds = template.plugins.map((ref) => {
+        if (library.get(ref.id)?.type !== ref.type)
+          throw new Error(
+            `${template.name}: ${ref.name} is missing from the global library. Repair the template before adding it.`,
+          )
+        return ref.id
+      })
+      return {
+        requested: this.buildCreatedMember(project, coordinator, {
+          ...input,
+          name: template.name,
+          prompt: template.prompt,
+        }),
+        pluginIds,
+      }
+    })
+    const check = () => {
+      this.requireCoordinator(project, operation, signal)
+      if (!selected.size) return
+      const templates = this.host.templates()
+      for (const template of selected)
+        if (
+          !templates.some((item) => item.id === template.id && item.revision === template.revision)
+        )
+          throw new Error(
+            'Agent template changed or was deleted. Search list_agent_capabilities again.',
+          )
+      const plugins = new Map(this.host.library().map(({ plugin }) => [plugin.id, plugin]))
+      for (const plan of plans)
+        for (const id of plan.pluginIds)
+          if (!isDeepStrictEqual(library.get(id), plugins.get(id)))
+            throw new Error('A library capability changed. Read the catalogue again and retry.')
+    }
+    return this.saveAgents(project, plans, {
+      check,
+      authority: coordinator,
+      authorize,
+    })
   }
 
   async createAgentForUser(
@@ -208,7 +233,6 @@ export class WorkspaceAgentSetup {
         {
           requested: {
             ...input,
-            role: input.role ?? MEMBER_ROLE.specialist,
             plugins: [],
             tools: {
               builtins: [
@@ -236,7 +260,7 @@ export class WorkspaceAgentSetup {
   ): Promise<AgentConfigurationResult> {
     this.requireCoordinator(project, operation, signal)
     const member = this.settings.member(project, memberId)
-    if (member.role === MEMBER_ROLE.coordinator)
+    if (member.id === project.team.coordinatorId)
       throw new Error('The Coordinator cannot replace its own configuration.')
     const previousProvider = effectiveProvider(project.team, member)
     const nextProvider = structuredClone(input.provider ?? previousProvider)
@@ -265,7 +289,6 @@ export class WorkspaceAgentSetup {
             plugins: [...effectivePluginIds(project.team, member)],
             excludedPlugins: [],
             ...(input.name !== undefined ? { name: input.name } : {}),
-            ...(input.role !== undefined ? { role: input.role } : {}),
             ...(input.prompt !== undefined ? { prompt: input.prompt } : {}),
             tools: {
               builtins: [...(member.tools?.builtins ?? tools.settings.builtins)],
@@ -300,7 +323,7 @@ export class WorkspaceAgentSetup {
     const previousTeam = project.team
     const targets = memberIds.map((id) => this.settings.member(project, id))
     for (const target of targets) {
-      if (target.role === MEMBER_ROLE.coordinator)
+      if (target.id === project.team.coordinatorId)
         throw new Error('The Coordinator cannot be removed.')
     }
     const checkCurrent = () => {
@@ -335,7 +358,6 @@ export class WorkspaceAgentSetup {
       removed: items.map(({ member, provider, providerName, model }) => ({
         id: member.id,
         name: member.name,
-        role: member.role,
         provider,
         providerName,
         model,
@@ -562,6 +584,7 @@ export class WorkspaceAgentSetup {
     })
     if (toolsChanged) await this.settings.resetToolModes(project.id)
     checkCurrent()
+    for (const entry of prepared) entry.validateProviderSelection()
     await this.settings.commitTeam(project, team, previousTeam)
     return prepared.map((entry, index) => ({
       member: structuredClone(savedMembers[index]!),

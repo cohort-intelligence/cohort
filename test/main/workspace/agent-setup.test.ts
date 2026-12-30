@@ -279,6 +279,61 @@ describe('UI quick Agent creation', () => {
 })
 
 describe('Coordinator Agent capability setup', () => {
+  it('discovers template metadata and rejects a stale selection during capability approval', async () => {
+    const f = await libraryFixture()
+    const original = f.controller.team(f.projectId)
+    const template = {
+      id: randomUUID(),
+      revision: 0,
+      name: 'Auditor',
+      description: 'Review release notes',
+      prompt: 'Private template instructions',
+      plugins: [{ id: f.skill.id, name: f.skill.name, type: f.skill.type }],
+    }
+    await f.controller.command({ type: 'save-agent-template', template })
+    f.harness.behavior = async (_context, _prompt, tools, callbacks) => {
+      await expect(
+        invoke(tools, 'add_agent_from_library', {
+          reason: 'No inline templates',
+          agent: { name: 'Inline', prompt: 'Do not save' },
+        }),
+      ).rejects.toThrow()
+      const catalogue = (await invoke(tools, 'list_agent_capabilities', {
+        query: 'RELEASE NOTES',
+      })) as AgentCapabilityCatalogue
+      expect(catalogue.agentTemplates).toEqual([
+        { id: template.id, revision: 1, name: template.name, description: template.description },
+      ])
+      const input = { reason: 'Use saved auditor', agent: { templateId: template.id, revision: 1 } }
+      await expect(invoke(tools, 'add_agent_from_library', input)).rejects.toThrow(
+        /template changed/,
+      )
+      await expect(invoke(tools, 'add_agent_from_library', input)).rejects.toThrow(
+        /template changed/,
+      )
+      callbacks.event({ type: 'message', id: 'result', content: 'Review the updated template.' })
+    }
+    await f.controller.command({
+      type: 'send',
+      discussionId: f.discussionId,
+      content: 'Add my auditor.',
+    })
+    const request = await approval(f.controller)
+    await f.controller.command({
+      type: 'save-agent-template',
+      template: { ...template, revision: 1, prompt: 'New instructions' },
+    })
+    await f.controller.command({
+      type: 'respond',
+      approvalId: request.id,
+      approved: true,
+      answer: '',
+    })
+    await idle(f.controller)
+    expect(f.controller.snapshot().discussions[0]!.error).toBeNull()
+    expect(f.controller.team(f.projectId)).toEqual(original)
+  })
+
   it('paginates safe metadata without reading credentials, starting services or exposing Skill bodies', async () => {
     const f = await libraryFixture()
     const check = vi.spyOn(ToolServices.prototype, 'checkPlugin')
@@ -405,7 +460,7 @@ describe('Coordinator Agent capability setup', () => {
     })
     let memberId = ''
     f.harness.behavior = async (context, _prompt, tools, callbacks) => {
-      if (context.member.role !== 'coordinator') {
+      if (context.member.id !== context.project.team.coordinatorId) {
         expect(context.member).toMatchObject({
           id: memberId,
           name: 'Regression specialist',
@@ -505,7 +560,6 @@ describe('Coordinator Agent capability setup', () => {
       agentCreation: {
         memberId,
         name: 'QA',
-        role: 'specialist',
         instructionsPreview: 'Design focused tests.',
         capabilities: [
           { id: f.skill.id, name: f.skill.name, type: 'skill', status: 'ready' },
@@ -592,6 +646,7 @@ describe('Coordinator Agent capability setup', () => {
         })
       await idle(f.controller)
       expect(f.controller.team(f.projectId)).toEqual(original)
+      expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual([])
       expect((await new SettingsStore(f.directory).repository(f.projectId)).team).toEqual(original)
       expect(f.controller.snapshot().approvals).toEqual([])
       expect(
@@ -872,6 +927,7 @@ describe('Coordinator Agent capability setup', () => {
       content: 'Create an analyst.',
     })
     await idle(f.controller)
+    expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual([])
     expect(save).toHaveBeenCalledTimes(2)
     const team = f.controller.team(f.projectId)
     const member = team.members[1]!
@@ -1190,7 +1246,6 @@ describe('Coordinator Agent capability setup', () => {
         reason: 'Use Claude for independent cross-model review.',
         agent: {
           name: 'Cross-Model Reviewer',
-          role: 'reviewer',
           prompt: 'Review pull requests independently.',
           provider: { type: 'claude-code' },
           model: 'claude-sonnet-4-5',
@@ -1227,7 +1282,6 @@ describe('Coordinator Agent capability setup', () => {
           reason: 'Combine Claude and Skill in one approval.',
           agent: {
             name: 'Skill Reviewer',
-            role: 'reviewer',
             prompt: 'Review with checklist.',
             provider: { type: 'claude-code' },
             model: 'claude-haiku-4-5',
@@ -1399,19 +1453,16 @@ describe('Coordinator Agent capability setup', () => {
       agents: [
         {
           name: 'Frontend Implementer',
-          role: 'implementer',
           prompt: 'Build and test UI changes.',
         },
         {
           name: 'Backend Implementer',
-          role: 'implementer',
           prompt: 'Implement backend services.',
           provider: { type: 'codex' },
           model: 'gpt-5.3-codex',
         },
         {
           name: 'PR Reviewer',
-          role: 'reviewer',
           prompt: 'Review diffs and release checks.',
           provider: { type: 'claude-code' },
           model: 'claude-sonnet-4-5',
@@ -1469,9 +1520,9 @@ describe('Coordinator Agent capability setup', () => {
       title: 'Configure 3 Agents for this Team',
       approveLabel: 'Confirm setup',
     })
-    expect(deniedApproval.detail).toContain('Backend Implementer (implementer):')
+    expect(deniedApproval.detail).toContain('Backend Implementer:')
     expect(deniedApproval.detail).toContain('Codex / gpt-5.3-codex')
-    expect(deniedApproval.detail).toContain('PR Reviewer (reviewer):')
+    expect(deniedApproval.detail).toContain('PR Reviewer:')
     expect(deniedApproval.detail).toContain('Claude Code / claude-sonnet-4-5')
     expect(deniedApproval.detail).toContain(skill.name)
     expect(deniedApproval.detail).toContain(
@@ -1542,7 +1593,7 @@ describe('Coordinator Agent capability setup', () => {
     let frontendId = ''
     let phase: 'crud' | 'remove-confirm' = 'crud'
     f.harness.behavior = async (context, _prompt, tools, callbacks) => {
-      if (context.member.role !== 'coordinator') {
+      if (context.member.id !== context.project.team.coordinatorId) {
         const names = tools.map((tool) => tool.name)
         expect(names).not.toContain('create_agent')
         expect(names).not.toContain('update_agent')
@@ -1567,10 +1618,9 @@ describe('Coordinator Agent capability setup', () => {
         const created = (await invoke(tools, 'create_agent', {
           reason: 'Add Frontend and QA teammates.',
           agents: [
-            { name: 'Frontend Builder', role: 'implementer', prompt: 'Build UI.' },
+            { name: 'Frontend Builder', prompt: 'Build UI.' },
             {
               name: 'QA Specialist',
-              role: 'specialist',
               prompt: 'Design tests.',
               plugins: [f.skill.id],
             },
@@ -1656,7 +1706,7 @@ describe('Coordinator Agent capability setup', () => {
         memberId: qaId,
       })
       expect(removed).toMatchObject({
-        removed: [{ id: qaId, name: 'Release QA', role: 'specialist', model: 'test-model' }],
+        removed: [{ id: qaId, name: 'Release QA', model: 'test-model' }],
         remainingCount: 4,
       })
       callbacks.event({ type: 'message', id: 'done-2', content: 'Removed Release QA.' })
@@ -1692,7 +1742,7 @@ describe('Coordinator Agent capability setup', () => {
     expect(denyRemove).toMatchObject({
       title: 'Remove Release QA',
       approveLabel: 'Confirm removal',
-      detail: expect.stringContaining('Release QA (specialist)'),
+      detail: expect.stringContaining('Release QA —'),
     })
     await f.controller.command({
       type: 'respond',

@@ -18,7 +18,6 @@ const specialist = {
   ...coordinator,
   id: 'specialist',
   name: 'Specialist',
-  role: 'specialist' as const,
 }
 const topic = (id: string, projectId = 'p', memberId = coordinator.id): Discussion => ({
   id,
@@ -90,11 +89,13 @@ describe('independent discussion and agent axes', () => {
     ).toBe('new')
   })
   it('derives every tab from members and falls back deterministically after removal', () => {
-    expect(agentTabs([coordinator, specialist], specialist.id)).toEqual({
-      ids: [coordinator.id, specialist.id],
+    expect(agentTabs({ ...team, members: [specialist, coordinator] }, specialist.id)).toEqual({
+      ids: [specialist.id, coordinator.id],
       activeId: specialist.id,
     })
-    expect(agentTabs([coordinator], specialist.id).activeId).toBe(coordinator.id)
+    expect(agentTabs({ ...team, members: [specialist, coordinator] }, 'removed').activeId).toBe(
+      coordinator.id,
+    )
   })
   it('preserves project selections and isolates drafts by all three axes', () => {
     const view = reconcileWorkspaceView(emptyWorkspaceView(), snapshot)

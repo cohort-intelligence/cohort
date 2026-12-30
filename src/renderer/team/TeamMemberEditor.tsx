@@ -1,14 +1,12 @@
 import { Trash2 } from 'lucide-react'
 import { useId, type Ref } from 'react'
 import {
-  memberRoleSchema,
   type TeamDefinition,
   type TeamMember,
   type WorkspaceSnapshot,
 } from '../../shared/contracts'
 import { effectiveProvider } from '../../shared/agent-settings'
 import { providerLabel } from '../../shared/provider-runtime'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import type { ToolCatalogEntry } from '../../shared/tool-settings'
 import { useProviderProfiles } from '../providers/ProviderContext'
 import { AgentDraftCapabilities } from './AgentDraftCapabilities'
@@ -44,7 +42,7 @@ export function TeamMemberEditor({
   const heading = useId()
   const profiles = useProviderProfiles()
   const name = member.name.trim() || 'Unnamed Agent'
-  const coordinator = member.role === MEMBER_ROLE.coordinator
+  const coordinator = member.id === team.coordinatorId
   const updateMember = (next: TeamDefinition, selected: TeamMember) =>
     change({
       ...next,
@@ -61,29 +59,7 @@ export function TeamMemberEditor({
       aria-labelledby={heading}
     >
       <h3 id={heading}>{name}</h3>
-      <div className="team-agent-identity">
-        <MemberName member={member} change={update} />
-        {coordinator ? (
-          <div className="field">
-            Role
-            <span className="team-fixed-role">Coordinator</span>
-          </div>
-        ) : (
-          <label className="field">
-            Role
-            <select
-              value={member.role}
-              onChange={(event) =>
-                update({ ...member, role: memberRoleSchema.parse(event.target.value) })
-              }
-            >
-              <option value={MEMBER_ROLE.specialist}>Specialist</option>
-              <option value={MEMBER_ROLE.implementer}>Implementer</option>
-              <option value={MEMBER_ROLE.reviewer}>Reviewer</option>
-            </select>
-          </label>
-        )}
-      </div>
+      <MemberName member={member} change={update} />
       <MemberInstructions member={member} change={update} />
       <details className="team-disclosure">
         <summary>

@@ -1,12 +1,5 @@
 export const COORDINATOR_ID = 'coordinator'
 
-export const MEMBER_ROLE = {
-  coordinator: 'coordinator',
-  specialist: 'specialist',
-  implementer: 'implementer',
-  reviewer: 'reviewer',
-} as const
-
 export const HARNESS_KIND = {
   copilot: 'copilot',
   claudeCode: 'claude-code',

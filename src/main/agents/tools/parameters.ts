@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   agentCapabilityQuerySchema,
+  addLibraryAgentSchema,
   createAgentSchema,
   updateAgentSchema,
 } from '../../../shared/agent-setup'
@@ -17,17 +18,22 @@ const reason = z.string().trim().min(1).max(2_000)
 
 export const capabilityParameters = agentCapabilityQuerySchema
 
-export const createAgentParameters = z
-  .object({
+function batchParameters<T extends z.ZodType>(schema: T) {
+  return z.strictObject({
     reason,
-    agent: createAgentSchema.optional(),
+    agent: schema.optional(),
     agents: z
-      .array(createAgentSchema)
+      .array(schema)
       .min(1)
       .max(TEAM_LIMITS.members - 1)
       .optional(),
   })
-  .strict()
+}
+export const addAgentParameters = batchParameters(addLibraryAgentSchema)
+export const createAgentParameters = batchParameters(createAgentSchema)
+export const proposeAgentTemplateParameters = z.strictObject({
+  memberId: z.string().min(1).max(160),
+})
 
 export const updateAgentParameters = z
   .object({

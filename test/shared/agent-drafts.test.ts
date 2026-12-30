@@ -73,7 +73,7 @@ describe('Agent configuration drafts', () => {
     const nextTeam = {
       ...team,
       defaults: { ...team.defaults, model: 'new-default' },
-      members: [member, { ...member, id: 'other', name: 'Other', role: 'specialist' as const }],
+      members: [member, { ...member, id: 'other', name: 'Other' }],
     }
     expect(agentDraftStale(saved, nextTeam, member)).toBe(false)
   })

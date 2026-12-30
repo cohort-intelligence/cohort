@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { stringify } from 'yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeRepository, temporaryDirectory, testGit } from '../../support/project'
+import type { AgentTemplate } from '../../../src/shared/agent-library'
+import { mcpPluginSchema } from '../../../src/shared/plugin-library'
 import { StoragePaths } from '../../../src/main/storage/paths'
 import { inspectWorkspace, repositoryId } from '../../../src/main/projects/source-workspaces'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
@@ -21,6 +23,49 @@ async function controller(directory?: string) {
 }
 
 describe('Settings through WorkspaceController', () => {
+  it('persists Agent templates without a project and rejects stale saves and deletes', async () => {
+    const { instance, directory } = await controller()
+    const reference = { id: 'issues', name: 'Issues', type: 'mcp' as const }
+    const plugin = mcpPluginSchema.parse({
+      ...reference,
+      enabled: true,
+      transport: 'http',
+      url: 'https://issues.example.invalid/mcp',
+    })
+    await instance.command({ type: 'add-mcp-plugins', plugins: [{ plugin, credentials: {} }] })
+    const template: AgentTemplate = {
+      id: crypto.randomUUID(),
+      revision: 0,
+      name: 'Reviewer',
+      description: '',
+      prompt: 'Review changes.',
+      plugins: [reference],
+    }
+    const created = await instance.command({ type: 'save-agent-template', template })
+    expect(created.settings!.global.agentTemplates).toEqual([{ ...template, revision: 1 }])
+    await instance.command({ type: 'remove-library-plugin', id: reference.id })
+    await instance.shutdown()
+    const restored = (await controller(directory)).instance
+    const first = restored.snapshot().settings!.global.agentTemplates[0]!
+    expect(first).toEqual({ ...template, revision: 1 })
+    const save = (template: AgentTemplate) =>
+      restored.command({ type: 'save-agent-template', template })
+    const remove = (revision: number) =>
+      restored.command({ type: 'delete-agent-template', id: template.id, revision })
+    const edited = { ...first, description: 'Code review' }
+    await save(edited)
+    await expect(save(first)).rejects.toThrow(/template changed/)
+    await expect(remove(1)).rejects.toThrow(/template changed/)
+    expect(restored.snapshot().settings!.global.agentTemplates).toEqual([
+      { ...edited, revision: 2 },
+    ])
+    await remove(2)
+    await expect(save(edited)).rejects.toThrow(/template changed/)
+    expect(
+      (await restored.command({ type: 'reload-settings' })).settings!.global.agentTemplates,
+    ).toEqual([])
+  })
+
   it('persists application settings and project Teams independently across restarts', async () => {
     const { instance, directory } = await controller()
     const first = (await instance.openProject(await makeRepository())).projects[0]!

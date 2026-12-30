@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import type { AgentTemplate } from '../../shared/agent-library'
 import type {
   AgentAvailableModel,
   AgentAvailableProvider,
@@ -35,6 +36,7 @@ export const PROVIDER_MODEL_LIST_LIMIT = 50
 
 export interface CapabilityCatalogHost {
   library(): PluginLibraryEntry[]
+  templates(): AgentTemplate[]
   checks(): PluginCheck[]
   credentialNames(): Record<string, string[]>
   providers(): ProviderProfile[]
@@ -261,11 +263,26 @@ export class WorkspaceCapabilityCatalog {
     checkCurrent()
     if (project.team !== team)
       throw new Error('The Team changed while reading capabilities. Read it again and retry.')
+    const templates = this.host
+      .templates()
+      .filter(
+        ({ name, description }) => !text || `${name} ${description}`.toLowerCase().includes(text),
+      )
+    const end = query.offset + query.limit
     return {
+      agentTemplates: templates
+        .slice(query.offset, end)
+        .map(({ id, revision, name, description }) => ({
+          id,
+          revision,
+          name: redactToolText(name),
+          description: redactToolText(description),
+        })),
+      nextTemplateOffset: end < templates.length ? end : null,
+      coordinatorId: project.team.coordinatorId,
       members: project.team.members.map((entry) => ({
         id: entry.id,
         name: entry.name,
-        role: entry.role,
         provider: structuredClone(effectiveProvider(project.team, entry)),
         model: effectiveModel(project.team, entry),
         reasoningEffort: entry.reasoningEffort ?? null,

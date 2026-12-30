@@ -1,7 +1,7 @@
 import { BRAND } from './brand'
 import type { Project, TeamDefinition } from './contracts'
 import { defaultTeam } from './team'
-import { COORDINATOR_ID, MEMBER_ROLE } from './team-values'
+import { COORDINATOR_ID } from './team-values'
 import { BUILTIN_PROVIDERS, defaultToolSettings } from './tool-settings'
 
 export const PERSONAL_SPACE_ID = 'personal'
@@ -42,7 +42,7 @@ export function validatePersonalTeam(team: TeamDefinition): void {
   if (
     team.members.length !== 1 ||
     member?.id !== COORDINATOR_ID ||
-    member.role !== MEMBER_ROLE.coordinator
+    team.coordinatorId !== COORDINATOR_ID
   )
     throw new Error('Instant chats have one assistant and cannot use multi-Agent Teams.')
 }

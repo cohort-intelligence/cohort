@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { savedAgentTemplateSchema } from './agent-library'
 import { providerProfileSchema } from './provider-profiles'
 import { teamSchema } from './team-model'
 import { PLUGIN_LIBRARY_LIMIT, pluginLibraryEntrySchema } from './plugin-library'
@@ -41,9 +42,17 @@ export const globalSettingsSchema = z
     terminalFontFamily: terminalFontFamilySchema.nullable().default(null),
     providers: z.array(providerSettingsSchema).max(1000).default([]),
     plugins: z.array(pluginLibraryEntrySchema).max(PLUGIN_LIBRARY_LIMIT).default([]),
+    agentTemplates: z.array(savedAgentTemplateSchema).max(1000).default([]),
   })
   .strict()
   .superRefine((settings, context) => {
+    const ids = settings.agentTemplates.map((template) => template.id)
+    if (new Set(ids).size !== ids.length)
+      context.addIssue({
+        code: 'custom',
+        path: ['agentTemplates'],
+        message: 'Agent template IDs must be unique.',
+      })
     if (new Set(settings.providers.map((profile) => profile.id)).size !== settings.providers.length)
       context.addIssue({
         code: 'custom',

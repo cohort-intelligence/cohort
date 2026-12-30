@@ -10,6 +10,7 @@ import { toolGrantScopeSchema, toolModeSchema } from '../tool-settings'
 
 import { teamSchema } from '../team-model'
 import { createUserAgentSchema } from '../agent-setup'
+import { agentTemplateSchema, savedAgentTemplateSchema } from '../agent-library'
 
 import { appearanceSchema, surfaceTransparencySchema, terminalFontFamilySchema } from '../settings'
 
@@ -154,6 +155,12 @@ export const commandSchema = z
       approved: z.boolean(),
       answer: z.string(),
       scope: toolGrantScopeSchema.optional(),
+    }),
+    z.strictObject({ type: z.literal(COMMAND.saveAgentTemplate), template: agentTemplateSchema }),
+    z.strictObject({
+      type: z.literal(COMMAND.deleteAgentTemplate),
+      id: savedAgentTemplateSchema.shape.id,
+      revision: savedAgentTemplateSchema.shape.revision,
     }),
     z.object({ type: z.literal(COMMAND.removeProvider), id }),
     z.object({ type: z.literal(COMMAND.saveAppearance), appearance: appearanceSchema }),

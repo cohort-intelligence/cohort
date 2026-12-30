@@ -444,7 +444,6 @@ test('real desktop manages the library separately from Agent selection and check
   team.members.push({
     id: 'reviewer',
     name: 'Reviewer',
-    role: 'reviewer',
     prompt: 'Review carefully.',
     model: null,
     plugins: [],
@@ -762,7 +761,6 @@ test('Codex and Claude Code Agents can enable an imported Skill in Project setti
       {
         id: 'codex',
         name: 'Codex',
-        role: 'reviewer',
         settingsMode: 'explicit',
         provider: { type: 'codex' },
         model: 'codex-fixture',
@@ -772,7 +770,6 @@ test('Codex and Claude Code Agents can enable an imported Skill in Project setti
       {
         id: 'claude-code',
         name: 'Claude Code',
-        role: 'reviewer',
         settingsMode: 'explicit',
         provider: { type: 'claude-code' },
         model: 'claude-fixture',

@@ -1,3 +1,4 @@
+import { storedTeamSchema } from '../storage/team-migration'
 import { access, mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -257,7 +258,7 @@ export class WorkspaceStore {
     }
     const metadata =
       repositoryId === PERSONAL_SPACE_ID
-        ? await this.read(metadataPath, personalSchema)
+        ? await this.read(metadataPath, personalSchema.extend({ agent: storedTeamSchema }))
         : await this.read(metadataPath, repositorySchema)
     if (metadata.project.id !== repositoryId)
       throw new Error(`Repository identity does not match its directory: ${metadataPath}`)

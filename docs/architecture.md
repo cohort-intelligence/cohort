@@ -186,23 +186,35 @@ controller or a captured mutable-state snapshot:
 - [Team settings](../src/main/workspace/workspace-team-settings.ts) owns
   user-side settings revisions, member lookup, shared model validation and
   optimistic commits.
-- [Agent setup](../src/main/workspace/workspace-agent-setup.ts) owns single-member
-  create/update/remove plans and confirmations, paired with
+- [Agent setup](../src/main/workspace/workspace-agent-setup.ts) owns Team
+  addition, update and removal plans and confirmations, paired with
   [Capability catalog](../src/main/workspace/workspace-capability-catalog.ts)
   for bounded capability/model discovery and readiness metadata. Startup supplies
   member identities, not raw Team integration definitions.
-  Library metadata does not expose credentials or start services.
+  Library metadata does not expose credentials or start services. Coordinator
+  additions use `add_agent_from_library` for existing template IDs and revisions
+  or `create_agent` for project-only definitions. Both share Team validation,
+  approvals and persistence, never global writes. Search returns bounded metadata,
+  not template instructions. Runtime overrides affect only the new members;
+  changing models clears inherited effort unless explicitly supplied.
+  `propose_agent_template` records only a member ID in the discussion. The
+  renderer resolves it against the current Team and opens the same editable
+  preview as the sidebar. Only an explicit user save writes a global template.
   Assigning a capability beyond the Coordinator's own selection requires explicit
   confirmation through the existing approval broker, not enabling it for the
   Coordinator. Assignment never grants Tool execution permission. Target leases,
   cancellation and Team revisions are rechecked after asynchronous reads,
   confirmation and Tool-mode persistence. Existing members and shared definitions
   are not replaced, and running targets cannot be edited.
+  `TeamDefinition.coordinatorId` identifies the single member with coordination
+  authority. Never infer it from a name, list position or template. Legacy Team
+  reads derive this ID from the sole previous coordinator and discard member
+  roles; legacy templates also discard roles. Message roles remain independent.
   Created or updated members materialize their runtime and capability selections
   as explicit settings; a null model means runtime default, not a later Team-model
   override. Existing UI controls preserve these explicit selections.
   After a successful Coordinator create, the host records a typed timeline
-  receipt with the saved member ID, role, instructions preview and capability
+  receipt with the saved member ID, instructions preview and capability
   names/status at creation. It is not a live readiness check or a delegation.
   The renderer only switches Agent tabs on explicit navigation, using the saved
   ID and current Team membership.

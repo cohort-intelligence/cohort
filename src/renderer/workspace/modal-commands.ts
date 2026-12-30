@@ -1,6 +1,5 @@
 import type { Discussion, Project, TeamMember, WorkspaceCommand } from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
-import { MEMBER_ROLE } from '../../shared/team-values'
 
 export type WorkspaceModal =
   | { kind: 'rename'; title: string; discussionId: string }
@@ -20,7 +19,7 @@ export function modalCommand(
     return { type: COMMAND.deleteDiscussion, discussionId: modal.discussionId }
   const project = projects.find((item) => item.id === modal.projectId)
   const target = project?.team.members.find((member) => member.id === modal.memberId)
-  if (!project || !target || target.role === MEMBER_ROLE.coordinator) return null
+  if (!project || !target || target.id === project.team.coordinatorId) return null
   return {
     type: COMMAND.saveTeam,
     projectId: project.id,

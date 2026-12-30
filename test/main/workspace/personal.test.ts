@@ -184,7 +184,7 @@ describe('Instant conversations without a workspace', () => {
       f.controller.command({ type: 'run-check', discussionId, name: 'test' }),
     ).rejects.toThrow('Open a folder or worktree')
     const team = structuredClone(state.personal!.team)
-    team.members.push({ ...team.members[0]!, id: 'second', name: 'Second', role: 'specialist' })
+    team.members.push({ ...team.members[0]!, id: 'second', name: 'Second' })
     await expect(
       f.controller.command({ type: 'save-team', projectId: PERSONAL_SPACE_ID, team }),
     ).rejects.toThrow('one assistant')

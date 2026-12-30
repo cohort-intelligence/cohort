@@ -64,6 +64,8 @@ describe('Copilot adapter permissions', () => {
       'name_discussion',
       'list_agent_capabilities',
       'create_agent',
+      'add_agent_from_library',
+      'propose_agent_template',
       'update_agent',
       'remove_agent',
       'escalate_to_coordinator',

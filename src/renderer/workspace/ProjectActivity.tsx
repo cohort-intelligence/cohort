@@ -20,7 +20,6 @@ export function ProjectActivity({ project, runs, approvals, discussions, open }:
     const member = project.team.members.find((member) => member.id === run.memberId) ?? {
       id: run.memberId,
       name: 'Unavailable Agent',
-      role: 'specialist' as const,
       prompt: '',
       model: null,
       plugins: [],

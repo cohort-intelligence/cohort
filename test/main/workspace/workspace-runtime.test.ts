@@ -38,10 +38,7 @@ async function fixture() {
   const directory = resolve(process.cwd(), '.runtime-unit-data')
   const project = projectFixture()
   project.path = resolve(process.cwd(), '.runtime-unit-source')
-  project.team.members.push(
-    memberFixture('first', 'implementer'),
-    memberFixture('second', 'reviewer'),
-  )
+  project.team.members.push(memberFixture('first'), memberFixture('second'))
   const settings = { version: 1 as const, team: project.team }
   project.settingsHash = settingsHash(settings)
   vi.spyOn(SettingsStore.prototype, 'initializeGlobal').mockResolvedValue(defaultGlobalSettings())

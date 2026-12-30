@@ -4,7 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 
 import { parse, stringify } from 'yaml'
-import { teamSchema } from '../shared/contracts'
+import { storedTeamSchema } from './storage/team-migration'
 import {
   IPC,
   ipcEndpoints,
@@ -151,7 +151,7 @@ export function registerDesktopIPC({
     }
     const content = await readFile(result.filePaths[0]!, 'utf8')
     if (content.length > 256_000) throw new Error('Team definitions are limited to 256 KB.')
-    const team = teamSchema.parse(parse(content))
+    const team = storedTeamSchema.parse(parse(content))
     const confirm = await dialog.showMessageBox(getWindow()!, {
       type: 'warning',
       title: 'Import Team Definition',

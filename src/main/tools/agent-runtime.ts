@@ -144,6 +144,8 @@ export class ToolAgentRuntime implements AgentRuntime {
           HOST_TOOL.teamMeeting,
           HOST_TOOL.listAgentCapabilities,
           HOST_TOOL.createAgent,
+          HOST_TOOL.addAgentFromLibrary,
+          HOST_TOOL.proposeAgentTemplate,
           HOST_TOOL.updateAgent,
           HOST_TOOL.removeAgent,
           HOST_TOOL.proposePluginSetup,

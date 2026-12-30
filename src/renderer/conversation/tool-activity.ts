@@ -275,6 +275,8 @@ const rules: Readonly<Record<string, ToolRule> & Record<RequiredToolId, ToolRule
     target: ({ title }) => shortText(title),
   },
   'app/create_agent': { icon: 'edit', action: 'Create Agent' },
+  'app/propose_agent_template': { icon: 'edit', action: 'Review Agent template' },
+  'app/add_agent_from_library': { icon: 'edit', action: 'Add Agent from library' },
   'app/update_agent': { icon: 'edit', action: 'Update Agent' },
   'app/remove_agent': { icon: 'edit', action: 'Remove Agent' },
   'app/propose_plugin_setup': { icon: 'tool', action: 'Propose plugin setup' },

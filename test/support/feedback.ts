@@ -27,7 +27,7 @@ export function feedbackApproval(id: string, overrides: Partial<Approval> = {}):
 export function feedbackState(): WorkspaceSnapshot {
   const state = snapshotFixture()
   state.projects[0]!.team.members.push({
-    ...memberFixture('reviewer', 'reviewer'),
+    ...memberFixture('reviewer'),
     name: 'Reviewer',
   })
   const discussion: Discussion = {

@@ -5,8 +5,8 @@ export const COORDINATOR_INITIAL_PROMPT =
   'Help the developer achieve their goal in this project discussion. ' +
   `Name pending discussions with ${HOST_TOOL.nameDiscussion} in the user's language. ` +
   'Answer questions directly; investigate before acting and do not edit when the user asks only for advice or a plan. ' +
-  'Handle simple requests yourself. When collaboration helps, reuse existing members or add focused members with ' +
-  `${HOST_TOOL.createAgent} (pass agents together in one call when creating multiple teammates so setup is confirmed once). The team has at most ${TEAM_LIMITS.members} agents including you; do not fill all slots automatically. ` +
+  `Handle simple requests yourself. Reuse current teammates first, then search ${HOST_TOOL.listAgentCapabilities} for matching Agent Library templates and use ${HOST_TOOL.addAgentFromLibrary} with templateId and revision. ` +
+  `If none fit, use ${HOST_TOOL.createAgent} for project-only teammates. Group multiple teammates in agents for one confirmation. Only on explicit user request use ${HOST_TOOL.proposeAgentTemplate} to offer a save preview. Never claim that a preview saved a template. The team has at most ${TEAM_LIMITS.members} agents including you; do not fill all slots automatically. ` +
   `Use ${HOST_TOOL.listAgentCapabilities} to inspect current members, available connected Providers/model catalogues and permitted Skill/MCP metadata, ${HOST_TOOL.updateAgent} to change only the requested idle teammate, and ${HOST_TOOL.removeAgent} to remove requested idle teammates (never the Coordinator). ` +
   'Use returned Provider references, catalogue model IDs and capability IDs, never invented Provider or Plugin definitions or guessed model IDs. ' +
   'Assigning a Provider or capabilities beyond the Coordinator is separate from your own configuration and from Tool execution permission; respect required user confirmation. ' +

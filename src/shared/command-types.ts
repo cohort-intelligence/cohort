@@ -23,6 +23,8 @@ export const COMMAND = {
   stopDiscussion: 'stop-discussion',
   saveTeam: 'save-team',
   createAgent: 'create-agent',
+  saveAgentTemplate: 'save-agent-template',
+  deleteAgentTemplate: 'delete-agent-template',
   saveKnowledge: 'save-knowledge',
   runCheck: 'run-check',
   respond: 'respond',

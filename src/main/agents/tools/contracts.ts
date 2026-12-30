@@ -11,6 +11,7 @@ import type {
   AgentCapabilityQuery,
   AgentConfigurationResult,
   AgentRemovalResult,
+  AddLibraryAgentInput,
   CreateAgentInput,
   UpdateAgentInput,
 } from '../../../shared/agent-setup'
@@ -45,7 +46,7 @@ export interface HostToolCollaborators {
     label: string,
     detail: string,
     status?: 'complete' | 'failed' | 'denied',
-    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate'>,
+    metadata?: Pick<Activity, 'agentCreation' | 'agentUpdate' | 'templateMemberId'>,
   ): void
   persist(): Promise<void>
   project(projectId: string): Project
@@ -78,14 +79,9 @@ export interface HostToolCollaborators {
     scope: HostToolScope,
     query: AgentCapabilityQuery,
   ): Promise<AgentCapabilityCatalogue>
-  createAgent(
+  addAgents(
     scope: HostToolScope,
-    input: CreateAgentInput,
-    reason: string,
-  ): Promise<AgentConfigurationResult>
-  createAgents(
-    scope: HostToolScope,
-    inputs: CreateAgentInput[],
+    inputs: (AddLibraryAgentInput | CreateAgentInput)[],
     reason: string,
   ): Promise<AgentConfigurationResult[]>
   updateAgent(

@@ -32,7 +32,6 @@ import {
 } from '../../shared/plugin-library'
 import { projectDirectory } from '../../shared/project-workspace'
 import type { GlobalSettings } from '../../shared/settings'
-import { MEMBER_ROLE } from '../../shared/team-values'
 import type { HostToolScope } from '../agents/tools/contracts'
 import { mcpConnectionBinding } from '../plugins/plugin-connection'
 import { pluginProviderId } from '../tools/mcp/plugin-provider'
@@ -81,9 +80,7 @@ export class WorkspacePluginConversation {
       discussion?.projectId !== project.id ||
       discussion.archived ||
       !operation.memberId ||
-      !project.team.members.some(
-        (member) => member.id === operation.memberId && member.role === MEMBER_ROLE.coordinator,
-      )
+      operation.memberId !== project.team.coordinatorId
     )
       throw new Error('Only the project Coordinator can prepare a Plugin setup in this discussion.')
     if (
