@@ -104,6 +104,39 @@ function bulkCapabilityState() {
   return state
 }
 
+test('New Agent bulk actions preserve hidden selections and skip unavailable capabilities', async ({
+  openFeedback,
+}) => {
+  const page = await openFeedback(bulkCapabilityState())
+  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  const picker = page.getByRole('dialog').getByRole('group', { name: 'Skills and MCP' })
+  const button = (name: string) => picker.getByRole('button', { name, exact: true })
+  const search = picker.getByRole('searchbox')
+  const show = picker.getByRole('combobox')
+  await button('Select all').click()
+  for (const name of ['Docs disabled', 'Docs conflict', 'Docs broken'])
+    await expect(picker.getByRole('checkbox', { name: `Use ${name}` })).not.toBeChecked()
+  await show.selectOption('mcp')
+  await search.fill('DOCS')
+  await button('Clear matching').press('Enter')
+  await expect(button('Clear matching')).toBeFocused()
+  await button('Selected only').click()
+  await expect(picker.getByText('No matching capabilities.')).toBeVisible()
+  await search.fill('')
+  await expect(picker.getByRole('checkbox')).toHaveCount(1)
+  await expect(picker.getByRole('checkbox', { name: 'Use Other MCP' })).toBeChecked()
+  await show.selectOption('skill')
+  await expect(picker.getByRole('checkbox', { name: 'Use Docs writer' })).toBeChecked()
+  await button('Selected only').click()
+  await show.selectOption('all')
+  await button('Clear all').click()
+  await expect(picker.getByRole('status')).toHaveText('0 selected')
+  await search.fill('writer')
+  await button('Select all matching').click()
+  await expect(picker.getByRole('status')).toHaveText('1 selected')
+  expect(await page.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
+})
+
 test('Select all respects search, type and eligibility in the Settings draft until Save Team', async ({
   openFeedback,
 }, testInfo) => {

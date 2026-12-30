@@ -13,6 +13,7 @@ import { TEAM_LIMITS } from '../../shared/team-values'
 import { useNativeDialog } from '../components/useNativeDialog'
 import { useAsyncAction } from '../components/useAsyncAction'
 import { samePluginDefinition } from '../plugins/plugin-import-target'
+import { CapabilityPicker } from './AgentCapabilityPicker'
 import './agent-library.css'
 
 interface LibraryProps {
@@ -204,10 +205,40 @@ export function TemplateEditor({
       )
       close()
     })
-  const choices = new Map(
-    snapshot.settings?.global.plugins.map(({ plugin }) => [plugin.id, reference(plugin)]),
+  const entries = new Map(
+    snapshot.settings?.global.plugins.map(({ plugin }) => [plugin.id, plugin]),
   )
+  const checks = new Map(snapshot.pluginChecks?.map((check) => [check.id, check]))
+  const choices = new Map([...entries].map(([id, plugin]) => [id, reference(plugin)]))
   for (const ref of draft.plugins) choices.set(ref.id, ref)
+  const rows = [...choices.values()].map((plugin) => {
+    const entry = entries.get(plugin.id)
+    const check = checks.get(plugin.id)
+    const missing = !entry || entry.type !== plugin.type
+    const unavailable = missing
+      ? 'Missing from global library'
+      : !entry.enabled
+        ? 'Disabled'
+        : plugin.type === 'skill' &&
+            check &&
+            check.status !== 'ready' &&
+            check.status !== 'unchecked'
+          ? check.message || 'Missing dependency'
+          : null
+    return {
+      plugin,
+      source: missing ? 'Saved reference' : 'Global library',
+      unavailable,
+      status:
+        unavailable ??
+        (check && check.status !== 'ready' && check.status !== 'unchecked' ? check.message : null),
+    }
+  })
+  const clear = (ids: string[]) => {
+    const removed = new Set(ids)
+    setDraft({ ...draft, plugins: draft.plugins.filter((item) => !removed.has(item.id)) })
+  }
+  const add = (refs: Reference[]) => setDraft({ ...draft, plugins: [...draft.plugins, ...refs] })
   return (
     <dialog
       ref={dialog}
@@ -271,34 +302,15 @@ export function TemplateEditor({
                 Remove secrets and project-specific details. Models and permissions come from the
                 destination project.
               </p>
-              <fieldset className="agent-card-fields">
-                <legend>Skills and MCP</legend>
-                {!choices.size && <p className="muted">No capabilities in the global library.</p>}
-                {[...choices.values()].map((ref) => {
-                  const reason = issue(ref, snapshot)
-                  return (
-                    <label key={ref.id} className="template-choice">
-                      <input
-                        type="checkbox"
-                        checked={draft.plugins.some((item) => item.id === ref.id)}
-                        onChange={(event) =>
-                          setDraft({
-                            ...draft,
-                            plugins: event.target.checked
-                              ? [...draft.plugins, ref]
-                              : draft.plugins.filter((item) => item.id !== ref.id),
-                          })
-                        }
-                      />
-                      {ref.name}{' '}
-                      <small className="muted">
-                        {ref.type === 'skill' ? 'Skill' : 'MCP'}
-                        {reason && ` · ${reason}`}
-                      </small>
-                    </label>
-                  )
-                })}
-              </fieldset>
+              <CapabilityPicker
+                rows={rows}
+                name={draft.name || 'this template'}
+                assigned={new Set(draft.plugins.map((item) => item.id))}
+                saveLabel="Save template"
+                selectAll={add}
+                clearAll={clear}
+                toggle={(id, checked) => (checked ? add([choices.get(id)!]) : clear([id]))}
+              />
             </fieldset>
           )}
           {error && (
