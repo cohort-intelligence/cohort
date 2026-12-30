@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { InterruptedRun } from '../../agents/runtime/errors'
 import { defineAgentTool } from '../../agents/runtime/define-tool'
 import { errorMessage } from '../../../shared/contracts'
+import { BUILTIN_TOOL } from '../../../shared/host-tool-names'
 import { ToolFailure, redactToolText } from '../errors'
 import type { ManagedTool, ToolExecutionContext, ToolResult } from '../interfaces'
 import { toolEnvironment } from '../mcp/credentials'
@@ -125,7 +126,7 @@ async function runShell(
 }
 
 export function shellTool(): ManagedTool {
-  const definition = defineAgentTool('shell', {
+  const definition = defineAgentTool(BUILTIN_TOOL.shell, {
     description:
       'Execute a shell command. cwd sets the starting directory, not an access boundary. COHORT_SESSION_DIR points to this conversation’s isolated session scratch directory. Output may be paged; use read_tool_result to read later pages. This is not an OS sandbox.',
     parameters,
@@ -135,7 +136,7 @@ export function shellTool(): ManagedTool {
   })
   return {
     ...definition,
-    id: 'builtin/shell',
+    id: `builtin/${BUILTIN_TOOL.shell}`,
     provider: 'Shell',
     defaultPermission: 'ask_once',
     execute: (args, context) => runShell(parameters.parse(args), context),

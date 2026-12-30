@@ -2,11 +2,11 @@ import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import type { Plugin } from '../../shared/contracts'
+import { BUILTIN_TOOL } from '../../shared/host-tool-names'
 import { readSkillResource, skillMetadata } from '../plugins/skill-sources'
 import type { ManagedTool } from './interfaces'
 
-export const SKILL_TOOL_ID = 'builtin/read_skill'
-const SKILL_TOOL_NAME = 'read_skill'
+export const SKILL_TOOL_ID = `builtin/${BUILTIN_TOOL.readSkill}`
 const skillInput = z.strictObject({
   skillId: z.string().min(1).max(160),
   path: z
@@ -41,7 +41,7 @@ export async function prepareSkills(
     ].join('\n'),
     tool: {
       id: SKILL_TOOL_ID,
-      name: SKILL_TOOL_NAME,
+      name: BUILTIN_TOOL.readSkill,
       provider: 'Skills',
       description:
         'Read SKILL.md or a supporting UTF-8 text file from a Skill assigned to this Agent.',

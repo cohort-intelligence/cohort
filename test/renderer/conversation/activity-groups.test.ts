@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { activitySchema, type Activity, type Message } from '../../../src/shared/contracts'
 import { conversationTimeline } from '../../../src/shared/conversation-timeline'
+import { BUILTIN_TOOL, HOST_TOOL } from '../../../src/shared/host-tool-names'
 import {
   activitySections,
   activitySummary,
@@ -180,6 +181,30 @@ describe('compact conversation activity', () => {
     expect('items' in first && toolReadSummary(first.items)).toBe(
       'Read files (2 calls) · Searched files',
     )
+  })
+
+  it('shows the same readable action for every non-MCP tool name and managed ID', () => {
+    for (const [prefix, tools] of Object.entries({ app: HOST_TOOL, builtin: BUILTIN_TOOL })) {
+      for (const name of Object.values(tools)) {
+        const id = `${prefix}/${name}`
+        const summary = describeToolCall(id, undefined, '')
+        expect(summary.action, id).toMatch(/^[A-Z][^_/]+$/)
+        expect(summary.action, id).not.toBe('Tool operation')
+        expect(describeToolCall(name, '{"cut', ''), name).toEqual(summary)
+      }
+    }
+  })
+
+  it('recognizes native and custom names without relabeling same-named plugin tools', () => {
+    expect(describeToolCall('builtin:ask_user', undefined, '').action).toBe('Ask user')
+    for (const prefix of ['custom:', 'cohort_', 'mcp__cohort__']) {
+      expect(describeToolCall(`${prefix}update_agent`, undefined, '').action).toBe('Update Agent')
+    }
+    expect(describeToolCall('plugin_0123456789abcdef/update_agent', undefined, '')).toEqual({
+      icon: 'mcp',
+      action: 'MCP',
+      target: 'update_agent',
+    })
   })
 
   it('uses the action and context of known calls without mistaking previews for writes', () => {

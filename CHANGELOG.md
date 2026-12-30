@@ -29,6 +29,8 @@ and this project adheres to
 
 ### Changed
 
+- Chat history shows readable actions such as **Update Agent** instead of
+  internal tool names for non-MCP tools. Expand a call to see its original ID.
 - Recent projects now show the last known branch and open directly in chat.
   Each worktree remembers its selected discussion while sharing the repository's
   Team and discussion history.

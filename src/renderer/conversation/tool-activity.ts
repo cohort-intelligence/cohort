@@ -1,4 +1,4 @@
-import { HOST_TOOL } from '../../shared/host-tool-names'
+import { BUILTIN_TOOL, HOST_TOOL } from '../../shared/host-tool-names'
 
 export type ToolActivityIcon =
   | 'file'
@@ -101,7 +101,27 @@ function urlLabel(value: unknown): string | undefined {
   return shortText(`${url.host}${url.pathname === '/' ? '' : url.pathname}`)
 }
 
-const rules: Readonly<Record<string, ToolRule>> = {
+type RequiredToolId =
+  | `app/${(typeof HOST_TOOL)[keyof typeof HOST_TOOL]}`
+  | `builtin/${(typeof BUILTIN_TOOL)[keyof typeof BUILTIN_TOOL]}`
+
+const nativeRules: Readonly<Record<string, ToolRule>> = {
+  view: readFile,
+  read_file: readFile,
+  grep: { icon: 'search', action: 'Search file contents' },
+  glob: { icon: 'search', action: 'Find files' },
+  ask_user: { icon: 'tool', action: 'Ask user' },
+  report_intent: { icon: 'tool', action: 'Report progress' },
+  task_complete: { icon: 'tool', action: 'Complete task' },
+  edit: { icon: 'edit', action: 'Edit file', target: filePath },
+  create: { icon: 'edit', action: 'Create file', target: filePath },
+  apply_patch: { icon: 'edit', action: 'Apply patch' },
+  str_replace_editor: { icon: 'edit', action: 'Edit file', target: filePath },
+  write_file: { icon: 'edit', action: 'Write file', target: filePath },
+}
+
+const rules: Readonly<Record<string, ToolRule> & Record<RequiredToolId, ToolRule>> = {
+  ...nativeRules,
   'filesystem/read_file': readFile,
   'filesystem/read_text_file': readFile,
   filesystem__read_text_file: readFile,
@@ -233,29 +253,34 @@ const rules: Readonly<Record<string, ToolRule>> = {
       return prefix === text ? text : `${prefix.trimEnd()}…`
     },
   },
-  [`app/${HOST_TOOL.projectDiff}`]: {
+  'app/project_diff': {
     icon: 'git',
     action: 'View project diff',
     batch: 'Viewed diffs',
     target: filePath,
   },
-  [`app/${HOST_TOOL.runProjectCheck}`]: {
+  'app/run_project_check': {
     icon: 'terminal',
     action: 'Run project check',
     target: ({ name }) => shortText(name),
   },
-  [`app/${HOST_TOOL.listAgentCapabilities}`]: {
+  'app/list_agent_capabilities': {
     icon: 'tool',
     action: 'View Agent capabilities',
     batch: 'Inspected Agent capabilities',
   },
-  [`app/${HOST_TOOL.nameDiscussion}`]: {
+  'app/name_discussion': {
     icon: 'edit',
     action: 'Name discussion',
     target: ({ title }) => shortText(title),
   },
-  [`app/${HOST_TOOL.removeAgent}`]: { icon: 'edit', action: 'Remove Agent' },
-  [`app/${HOST_TOOL.escalateToCoordinator}`]: { icon: 'tool', action: 'Escalate to Coordinator' },
+  'app/create_agent': { icon: 'edit', action: 'Create Agent' },
+  'app/update_agent': { icon: 'edit', action: 'Update Agent' },
+  'app/remove_agent': { icon: 'edit', action: 'Remove Agent' },
+  'app/propose_plugin_setup': { icon: 'tool', action: 'Propose plugin setup' },
+  'app/call_agent': { icon: 'tool', action: 'Call Agent' },
+  'app/team_meeting': { icon: 'tool', action: 'Hold team meeting' },
+  'app/escalate_to_coordinator': { icon: 'tool', action: 'Escalate to Coordinator' },
   'builtin/session_file_list': {
     ...listDirectory,
     action: 'List session files',
@@ -288,7 +313,6 @@ const aliases = new Map([
   ['filesystem__edit_file', 'filesystem/edit_file'],
   ['builtin__shell', 'builtin/shell'],
   ['builtin_shell', 'builtin/shell'],
-  ['shell', 'builtin/shell'],
   ['command', 'builtin/shell'],
   ['command/shell', 'builtin/shell'],
   ['powershell', 'builtin/shell'],
@@ -296,12 +320,28 @@ const aliases = new Map([
   ['Bash', 'builtin/shell'],
 ])
 
-function knownTool(label: string): ToolRule | undefined {
-  return Object.hasOwn(rules, label) ? rules[label] : undefined
+for (const name of Object.values(HOST_TOOL)) aliases.set(name, `app/${name}`)
+for (const name of Object.values(BUILTIN_TOOL)) aliases.set(name, `builtin/${name}`)
+
+function canonicalTool(label: string): string {
+  const name = label.replace(/^(?:custom:|builtin:|cohort_|mcp__cohort__)/, '')
+  return aliases.get(name) ?? name
+}
+
+function knownTool(canonical: string): ToolRule | undefined {
+  return Object.hasOwn(rules, canonical) ? rules[canonical] : undefined
 }
 
 export function toolReadBatch(label: string): string | undefined {
-  return knownTool(label)?.batch
+  return knownTool(canonicalTool(label))?.batch
+}
+
+export function isNonMcpTool(label: string): boolean {
+  const id = canonicalTool(label)
+  return (
+    Object.hasOwn(nativeRules, id) ||
+    ((id.startsWith('app/') || id.startsWith('builtin/')) && !!knownTool(id))
+  )
 }
 
 export function describeToolCall(
@@ -310,7 +350,7 @@ export function describeToolCall(
   projectPath: string,
   provider?: string,
 ): { icon: ToolActivityIcon; action: string; target?: string } {
-  const canonical = aliases.get(label) ?? label
+  const canonical = canonicalTool(label)
   const rule = knownTool(canonical)
   if (!rule) {
     const mcpName = /^plugin_[a-f0-9]{16}\/(.+)$/.exec(label)?.[1]

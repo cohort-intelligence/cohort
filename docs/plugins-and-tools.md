@@ -114,6 +114,9 @@ Supported sources:
 
 ## Built-in tools
 
+All non-MCP tools, including Team management actions, must follow the
+[chat history title standard](ui-guidelines.md#tool-titles-in-chat-history).
+
 | Built-in provider | Implementation and prerequisites                                                                                 |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
 | **Filesystem**    | Bundled official MCP reference server; known reads default to `auto`, writes to `ask`.                           |

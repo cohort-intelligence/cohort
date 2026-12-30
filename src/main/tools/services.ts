@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { errorMessage, pluginSchema } from '../../shared/contracts'
 import type { Plugin } from '../../shared/contracts'
+import { BUILTIN_TOOL } from '../../shared/host-tool-names'
 import { pluginVersionSchema, type McpPlugin } from '../../shared/plugin-library'
 import type { ToolCatalogEntry, ToolSettings } from '../../shared/tool-settings'
 import { InterruptedRun } from '../agents/runtime/errors'
@@ -212,7 +213,7 @@ export class ToolServices {
       )
       if (failure) throw failure.reason
       tools.push({
-        ...defineAgentTool('read_tool_result', {
+        ...defineAgentTool(BUILTIN_TOOL.readToolResult, {
           description:
             'Read a saved tool-output page from this conversation without rerunning the original tool. Use resultId and page from a previous result.',
           parameters: z.object({ resultId: z.string().uuid(), page: z.number().int().positive() }),
@@ -220,7 +221,7 @@ export class ToolServices {
             throw new Error('Result paging requires managed tool context.')
           },
         }),
-        id: 'builtin/read_tool_result',
+        id: `builtin/${BUILTIN_TOOL.readToolResult}`,
         provider: 'Tool results',
         defaultPermission: 'auto',
         execute: async (args, context) => {
