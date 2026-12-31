@@ -27,7 +27,10 @@ changing the UI.
   [base styles](../src/renderer/styles/base.css), `lucide-react` icons and
   [shared branding assets](../resources/branding/). Expanded navigation
   normally uses the wordmark; collapsed and narrow macOS navigation use the
-  symbol. Do not invent another logo or icon family.
+  symbol. Both use the same straight, parallel-sided cut (24 units on the
+  512-unit grid). The [identity generator](../design/brand-options/cohort/identity.py)
+  widens the cut to at least 1.5 px in small native icons. Do not invent
+  another logo or icon family.
 
 ## Layout and navigation
 

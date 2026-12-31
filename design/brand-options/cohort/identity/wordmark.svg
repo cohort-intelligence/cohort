@@ -4,7 +4,7 @@
   <defs>
     <mask id="c-joint" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
       <rect width="512" height="512" fill="white" />
-      <path data-role="c-joint" d="M 18 206 C 44 244 102 245 140 288" fill="none" stroke="black" stroke-width="12" stroke-linecap="round" />
+      <path data-role="c-joint" d="M 18 206 L 140 288" fill="none" stroke="black" stroke-width="24" stroke-linecap="round" />
     </mask>
   </defs>
   <g data-letter="c" transform="translate(56.131147541 320.274482530) scale(1.049180328)">
