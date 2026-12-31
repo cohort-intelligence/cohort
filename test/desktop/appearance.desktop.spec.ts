@@ -1,3 +1,4 @@
+import { openRoster } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { release } from 'node:os'
 import { openSettings, setAppearance, setReducedTransparency } from '../support/settings'
@@ -440,7 +441,9 @@ test('selected tabs use whole-item highlights without leading accents in both th
     for (const theme of ['light', 'dark']) {
       await setAppearance(fixture, theme)
       await expectHighlight('.discussion-row.active')
+      await openRoster(fixture)
       await expectHighlight('.agent-tab.selected')
+      await fixture.keyboard.press('Escape')
       await openWorkspaceTool(fixture, 'Files')
       await expectHighlight('.workbench-tab.active')
       await fixture.getByRole('button', { name: 'Close Files tab', exact: true }).click()

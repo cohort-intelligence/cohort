@@ -31,7 +31,8 @@ import type { WorkbenchTarget } from './workbench/navigation'
 import { ErrorBanner } from './workspace/ErrorBanner'
 import { WorkspaceHeader } from './workspace/WorkspaceHeader'
 import { WorkspaceSidebar } from './workspace/WorkspaceSidebar'
-import { agentTabId } from './workspace/SidebarAgentTeam'
+import { ProjectTeam } from './workspace/ProjectTeam'
+import { MemberSheet } from './team/MemberSheet'
 import {
   deleteDiscussionModal,
   removeAgentModal,
@@ -140,7 +141,17 @@ export function App({
   const bindTeamDraft = useTeamDraftCache(snapshot)
   const layout = usePaneLayout()
   const agentPanelId = useId()
-  const view = useWorkspaceView(snapshot, project, ui)
+  const [profile, setProfile] = useState<{ projectId: string; id: string }>()
+  const inspected =
+    project && project.id === profile?.projectId
+      ? project.team.members.find((m) => m.id === profile.id)
+      : undefined
+  const inspectMember = (id: string) => {
+    if (project && !personal) setProfile({ projectId: project.id, id })
+  }
+  const [detail, setDetail] = useState<{ discussionId: string; memberId: string }>()
+  const view = useWorkspaceView(snapshot, project, ui, detail)
+  useEffect(() => setDetail(undefined), [view.discussion?.id])
   const workbench = useWorkbench({
     project,
     discussionId: view.discussion?.id,
@@ -174,7 +185,10 @@ export function App({
   }, [recentTarget, directory, projectHomeOpen, workbench, workbenchVisible, workbenchMode])
   const selectConversationAgent = (id: string): void => {
     if (workbenchFullscreen) workbench.hide()
+    pluginPanel.close()
+    setDetail(undefined)
     selectAgent(id)
+    requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }))
   }
   const [modal, setModal] = useState<Modal | null>(null)
   const pluginDialogs = usePluginDialogs(project && !personal ? project.id : undefined)
@@ -239,6 +253,7 @@ export function App({
     view,
     session: { snapshotRef, command, report, operate, updateSnapshot },
     navigation: {
+      selectAgent,
       selectDiscussion,
       clearDiscussionSelection,
       clearDiscussionData,
@@ -276,13 +291,22 @@ export function App({
     modal,
   })
   const { messageArea, composer, atLatest } = conversation
-  const pluginPanel = useConversationPluginPanel(discussion?.archived ? '' : viewKey, composer)
+  const pluginPanel = useConversationPluginPanel(
+    discussion?.archived || !viewKey ? '' : JSON.stringify([viewKey, member?.id, view.detailId]),
+    composer,
+  )
   const unread = useUnreadUpdates({
     snapshot,
     initialReceipts: loadedReceipts.state,
     viewKey,
+    detailId: view.detailId,
     visible:
-      !settings.open && !modal && !pluginRequest && !agentCreationOpen && !conversationHidden,
+      !settings.open &&
+      !modal &&
+      !pluginRequest &&
+      !agentCreationOpen &&
+      !inspected &&
+      !conversationHidden,
     atLatest,
     messageArea,
     report,
@@ -466,45 +490,8 @@ export function App({
           }
           discussionId={discussion?.id}
           unreadByDiscussion={unread.byDiscussion}
-          agentTeam={{
-            panelId: agentPanelId,
-            memberId: member?.id,
-            runs: snapshot.agentRuns,
-            approvals: snapshot.approvals ?? [],
-            unreadByAgent: unread.byAgent,
-            selectAgent: selectConversationAgent,
-            // The native dialog makes its launcher inert and needs it enabled to restore focus.
-            createBlocked: settingsBlocked && !agentCreationOpen,
-            createAgent: openAgentCreation,
-            manageTeam: showTeam,
-            configureAgent,
-            renameAgent: async (target, nextName) => {
-              const currentProject = snapshotRef.current?.projects.find(
-                (item) => item.id === project?.id,
-              )
-              if (!currentProject) return false
-              const trimmed = nextName.trim()
-              if (!trimmed || trimmed === target.name) return true
-              return command({
-                type: COMMAND.saveTeam,
-                projectId: currentProject.id,
-                team: {
-                  ...currentProject.team,
-                  members: currentProject.team.members.map((item) =>
-                    item.id === target.id ? { ...item, name: trimmed } : item,
-                  ),
-                },
-                acknowledgePluginRisk: false,
-              })
-            },
-            duplicateAgent,
-            saveTemplate: agentCreation.saveTemplate,
-            removeAgent: (target) => {
-              if (!project) return
-              setError(null)
-              setModal(removeAgentModal(project.id, target))
-            },
-          }}
+          runs={snapshot.agentRuns}
+          approvals={snapshot.approvals ?? []}
           collapsed={layout.sidebarCollapsed}
           toggleCollapsed={layout.toggleSidebar}
           pending={pending}
@@ -550,11 +537,54 @@ export function App({
           toolsControl={
             !projectHomeOpen &&
             project && (
-              <ToolPicker
-                personal={personal}
-                open={workbench.open}
-                disabled={Boolean(modal) || workspacePickerOpen || Boolean(workbench.closeRequest)}
-              />
+              <>
+                {!personal && (
+                  <ProjectTeam
+                    key={project.id}
+                    project={project}
+                    discussion={discussion}
+                    panelId={agentPanelId}
+                    memberId={member?.id}
+                    runs={snapshot.agentRuns}
+                    approvals={snapshot.approvals ?? []}
+                    unreadByAgent={unread.byAgent}
+                    selectAgent={selectConversationAgent}
+                    disabled={settingsBusy || reloadPending}
+                    blocked={settingsBlocked}
+                    createBlocked={settingsBlocked && !agentCreationOpen}
+                    createAgent={openAgentCreation}
+                    manageTeam={showTeam}
+                    configureAgent={inspectMember}
+                    duplicateAgent={duplicateAgent}
+                    saveTemplate={agentCreation.saveTemplate}
+                    removeAgent={(target) => {
+                      setError(null)
+                      setModal(removeAgentModal(project.id, target))
+                    }}
+                    renameAgent={async (target, name) => {
+                      const current = snapshotRef.current?.projects.find((p) => p.id === project.id)
+                      if (!current) return false
+                      return saveTeam(
+                        current.id,
+                        {
+                          ...current.team,
+                          members: current.team.members.map((m) =>
+                            m.id === target.id ? { ...m, name } : m,
+                          ),
+                        },
+                        false,
+                      )
+                    }}
+                  />
+                )}
+                <ToolPicker
+                  personal={personal}
+                  open={workbench.open}
+                  disabled={
+                    Boolean(modal) || workspacePickerOpen || Boolean(workbench.closeRequest)
+                  }
+                />
+              </>
             )
           }
           toolHeader={
@@ -678,7 +708,11 @@ export function App({
                 )
               : undefined,
           openExternal,
-          openAgent: selectConversationAgent,
+          openAgent: (id) => {
+            if (discussion) setDetail({ discussionId: discussion.id, memberId: id })
+          },
+          reply: selectConversationAgent,
+          closeDetail: () => setDetail(undefined),
           saveTemplate: agentCreation.saveTemplate,
           configureAgent,
           runWorkspaceCommand: async (value) => {
@@ -693,8 +727,8 @@ export function App({
           },
           showModelConnections: () => showModelConnections(),
           agentPanel:
-            !personal && !projectHomeOpen && !layout.sidebarCollapsed && member
-              ? { id: agentPanelId, selectedTab: agentTabId(agentPanelId, member.id) }
+            !personal && !projectHomeOpen
+              ? { id: agentPanelId, profile: inspectMember }
               : undefined,
           routeEvidence,
         })}
@@ -710,6 +744,43 @@ export function App({
             updateSnapshot(await window.cohort.command(value))
             setError(null)
           }}
+        />
+      )}
+      {project && inspected && (
+        <MemberSheet
+          key={inspected.id}
+          suspended={settings.open || Boolean(pluginRequest)}
+          member={inspected}
+          project={project}
+          connection={snapshot.connection}
+          toolCatalog={snapshot.toolCatalog}
+          run={snapshot.agentRuns?.find(
+            (r) => r.projectId === project.id && r.memberId === inspected.id,
+          )}
+          save={async (team, risk) => {
+            const ok = await saveTeam(project.id, team, risk)
+            if (ok) setProfile(undefined)
+            return ok
+          }}
+          manageTeam={() => {
+            setProfile(undefined)
+            configureAgent(inspected.id)
+          }}
+          close={() => setProfile(undefined)}
+          reply={
+            discussion && !discussion.archived
+              ? () => selectConversationAgent(inspected.id)
+              : undefined
+          }
+          remove={
+            inspected.id === project.team.coordinatorId
+              ? undefined
+              : () => {
+                  setProfile(undefined)
+                  setError(null)
+                  setModal(removeAgentModal(project.id, inspected))
+                }
+          }
         />
       )}
       <WorkspaceDialogs

@@ -20,12 +20,15 @@ import { SlashCommandMenu } from './SlashCommandMenu'
 import { useSlashCommands, type SendOverride } from './useSlashCommands'
 import { runPhaseLabel } from '../workspace/runtime-feedback'
 import { isPersonal } from '../../shared/personal'
+import { useRecipients } from './useRecipients'
 
 interface Props {
   project: Project
   discussion: Discussion
   member: TeamMember | undefined
   run: AgentRun | undefined
+  runs?: AgentRun[]
+  selectRecipient?(id: string): void
   authenticated: boolean
   requiresCopilot?: boolean
   disconnectedAccount?: string
@@ -54,6 +57,8 @@ function ConversationComposer({
   discussion,
   member,
   run,
+  selectRecipient,
+  runs = [],
   authenticated,
   requiresCopilot = true,
   disconnectedAccount,
@@ -78,6 +83,15 @@ function ConversationComposer({
 }: Props) {
   const personal = isPersonal(project)
   const showRecipient = !personal && (project.team.members.length > 1 || !member)
+  const recipients = useRecipients(
+    project,
+    member,
+    runs,
+    composer,
+    draft,
+    changeDraft,
+    showRecipient && !pending ? selectRecipient : undefined,
+  )
   const formId = useId()
   const recipientId = `${formId}-recipient`
   const messageDescription = showRecipient
@@ -117,6 +131,15 @@ function ConversationComposer({
     run?.owner === AGENT_RUN_OWNER.user &&
     run.phase === AGENT_RUN_PHASE.discussion &&
     run.discussionId === discussion.id
+  const response = canFollowUp
+    ? run
+    : runs.find(
+        (item) =>
+          item.projectId === project.id &&
+          item.discussionId === discussion.id &&
+          item.owner === AGENT_RUN_OWNER.user &&
+          item.phase === AGENT_RUN_PHASE.discussion,
+      )
   const hasContent = Boolean(draft.trim() || images.length || links.length)
   const ready = Boolean(
     member && hasContent && (!run || canFollowUp) && !pending && !importing && !imageGuidance,
@@ -380,7 +403,7 @@ function ConversationComposer({
         >
           {showRecipient && (
             <p id={recipientId} className="composer-recipient">
-              To: <strong>{member?.name ?? 'Choose an Agent'}</strong>
+              {recipients.trigger}
             </p>
           )}
           <label className="sr-only" htmlFor={`${formId}-message`}>
@@ -411,7 +434,17 @@ function ConversationComposer({
             disabled={pending && !sending}
             readOnly={sending}
             rows={2}
-            onChange={(event) => changeDraft(event.target.value)}
+            {...recipients.aria}
+            onBlur={recipients.close}
+            onClick={recipients.close}
+            onChange={(event) => {
+              changeDraft(event.target.value)
+              recipients.update(
+                event.currentTarget,
+                event.nativeEvent instanceof InputEvent &&
+                  event.nativeEvent.inputType === 'insertFromPaste',
+              )
+            }}
             onPaste={(event) => {
               if (sending) return
               const files = Array.from(event.clipboardData.files).filter((file) =>
@@ -423,7 +456,13 @@ function ConversationComposer({
               }
             }}
             onKeyDown={(event) => {
-              if (slash.handleKeyDown(event)) return
+              if (
+                event.nativeEvent.isComposing ||
+                recipients.keyDown(event) ||
+                slash.handleKeyDown(event)
+              )
+                return
+              if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) recipients.close()
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
                 if (canSubmit) event.currentTarget.form?.requestSubmit()
@@ -431,6 +470,7 @@ function ConversationComposer({
             }}
           />
         </form>
+        {showRecipient && recipients.menu}
         <div className="composer-toolbar">
           <div className="composer-options" ref={toolbarRef}>
             <ComposerAttachmentPicker
@@ -466,10 +506,7 @@ function ConversationComposer({
             {permissionControl}
           </div>
           <div className="composer-actions">
-            {run &&
-            run.owner === AGENT_RUN_OWNER.user &&
-            run.phase === AGENT_RUN_PHASE.discussion &&
-            run.discussionId === discussion.id ? (
+            {response ? (
               <button
                 className="send-button stop"
                 aria-label="Stop response"
@@ -477,7 +514,7 @@ function ConversationComposer({
                   void command({
                     type: COMMAND.stopDiscussion,
                     discussionId: discussion.id,
-                    memberId: member?.id,
+                    memberId: response.memberId,
                   })
                 }
               >

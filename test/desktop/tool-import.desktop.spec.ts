@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
@@ -230,7 +231,7 @@ for (const { theme, width } of [
     )
     expect(saved.projects[0]!.team.defaults).toEqual(project.team.defaults)
     expect(saved.agentRuns).toEqual([])
-    await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await chooseRecipient(page, 'Coordinator')
     await expect(message).toHaveValue('Retain the conversation draft')
     await expect(stat(started)).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -245,7 +246,7 @@ test('contextual import retries only failed assignment and restores the original
   const added = await addHandoffReviewer(page, project.id)
   const memberId = added.projects[0]!.team.members[1]!.id
   await setAppearance(page, 'dark')
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await openAgentSettings(page, 'Reviewer', 'Skills')
   const menu = page.getByRole('dialog', { name: 'Agent settings', exact: true })
   await menu.getByRole('button', { name: 'Add Skill', exact: true }).click()

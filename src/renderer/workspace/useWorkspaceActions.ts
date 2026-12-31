@@ -70,6 +70,7 @@ interface WorkspaceActionsProps {
   >
   navigation: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
+    | 'selectAgent'
     | 'selectDiscussion'
     | 'clearDiscussionSelection'
     | 'clearDiscussionData'
@@ -290,6 +291,11 @@ export function useWorkspaceActions({
           clearSentDraft(viewKey, originalDraft)
           clearSentImages(viewKey, images)
           clearSentLinks(viewKey, links)
+          if (project && !isPersonal(project) && member.id !== project.team.coordinatorId)
+            navigation.selectAgent(project.team.coordinatorId, {
+              discussionId: id,
+              recipientId: member.id,
+            })
         }
       } finally {
         setSubmission(undefined)

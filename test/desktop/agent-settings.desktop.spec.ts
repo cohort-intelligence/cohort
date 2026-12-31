@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect } from '@playwright/test'
 import { test } from '../support/feedback-test'
 import { feedbackState, updateFeedback } from '../support/feedback'
@@ -755,7 +756,7 @@ test('conversation runtime controls automatically save one Agent and stay consis
   await expect(runtime.locator('.provider-logo')).toHaveCount(0)
   await expect(runtime).toHaveAttribute('title', /Vendor connection \/ Vendor model \/ high/)
 
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await page.getByRole('button', { name: 'Configure model for Reviewer', exact: true }).click()
   await expect(
     settings.getByRole('option', { name: /Inherit Team/, includeHidden: true }),
@@ -768,7 +769,7 @@ test('conversation runtime controls automatically save one Agent and stay consis
     settings.getByRole('combobox', { name: 'Reasoning effort', exact: true }),
   ).toHaveValue('')
   await page.keyboard.press('Escape')
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
     'Keep the conversation draft.',
   )
@@ -950,7 +951,7 @@ test('Skill and Tool choices save immediately per Agent and survive reload', asy
   ])
   await trigger.click()
   await expect(settings).toBeHidden()
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await openAgentSettings(page, 'Reviewer', 'Skills')
   await expect(
     settings.getByRole('checkbox', { name: 'Use Shared skill', exact: true }),
@@ -960,7 +961,7 @@ test('Skill and Tool choices save immediately per Agent and survive reload', asy
   ).not.toBeChecked()
   await page.getByRole('button', { name: 'Current topic', exact: true }).click()
   await expect(settings).toBeHidden()
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await page.reload()
   await openAgentSettings(page, 'Coordinator', 'Tools')
   await expect(
@@ -1159,7 +1160,7 @@ test('runtime model choices save immediately on every dismissal path while conne
     } else if (action === 'outside') {
       await page.getByRole('button', { name: 'Current topic', exact: true }).click()
     } else {
-      await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+      await chooseRecipient(page, 'Reviewer')
     }
     await expect
       .poll(
@@ -1170,8 +1171,7 @@ test('runtime model choices save immediately on every dismissal path while conne
       .toBe(`model-${action}`)
     if (action === 'blur') await trigger.click()
     await expect(settings).toBeHidden()
-    if (action === 'navigation')
-      await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    if (action === 'navigation') await chooseRecipient(page, 'Coordinator')
   }
   await trigger.click()
   const selection = settings.getByRole('combobox', { name: 'Provider', exact: true })
@@ -1244,7 +1244,7 @@ test('an in-flight runtime save settles into the originating Agent after navigat
     .getByRole('combobox', { name: 'Model', exact: true })
     .selectOption('reasoning-model')
   await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toBeDisabled()
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await page.evaluate(() => Reflect.get(window.cohort, 'setSaveBlocked')(false))
   await expect
     .poll(
@@ -1255,7 +1255,7 @@ test('an in-flight runtime save settles into the originating Agent after navigat
   await page.getByRole('button', { name: 'Configure model for Reviewer', exact: true }).click()
   await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue('')
   await page.keyboard.press('Escape')
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await page.getByRole('button', { name: 'Configure model for Coordinator', exact: true }).click()
   await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(
     'reasoning-model',
@@ -1357,7 +1357,7 @@ test('in-flight quick saves stay scoped across navigation and do not submit mode
   await expect(
     settings.getByRole('checkbox', { name: 'Use shell tools', exact: true }),
   ).toBeDisabled()
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await openAgentSettings(page, 'Reviewer', 'Tools')
   const reviewerShell = settings.getByRole('checkbox', { name: 'Use shell tools', exact: true })
   await reviewerShell.click()
@@ -1382,7 +1382,7 @@ test('in-flight quick saves stay scoped across navigation and do not submit mode
     .toEqual(['filesystem'])
   const saved = await page.evaluate(() => window.cohort.bootstrap())
   expect(saved.projects[0]!.team.members[0]).toMatchObject({ model: null, plugins: ['extra'] })
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await page.getByRole('button', { name: 'Configure model for Coordinator', exact: true }).click()
   await expect(settings.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue(
     'profile:vendor',
@@ -1507,7 +1507,7 @@ test('configuration popovers fit both themes at minimum size and BYOK has indepe
       await expect(settings).not.toBeVisible()
     }
   }
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await page
     .getByRole('textbox', { name: 'Message', exact: true })
     .fill('This Agent still uses Copilot.')

@@ -73,12 +73,14 @@ interface Options {
   workspacePicker?(branch: string | null | undefined): ReactNode
   openExternal(href: string): void
   openAgent(memberId: string): void
+  reply(id: string): void
+  closeDetail(): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   runWorkspaceCommand(command: WorkspaceCommand): Promise<void>
   openWorkspacePicker(): void
   showModelConnections(): void
-  agentPanel?: { id: string; selectedTab: string }
+  agentPanel?: { id: string; profile(id: string): void }
   routeEvidence(view: WorkbenchTarget | null): void
   pluginPanel: ReturnType<typeof useConversationPluginPanel>
   updateSnapshot(snapshot: WorkspaceSnapshot): void
@@ -99,6 +101,8 @@ export function renderWorkspaceBody({
   workspacePicker,
   openExternal,
   openAgent,
+  reply,
+  closeDetail,
   saveTemplate,
   configureAgent,
   runWorkspaceCommand,
@@ -190,8 +194,8 @@ export function renderWorkspaceBody({
       <div
         className="work-area"
         id={agentPanel?.id}
-        role={agentPanel ? 'tabpanel' : undefined}
-        aria-labelledby={agentPanel?.selectedTab}
+        role={agentPanel ? 'region' : undefined}
+        aria-label={agentPanel ? 'Discussion' : undefined}
       >
         {instantHome ? (
           <PersonalHome
@@ -229,6 +233,12 @@ export function renderWorkspaceBody({
           />
         ) : (
           <div className="conversation-history">
+            {view.detailId && (
+              <button type="button" className="text-link" onClick={closeDetail}>
+                ← Back to discussion · Viewing{' '}
+                {project.team.members.find((m) => m.id === view.detailId)?.name}
+              </button>
+            )}
             <ConversationImages.Provider value={workbench.conversationImages}>
               {renderConversationMessages({
                 project,
@@ -276,6 +286,8 @@ export function renderWorkspaceBody({
                 },
                 openExternal,
                 openAgent,
+                profile: agentPanel?.profile,
+                reply: agentPanel && !discussion.archived ? reply : undefined,
                 saveTemplate,
                 configureAgent,
                 changeDraft: discussion.archived
@@ -312,6 +324,8 @@ export function renderWorkspaceBody({
             discussion,
             member,
             run,
+            selectRecipient: reply,
+            runs: snapshot.agentRuns,
             authenticated: personal ? personalConnected : snapshot.connection.authenticated,
             requiresCopilot: personal || !usesCustomProvider,
             disconnectedAccount: view.disconnectedAccount,
@@ -349,7 +363,10 @@ export function renderWorkspaceBody({
             sending: sendingHere,
             composer,
             changeDraft: (content) => changeDraft(viewKey, content),
-            send,
+            send: (override) => {
+              if (view.detailId) closeDetail()
+              return send(override)
+            },
             createDiscussion,
             command,
             setEvidence: routeEvidence,

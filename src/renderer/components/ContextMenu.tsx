@@ -140,9 +140,10 @@ export function useAnchoredContextMenu<T extends { id: string }>({
     pendingContext.current?.abort()
     const fromKeyboard = event.clientX === 0 && event.clientY === 0
     const target = event.currentTarget
-    const anchor: OpenContextMenu<T>['anchor'] = fromKeyboard
-      ? { kind: 'element', element: target }
-      : { kind: 'point', x: event.clientX, y: event.clientY }
+    const anchor: OpenContextMenu<T>['anchor'] =
+      fromKeyboard || target.closest(':popover-open')
+        ? { kind: 'element', element: target }
+        : { kind: 'point', x: event.clientX, y: event.clientY }
     const scrollTop = scrollContainer?.current?.scrollTop ?? 0
     const open = (): void => {
       if (!target.isConnected || (scrollContainer?.current?.scrollTop ?? 0) !== scrollTop) return

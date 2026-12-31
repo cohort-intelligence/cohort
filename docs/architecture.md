@@ -203,7 +203,7 @@ controller or a captured mutable-state snapshot:
   resets the tier and omission preserves it unless the Provider or model changes.
   `propose_agent_template` records only a member ID in the discussion. The
   renderer resolves it against the current Team and opens the same editable
-  preview as the sidebar. Only an explicit user save writes a global template.
+  preview as the header roster. Only an explicit user save writes a global template.
   Assigning a capability beyond the Coordinator's own selection requires explicit
   confirmation through the existing approval broker, not enabling it for the
   Coordinator. Assignment never grants Tool execution permission. Target leases,
@@ -220,13 +220,13 @@ controller or a captured mutable-state snapshot:
   After a successful Coordinator create, the host records a typed timeline
   receipt with the saved member ID, instructions preview and capability
   names/status at creation. It is not a live readiness check or a delegation.
-  The renderer only switches Agent tabs on explicit navigation, using the saved
+  The receipt only changes the recipient on explicit navigation, using the saved
   ID and current Team membership.
   The validated `create-agent` desktop command uses the same capability checks,
   mode reset and optimistic single-member commit, but is a direct user action:
   it does not impersonate a Coordinator run or inherit its capability ceiling.
   Both quick-create entry points share a native dialog. Its private draft is
-  independent of Team/Agent editors; only a successful save adds a member tab.
+  independent of Team/Agent editors; only a successful save adds a roster entry.
   Existing dirty Team drafts remain retained and become stale rather than
   overwriting the newly saved member.
 - [Plugins](../src/main/workspace/workspace-plugins.ts) owns library import/check
@@ -238,8 +238,8 @@ controller or a captured mutable-state snapshot:
   Plugin library.
   The Coordinator's setup tool records a proposal in the conversation timeline
   without file or network I/O. Conversation review and credential repair share
-  a nonmodal surface above the composer, scoped to the current project,
-  discussion and Agent tab. Settings retains its separate modal flow.
+  a nonmodal surface above the composer, scoped to the current project and
+  discussion. Settings retains its separate modal flow.
   Conversation commands reuse the same import services and allow adjusting
   Tools, Skills, MCP services and Plugin updates while an Agent is running
   (new assignments take effect on the next invocation; revocations also block
@@ -350,7 +350,7 @@ root. [Repository identity](../src/main/projects/source-workspaces.ts) hashes th
 canonical Git common directory (or canonical non-Git directory), so all linked
 worktrees share one Team and session list without writing configuration to source.
 Renderer view state remembers discussion IDs per canonical directory within each
-project, independently of HEAD and the repository-wide Agent tab. A first visit
+project, independently of HEAD and the selected recipient. A first visit
 uses the project selection. Missing discussions fall back to the first active
 record or, if all are archived, the first history entry.
 [History storage](../src/main/workspace/store.ts) keeps the repository index,
@@ -426,7 +426,10 @@ instances; numbers appear only while a type has multiple tabs and never change
 the surviving tab ID, ordinal or shell. Preference restoration retains an active
 singleton when duplicates exist, otherwise the first, without merging terminals.
 The Workbench owns the auxiliary pane; its Git Diffs tool replaces the former
-Changes page. Full Agent edits live in Repository Settings.
+Changes page. The discussion header opens the Project Team roster. Member edits
+use a native side sheet over the mounted workspace or Repository Settings.
+Discussion drafts and direct chat history are shared across recipient changes;
+delegated runs remain accessible in member history.
 The retired Evidence UI and its unscoped file/diff bridge endpoints are removed;
 Files and Git Diffs use scoped Workbench operations. The
 [diff line renderer](../src/renderer/evidence/DiffLines.tsx) and unified-diff

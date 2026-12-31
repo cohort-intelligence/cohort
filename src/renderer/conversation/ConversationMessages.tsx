@@ -20,6 +20,8 @@ interface Props {
   rememberScroll(position: number): void
   openExternal(href: string): void
   openAgent(memberId: string): void
+  profile?(id: string): void
+  reply?(id: string): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   changeDraft?(content: string): void
@@ -40,6 +42,8 @@ export function renderConversationMessages({
   rememberScroll,
   openExternal,
   openAgent,
+  profile,
+  reply,
   saveTemplate,
   configureAgent,
   changeDraft,
@@ -99,6 +103,8 @@ export function renderConversationMessages({
           toolCatalog,
           openExternal,
           openAgent,
+          profile,
+          reply,
           saveTemplate,
           configureAgent,
           pluginCard,

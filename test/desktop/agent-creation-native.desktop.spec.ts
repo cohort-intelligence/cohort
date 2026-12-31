@@ -15,7 +15,7 @@ setupWorkspaceSuite()
 test('quick UI creation uses the native bridge and persists a single independent Agent without starting work', async () => {
   await page.bringToFront()
   const before = await page.evaluate(() => window.cohort.bootstrap())
-  await page.locator('.sidebar').getByRole('button', { name: 'New Agent', exact: true }).click()
+  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   await dialog
     .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -25,10 +25,7 @@ test('quick UI creation uses the native bridge and persists a single independent
     .fill('Inspect assigned work only after a direct request.')
   await dialog.getByRole('button', { name: 'Create Agent', exact: true }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('tab', { name: 'Native specialist', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(page.getByRole('button', { name: 'Project Team (2)' })).toBeVisible()
   const saved = await page.evaluate(() => window.cohort.bootstrap())
   const team = saved.projects[0]!.team
   expect(team.members.slice(0, -1)).toEqual(before.projects[0]!.team.members)
@@ -63,10 +60,8 @@ test('quick UI creation uses the native bridge and persists a single independent
   }
   expect((await new SettingsStore(data).repository(saved.activeProjectId!)).team).toEqual(team)
   await page.reload()
-  await expect(page.getByRole('tab', { name: 'Native specialist', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await page.getByRole('button', { name: 'Project Team (2)' }).click()
+  await expect(page.getByRole('tab', { name: 'Native specialist' })).toBeVisible()
 })
 
 test('equivalent MCP mappings remain assignable after reload while genuinely different definitions remain blocked', async () => {

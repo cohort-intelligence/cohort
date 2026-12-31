@@ -50,7 +50,10 @@ export function AgentCard({
   manageTeam,
   toolCatalog = [],
   section,
-}: AgentCardProps) {
+  summary,
+  cancel,
+  remove,
+}: AgentCardProps & { summary?: React.ReactNode; cancel?(): void; remove?(): void }) {
   const providers = useProviderProfiles()
   const { connections } = useProviderModels()
   const { saving, error } = draft
@@ -118,7 +121,7 @@ export function AgentCard({
       aria-label={section ? `Settings for ${member.name}` : 'Agent Card'}
     >
       <header className="agent-card-header">
-        <span className="eyebrow">{section ? 'Agent settings' : 'Active agent'}</span>
+        {section && <span className="eyebrow">Agent settings</span>}
         <h2>{member.name}</h2>
         {(!section || run) && (
           <p className="agent-run" role="status">
@@ -131,7 +134,7 @@ export function AgentCard({
       <div className="agent-card-body">
         {dirty && (
           <p className="draft-status" role="status">
-            Unsaved changes / kept while navigating. Save Agent to apply.
+            Unsaved changes. Save Agent to apply to all project discussions.
           </p>
         )}
         <div ref={feedback}>
@@ -147,10 +150,10 @@ export function AgentCard({
             </p>
           )}
         </div>
-        <fieldset className="agent-card-fields" disabled={saving}>
+        {summary && <div className="member-summary">{summary}</div>}
+        <fieldset className="agent-card-fields" disabled={saving || Boolean(run)}>
           {!section && (
             <MemberFields
-              card
               team={pluginTeam}
               member={profile}
               connection={connection}
@@ -166,20 +169,23 @@ export function AgentCard({
             />
           )}
           {(!section || section === 'plugins') && (
-            <AgentDraftCapabilities
-              projectId={project.id}
-              team={pluginTeam}
-              member={profile}
-              saveLabel="Save Agent"
-              blocked={saving || stale}
-              change={(team, member) =>
-                changeDraft((current) => ({
-                  ...current,
-                  value: { ...current.value, plugins: team.plugins, member },
-                  error: null,
-                }))
-              }
-            />
+            <details className="team-disclosure" open={Boolean(section)}>
+              <summary>Skills &amp; MCP · Add from library</summary>
+              <AgentDraftCapabilities
+                projectId={project.id}
+                team={pluginTeam}
+                member={profile}
+                saveLabel="Save Agent"
+                blocked={saving || stale}
+                change={(team, member) =>
+                  changeDraft((current) => ({
+                    ...current,
+                    value: { ...current.value, plugins: team.plugins, member },
+                    error: null,
+                  }))
+                }
+              />
+            </details>
           )}
           {(!section || section === 'tools') && (
             <AgentToolSelection
@@ -192,10 +198,11 @@ export function AgentCard({
         </fieldset>
       </div>
       <div className="actions agent-card-actions">
-        <button className="primary" disabled={saving || stale} onClick={() => void submit()}>
-          <Save size={14} />
-          {saving ? 'Saving...' : 'Save Agent'}
-        </button>
+        {remove && (
+          <button type="button" className="text-link danger" disabled={saving} onClick={remove}>
+            Remove Agent
+          </button>
+        )}
         {(dirty || stale) && (section !== 'runtime' || stale) && (
           <button
             disabled={saving}
@@ -207,6 +214,19 @@ export function AgentCard({
         <button disabled={saving} onClick={manageTeam}>
           <Settings2 size={14} />
           Manage Team
+        </button>
+        {cancel && (
+          <button disabled={saving} onClick={cancel}>
+            Cancel
+          </button>
+        )}
+        <button
+          className="primary"
+          disabled={saving || stale || Boolean(run)}
+          onClick={() => void submit()}
+        >
+          <Save size={14} />
+          {saving ? 'Saving...' : 'Save Agent'}
         </button>
       </div>
     </aside>

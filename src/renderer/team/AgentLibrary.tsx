@@ -354,7 +354,12 @@ export function AgentTemplatePicker({
   const dialog = useNativeDialog()
   const id = useId()
   return (
-    <dialog ref={dialog} className="modal agent-create-dialog" aria-labelledby={id} onClose={close}>
+    <dialog
+      ref={dialog}
+      className="modal agent-create-dialog team-drawer"
+      aria-labelledby={id}
+      onClose={close}
+    >
       <header className="agent-create-header">
         <h2 id={id}>From Agent Library</h2>
       </header>

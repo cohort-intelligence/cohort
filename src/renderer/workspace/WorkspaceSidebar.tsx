@@ -1,16 +1,8 @@
-import {
-  FolderOpen,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  Users,
-} from 'lucide-react'
-import { useLayoutEffect, useRef, type RefObject } from 'react'
-import type { Discussion, Project } from '../../shared/contracts'
+import { FolderOpen, MessageSquare, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import type { RefObject } from 'react'
+import type { AgentRun, Approval, Discussion, Project } from '../../shared/contracts'
 import { BrandMark } from '../components/BrandMark'
 import { isPersonal } from '../../shared/personal'
-import { SidebarAgentTeam, type AgentTeamNavigation } from './SidebarAgentTeam'
 import { SidebarDiscussions } from './SidebarDiscussions'
 
 interface Props {
@@ -22,7 +14,8 @@ interface Props {
   discussions: Discussion[]
   discussionId: string | undefined
   unreadByDiscussion?: Record<string, boolean>
-  agentTeam: AgentTeamNavigation
+  runs: AgentRun[] | undefined
+  approvals: Approval[]
   collapsed: boolean
   toggleCollapsed(): void
   pending: boolean
@@ -49,7 +42,8 @@ export function WorkspaceSidebar({
   discussions,
   discussionId,
   unreadByDiscussion = {},
-  agentTeam,
+  runs,
+  approvals,
   collapsed,
   toggleCollapsed,
   pending,
@@ -67,22 +61,11 @@ export function WorkspaceSidebar({
   updateVersion,
 }: Props) {
   const personal = isPersonal(project)
-  const hasTeam = Boolean(project && !personal && !projectHomeOpen)
   const settingsTitle = updateAvailable
     ? updateVersion
       ? `Settings — Update available (v${updateVersion.replace(/^v/i, '')})`
       : 'Settings — Update available'
     : 'Settings'
-  const activeAgent = project?.team.members.find((member) => member.id === agentTeam.memberId)
-  const teamSection = useRef<HTMLDivElement>(null)
-  const focusTeamOnExpand = useRef(false)
-  useLayoutEffect(() => {
-    if (collapsed || !focusTeamOnExpand.current) return
-    focusTeamOnExpand.current = false
-    teamSection.current
-      ?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
-      ?.focus()
-  }, [collapsed])
   const navigationMode = projectHomeOpen || !personal ? 'project' : 'instant'
   const enterInstant = (): void => {
     void selectPersonal()
@@ -137,35 +120,23 @@ export function WorkspaceSidebar({
     </nav>
   )
   const conversationNavigation = project && (
-    <>
-      <SidebarDiscussions
-        personal={personal}
-        discussions={discussions}
-        discussionId={discussionId}
-        unreadByDiscussion={unreadByDiscussion}
-        pending={pending}
-        settingsOpen={settingsOpen}
-        disabled={navigationDisabled}
-        hidden={projectHomeOpen}
-        createDiscussion={createDiscussion}
-        selectDiscussion={selectDiscussion}
-        rename={renameDiscussion}
-        archive={archiveDiscussion}
-        deleteDiscussion={deleteDiscussion}
-      />
-      {!personal && (
-        <div className="sidebar-project-team" ref={teamSection} hidden={settingsOpen}>
-          <SidebarAgentTeam
-            {...agentTeam}
-            project={project}
-            discussion={discussions.find((item) => item.id === discussionId)}
-            blocked={settingsDisabled}
-            disabled={navigationDisabled}
-            hidden={projectHomeOpen || settingsOpen}
-          />
-        </div>
-      )}
-    </>
+    <SidebarDiscussions
+      personal={personal}
+      runs={runs}
+      approvals={approvals}
+      discussions={discussions}
+      discussionId={discussionId}
+      unreadByDiscussion={unreadByDiscussion}
+      pending={pending}
+      settingsOpen={settingsOpen}
+      disabled={navigationDisabled}
+      hidden={projectHomeOpen}
+      createDiscussion={createDiscussion}
+      selectDiscussion={selectDiscussion}
+      rename={renameDiscussion}
+      archive={archiveDiscussion}
+      deleteDiscussion={deleteDiscussion}
+    />
   )
   const brand = (
     <div className={collapsed ? 'brand brand-collapsed' : 'brand'}>
@@ -199,25 +170,6 @@ export function WorkspaceSidebar({
           >
             <FolderOpen size={19} aria-hidden="true" />
           </button>
-          {hasTeam && !settingsOpen && (
-            <button
-              type="button"
-              className="icon-button sidebar-team-entry"
-              aria-label="Show Project Team"
-              title={
-                activeAgent
-                  ? `Show Project Team / ${activeAgent.name} selected`
-                  : 'Show Project Team'
-              }
-              disabled={navigationDisabled}
-              onClick={() => {
-                focusTeamOnExpand.current = true
-                toggleCollapsed()
-              }}
-            >
-              <Users size={18} aria-hidden="true" />
-            </button>
-          )}
           <footer className="sidebar-footer">
             <button
               type="button"
@@ -252,7 +204,7 @@ export function WorkspaceSidebar({
       <aside className="sidebar">
         <fieldset className="sidebar-content" disabled={navigationDisabled}>
           {modeTabs}
-          <div className={hasTeam ? 'project-navigation' : undefined} hidden={projectHomeOpen}>
+          <div className="discussion-navigation" hidden={projectHomeOpen}>
             {conversationNavigation}
           </div>
         </fieldset>

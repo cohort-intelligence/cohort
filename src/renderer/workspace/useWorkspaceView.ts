@@ -7,6 +7,7 @@ import { agentMessages, agentTabs, conversationKey, selectedDiscussion } from '.
 import { effectiveModel, effectiveProvider } from '../../shared/agent-settings'
 import { providerLabel, providerRuntime } from '../../shared/provider-runtime'
 import { isNativeAccountProvider } from '../../shared/model-provider'
+import { isPersonal } from '../../shared/personal'
 
 import { runtimeImageGuidance, resolveProvider } from '../providers/provider-settings'
 import { catalogModel, providerModelConnection } from '../../shared/model-connections'
@@ -17,6 +18,7 @@ export function useWorkspaceView(
   snapshot: WorkspaceSnapshot | null,
   project: Project | undefined,
   ui: WorkspaceView,
+  detail?: { discussionId: string; memberId: string },
 ) {
   const projectDiscussions =
     snapshot?.discussions.filter((item) => item.projectId === project?.id) ?? []
@@ -29,21 +31,45 @@ export function useWorkspaceView(
   const run = snapshot?.agentRuns?.find(
     (item) => item.projectId === project?.id && item.memberId === member?.id,
   )
-  const messages = useMemo(
-    () => (discussion && member ? agentMessages(discussion, member.id) : []),
-    [discussion, member?.id],
+  const detailId =
+    detail &&
+    detail.discussionId === discussion?.id &&
+    project?.team.members.some((m) => m.id === detail.memberId)
+      ? detail.memberId
+      : undefined
+  const internal = useMemo(
+    () =>
+      new Set(
+        snapshot?.executions
+          .filter((e) => e.discussionId === discussion?.id && e.phase !== 'discussion')
+          .map((e) => e.id),
+      ),
+    [snapshot?.executions, discussion?.id],
   )
+  const messages = useMemo(() => {
+    if (!discussion) return []
+    if (detailId) return agentMessages(discussion, detailId)
+    if (project && isPersonal(project)) return discussion.messages
+    return discussion.messages.filter(
+      (m) =>
+        !(m.runId && internal.has(m.runId)) &&
+        m.inputSource !== 'coordinator' &&
+        !(m.role === 'user' && m.memberId),
+    )
+  }, [discussion, internal, detailId, project])
   const viewKey =
-    project && discussion && member ? conversationKey(project.id, discussion.id, member.id) : ''
+    project && discussion
+      ? conversationKey(project.id, discussion.id, project.team.coordinatorId)
+      : ''
   const activities = useMemo(
     () =>
       snapshot?.activities.filter(
         (item) =>
           item.projectId === project?.id &&
           item.discussionId === discussion?.id &&
-          item.memberId === member?.id,
+          (detailId ? item.memberId === detailId : !item.runId || !internal.has(item.runId)),
       ) ?? [],
-    [snapshot?.activities, project?.id, discussion?.id, member?.id],
+    [snapshot?.activities, project?.id, discussion?.id, detailId, internal],
   )
   const draft = ui.drafts[viewKey] ?? ''
   const images = ui.imageDrafts?.[viewKey] ?? []
@@ -68,6 +94,7 @@ export function useWorkspaceView(
   )
   return {
     projectDiscussions,
+    detailId,
     discussion,
     tabs,
     member,

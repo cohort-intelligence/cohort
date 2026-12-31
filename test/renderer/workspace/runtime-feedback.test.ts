@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { memberFixture, projectFixture } from '../../support/renderer'
 import { agentRunSchema, type AgentRun, type Approval } from '../../../src/shared/contracts'
 import { ProjectActivity } from '../../../src/renderer/workspace/ProjectActivity'
+import { SidebarDiscussions } from '../../../src/renderer/workspace/SidebarDiscussions'
 import {
   approvalsForRun,
   approvalWaitingLabel,
@@ -29,6 +30,49 @@ const approval: Approval = {
 }
 
 describe('runtime feedback', () => {
+  it('scopes sidebar status to each discussion and prioritizes pending decisions over work', () => {
+    const render = (approvals: Approval[]) =>
+      renderToStaticMarkup(
+        createElement(SidebarDiscussions, {
+          personal: false,
+          discussions: [
+            {
+              id: run.discussionId,
+              projectId: run.projectId,
+              memberId: run.memberId,
+              title: 'Plan',
+              titleSource: 'user',
+              createdAt: 1,
+              updatedAt: 1,
+              archived: false,
+              contextFiles: [],
+              messages: [],
+              status: 'running',
+              error: null,
+            },
+          ],
+          discussionId: undefined,
+          unreadByDiscussion: { discussion: true },
+          runs: [run, { ...run, memberId: 'reviewer' }, { ...run, discussionId: 'other' }],
+          approvals,
+          pending: false,
+          settingsOpen: false,
+          disabled: false,
+          hidden: false,
+          createDiscussion: vi.fn(),
+          selectDiscussion: vi.fn(),
+          rename: vi.fn(),
+          archive: vi.fn(),
+          deleteDiscussion: vi.fn(),
+        }),
+      )
+    expect(render([{ ...approval, projectId: 'other' }])).toContain('2 working · Unread updates')
+    const waiting = render([approval])
+    expect(waiting).toContain('Awaiting permission · Unread updates')
+    expect(waiting).not.toContain('2 working')
+    expect(waiting).toContain('aria-describedby="discussion-status-discussion"')
+  })
+
   it('retains legacy and timed run schema compatibility', () => {
     expect(agentRunSchema.parse(run)).toEqual(run)
     expect(agentRunSchema.parse({ ...run, startedAt: 1_000, lastActivityAt: 2_000 })).toMatchObject(

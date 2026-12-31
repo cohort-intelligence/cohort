@@ -70,6 +70,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'implementation',
+      runId: 'implementation-run',
       role: 'assistant',
       memberId: 'implementer',
       recipientId: 'implementer',
@@ -80,6 +81,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'review',
+      runId: 'review-run',
       role: 'assistant',
       memberId: 'reviewer',
       recipientId: 'reviewer',
@@ -137,6 +139,15 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
   ]
   state.executions = [
+    ...['implementer', 'reviewer'].map((memberId, j) => ({
+      ...executionFixture(),
+      projectId: source.id,
+      discussionId: discussion.id,
+      memberId,
+      id: j ? 'review-run' : 'implementation-run',
+      phase: 'delegation' as const,
+      parentRunId: 'run',
+    })),
     {
       ...executionFixture(),
       projectId: source.id,
@@ -209,9 +220,8 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
 
     // Clicking the subagent call card jumps directly to Implementer's conversation.
     await callImplementer.click()
-    await expect(fixture.getByRole('tab', { name: 'Implementer', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    await expect(fixture.getByRole('button', { name: /Back to discussion/ })).toContainText(
+      'Implementer',
     )
     await expect(fixture.locator('.conversation .message')).toHaveCount(2)
     const assignment = fixture.locator('[data-timeline-id="assignment"]')
@@ -233,8 +243,9 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await fixture.keyboard.press('Escape')
     await expect(assignment.locator('.timeline-time')).toHaveCount(0)
 
-    // Reviewer tab shows only Reviewer's own message.
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+    // Each delegation opens its own member history without retargeting the draft.
+    await fixture.getByRole('button', { name: /Back to discussion/ }).click()
+    await callReviewer.click()
     await expect(fixture.locator('.conversation .message')).toHaveCount(1)
     await expect(fixture.locator('[data-timeline-id="review"]')).toHaveJSProperty(
       'tagName',
@@ -243,7 +254,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await expect(fixture.locator('.conversation')).not.toContainText('Updated feature.ts')
 
     // Return to Coordinator and verify Dark theme capture + Workbench tools.
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await fixture.getByRole('button', { name: /Back to discussion/ }).click()
     await expect(fixture.locator('.conversation .message')).toHaveCount(3)
     if (captureDir) {
       await setAppearance(fixture, 'dark')
@@ -421,9 +432,13 @@ test('peer advice shows a readable action and exposes a busy result in details',
   const fixture = await fixtureWindow(state)
   try {
     await setAppearance(fixture, 'light')
-    const row = fixture.locator('.tool-activity-entry')
-    await expect(row.locator('summary')).toContainText('Ask teammate')
+    const request = fixture.locator('.peer-request')
+    await expect(request.locator(':scope > summary')).toContainText('Implementer → Reviewer')
+    await expect(request.locator(':scope > summary')).toContainText('Busy · not queued')
     await captureStep(fixture, '01-peer-help.png')
+    await request.locator(':scope > summary').click()
+    const row = request.locator('.tool-activity-entry')
+    await expect(row.locator('summary')).toContainText('Ask teammate')
     await row.locator('summary').click()
     await expect(row).toContainText('busy')
     await setAppearance(fixture, 'dark')
@@ -594,6 +609,7 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
     {
       ...state.activities[0]!,
       id: 'other-agent-tool',
+      sequence: 18,
       memberId: 'reviewer',
       label: 'Reviewer inspection',
     },
@@ -616,6 +632,7 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
     'timeline-commentary',
     ...Array.from({ length: 12 }, (_, index) => `timeline-tool-${index}`),
     'timeline-answer',
+    'other-agent-tool',
     'timeline-follow-up',
   ]
   const fixture = await fixtureWindow(state)
@@ -626,8 +643,8 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
         .locator('[data-timeline-id]')
         .evaluateAll((entries) => entries.map((entry) => entry.getAttribute('data-timeline-id')))
     await expect.poll(ids).toEqual(expected)
-    await expect(timeline.locator('.activity-entry')).toHaveCount(12)
-    await expect(timeline).not.toContainText('Reviewer inspection')
+    await expect(timeline.locator('.activity-entry')).toHaveCount(13)
+    await expect(timeline.locator('[data-timeline-id=other-agent-tool]')).toHaveCount(1)
     await expect(timeline).not.toContainText('Unrelated topic tool')
     await expect(timeline).not.toContainText('Unrelated project tool')
     await expect(timeline.locator('time')).toHaveCount(0)
@@ -671,12 +688,9 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
       body: await fixture.screenshot({ path: test.info().outputPath('conversation-timeline.png') }),
       contentType: 'image/png',
     })
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
-    await expect(fixture.locator('[data-timeline-id="other-agent-tool"]')).toBeVisible()
-    await expect(fixture.locator('.conversation .activity-entry')).toHaveCount(1)
-    await expect(fixture.locator('.conversation-empty')).toHaveCount(0)
-    await expect(fixture.getByRole('group', { name: 'Starting prompts' })).toHaveCount(0)
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await fixture.locator('.recipient-trigger').click()
+    await fixture.getByRole('option', { name: /^Reviewer/ }).click()
+    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Reviewer')
     await expect.poll(ids).toEqual(expected)
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
   } finally {

@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, type Locator } from '@playwright/test'
 import type { Activity } from '../../src/shared/contracts'
 import { feedbackApproval, feedbackState, updateFeedback } from '../support/feedback'
@@ -36,9 +37,9 @@ test('bottom approval navigation preserves selection, answers and drafts across 
   await expect(queue.getByLabel('Request 3 of 4', { exact: true })).toBeVisible()
   await queue.getByRole('button', { name: 'Previous approval', exact: true }).press('ArrowLeft')
   await expect(answer).toHaveValue('Keep the local approach')
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await expect(answer).toHaveValue('Keep the local approach')
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
     'Keep my draft',
   )

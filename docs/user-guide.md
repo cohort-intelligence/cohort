@@ -131,7 +131,7 @@ Describe your goal in a discussion to the **Coordinator**:
 
 ### Creating and switching Agents
 
-- Click **+** in the sidebar's **Project Team** (or **New Agent** in
+- Click **+** beside **Project Team** in the discussion header (or **New Agent** in
   **Settings > Repository > Agent Team**) to add an Agent directly with its own
   name, instructions, runtime, and Skills/MCP selections.
 - In **Skills and MCP**, search by name and filter by type. **Select all**
@@ -143,9 +143,18 @@ Describe your goal in a discussion to the **Coordinator**:
 - Initial runtime values are copied once; each Agent's runtime and capability
   selections are saved independently rather than dynamically inherited from Team
   defaults.
-- Select any member in **Project Team** to talk to it directly inside the
-  current discussion. When a project has multiple Agents, **To:** in the
-  composer identifies the active recipient.
+- The sidebar tracks discussions, unread updates and work in progress. Direct
+  replies from different members share one timeline. Open a delegation card
+  to inspect the member's separate history, then choose **Back to discussion**.
+- Click the **Project Team** initials or a message author to inspect a member.
+  The side panel shows the Provider, derived Harness, model, instructions and
+  assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
+  update the member across the project. Running members are read-only.
+- Choose **To:**, type `@` and part of a member name or instruction, or click
+  **Reply**. Use the arrow keys and Enter or Tab to choose a single recipient.
+  Selection preserves the discussion draft and attachments. After an accepted
+  message the recipient returns to the Coordinator. This does not merge Agents'
+  private model sessions or grant new tool permissions.
 - Right-click an Agent (or discussion) or use its hover **...** menu to
   configure, rename, duplicate, archive, or delete it. Deleting a discussion
   permanently removes its saved session folder (history, attachments, tool

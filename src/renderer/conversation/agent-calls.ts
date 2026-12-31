@@ -87,5 +87,9 @@ export function parseAgentCallActivity(activity: Activity): ParsedAgentCall | nu
 }
 
 export function isAgentCallActivity(activity: Activity): boolean {
-  return parseAgentCallActivity(activity) !== null
+  return isPeerRequest(activity) || parseAgentCallActivity(activity) !== null
+}
+
+export function isPeerRequest(activity: Activity): boolean {
+  return activity.label === HOST_TOOL.askPeer || activity.label === `app/${HOST_TOOL.askPeer}`
 }

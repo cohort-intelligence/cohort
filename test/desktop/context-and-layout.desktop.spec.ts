@@ -1,3 +1,4 @@
+import { openRoster } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { openAgentSettings, openSettings, setAppearance } from '../support/settings'
 import { openWorkspaceTool, resizeWorkbench, setWorkspaceWidth } from '../support/workbench'
@@ -264,6 +265,7 @@ test('UX composer searches context and opens exact source files without changing
       fixture.getByRole('checkbox', { name: 'src/context-00.ts', exact: true }),
     ).toBeDisabled()
     await expect(fixture.locator('.context-file-list')).toContainText('Stop active discussion work')
+    await openRoster(fixture)
     await expect(fixture.getByRole('tab', { name: 'Coordinator', exact: true })).toContainText(
       'Responding',
     )

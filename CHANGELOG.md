@@ -12,6 +12,10 @@ and this project adheres to
 
 ### Added
 
+- Follow direct replies in one discussion, address a teammate with `@` or
+  **Reply**, and manage members, models, Skills and MCP from the header.
+- Agents can ask a teammate for read-only advice and try one other teammate
+  if the first is busy, without queuing or interrupting work.
 - Choose a longer context window per Agent in chat or Team settings for
   supported GitHub Copilot, Claude Code and Codex models. The Coordinator can
   also request long context for a teammate when needed.

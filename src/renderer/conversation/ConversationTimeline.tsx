@@ -13,7 +13,8 @@ import { ActivityGroup } from './ActivityGroup'
 import { ActivityItem } from './ActivityItem'
 import { AgentCallCard } from './AgentCallCard'
 import { AgentCreatedCard } from './AgentCreatedCard'
-import { parseAgentCallActivity } from './agent-calls'
+import { isPeerRequest, parseAgentCallActivity } from './agent-calls'
+import { parseToolPreview } from './tool-activity'
 import { activitySections, conversationSections, type ActivitySection } from './activity-groups'
 import { agentMessagePreview, describeTimelineMessage } from './agent-messages'
 import { isMessageVisible } from './message-visibility'
@@ -29,6 +30,8 @@ interface Props {
   toolCatalog?: readonly ToolCatalogEntry[]
   openExternal(href: string): void
   openAgent?(memberId: string): void
+  profile?(id: string): void
+  reply?(id: string): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   pluginCard?(activity: Activity): ReactNode
@@ -44,6 +47,8 @@ export function renderConversationTimeline({
   toolCatalog,
   openExternal,
   openAgent,
+  profile,
+  reply,
   saveTemplate,
   configureAgent,
   pluginCard,
@@ -97,7 +102,7 @@ export function renderConversationTimeline({
             key={entry.item.id}
             creation={agentCreation}
             member={project.team.members.find(({ id }) => id === agentCreation.memberId)}
-            openAgent={openAgent}
+            openAgent={reply ?? openAgent}
             configureAgent={configureAgent}
           />
         )
@@ -108,12 +113,46 @@ export function renderConversationTimeline({
             kind="updated"
             creation={agentUpdate}
             member={project.team.members.find(({ id }) => id === agentUpdate.memberId)}
-            openAgent={openAgent}
+            openAgent={reply ?? openAgent}
             configureAgent={configureAgent}
           />
         )
       if (pluginCard && (entry.item.pluginSetup || entry.item.mcpIssue))
         return pluginCard(entry.item)
+      if (isPeerRequest(entry.item)) {
+        const activity = entry.item
+        const args = parseToolPreview(activity.toolArguments)
+        const result = parseToolPreview(activity.toolResult)
+        const peer = project.team.members.find((m) => m.id === args?.memberId)
+        const status =
+          activity.status !== 'complete'
+            ? activity.status
+            : result?.status === 'busy'
+              ? 'Busy · not queued'
+              : result?.status === 'answered'
+                ? 'Replied'
+                : 'Complete'
+        return (
+          <details className="peer-request" key={activity.id} data-timeline-id={activity.id}>
+            <summary>
+              <strong>
+                {name(activity.memberId)} → {peer?.name ?? 'Teammate'}
+              </strong>
+              <span>{status}</span>
+              {typeof args?.question === 'string' && (
+                <small className="truncate">{args.question}</small>
+              )}
+            </summary>
+            {typeof args?.question === 'string' && <p>{args.question}</p>}
+            {typeof result?.guidance === 'string' && <p>{result.guidance}</p>}
+            <ActivityItem
+              activity={activity}
+              memberName={name(activity.memberId)}
+              projectPath={project.path}
+            />
+          </details>
+        )
+      }
       const agentCall = parseAgentCallActivity(entry.item)
       if (agentCall)
         return (
@@ -159,6 +198,16 @@ export function renderConversationTimeline({
         message={message}
         sending={sending}
         author={presentation.author}
+        profile={project.team.members.some((m) => m.id === message.memberId) ? profile : undefined}
+        reply={reply}
+        recipient={
+          message.role === 'user' &&
+          !presentation.agentToAgent &&
+          message.recipientId &&
+          message.recipientId !== project.team.coordinatorId
+            ? name(message.recipientId)
+            : undefined
+        }
         avatar={presentation.avatar}
         hideMeta={presentation.hideMeta}
         continuation={continuation}

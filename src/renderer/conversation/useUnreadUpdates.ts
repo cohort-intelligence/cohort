@@ -3,7 +3,6 @@ import { errorMessage, type WorkspaceSnapshot } from '../../shared/contracts'
 import { workspaceContexts } from '../../shared/personal'
 import {
   acknowledgeFeed,
-  acknowledgeVisibleFeed,
   discussionFeeds,
   isConversationAtLatest,
   observeDiscussionFeeds,
@@ -18,6 +17,7 @@ interface Options {
   snapshot: WorkspaceSnapshot | null
   initialReceipts: ReadReceipts
   viewKey: string
+  detailId?: string
   visible: boolean
   atLatest: boolean
   messageArea: RefObject<HTMLDivElement | null>
@@ -32,6 +32,7 @@ export function useUnreadUpdates({
   snapshot,
   initialReceipts,
   viewKey,
+  detailId,
   visible,
   atLatest,
   messageArea,
@@ -78,7 +79,15 @@ export function useUnreadUpdates({
       let next = observeUnreadFeeds(previous, feeds, baselineProjects)
       next = observeDiscussionFeeds(next, feeds)
       if (currentDiscussion && opened) next = acknowledgeFeed(next, currentDiscussion)
-      return current && reading ? acknowledgeVisibleFeed(next, current, feeds) : next
+      if (!current || !reading) return next
+      for (const feed of feeds)
+        if (
+          feed.projectId === current.projectId &&
+          feed.discussionId === current.discussionId &&
+          (!detailId || detailId === feed.memberId)
+        )
+          next = acknowledgeFeed(next, feed)
+      return next
     })
     if (snapshot)
       for (const project of workspaceContexts(snapshot)) knownProjects.current.add(project.id)
@@ -88,6 +97,7 @@ export function useUnreadUpdates({
     snapshot?.projects,
     snapshot?.personal,
     viewKey,
+    detailId,
     visible,
     atLatest,
     focused,
@@ -128,5 +138,13 @@ export function useUnreadUpdates({
     const count = counts[feed.key] ?? 0
     if (feed.discussionId === discussionId) byAgent[feed.memberId] = count
   }
-  return { current: counts[viewKey] ?? 0, byDiscussion, byAgent }
+  return {
+    current: !snapshot?.activeProjectId
+      ? (counts[viewKey] ?? 0)
+      : detailId
+        ? (byAgent[detailId] ?? 0)
+        : Object.values(byAgent).reduce((sum, n) => sum + n, 0),
+    byDiscussion,
+    byAgent,
+  }
 }

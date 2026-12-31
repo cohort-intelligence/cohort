@@ -1,3 +1,4 @@
+import { openRoster, chooseRecipient } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -540,7 +541,7 @@ test('new results follow the bottom but preserve earlier reading and count strea
   }
 })
 
-test('unread results stay isolated across Agents, topics, projects, hidden evidence and reloads', async () => {
+test('unread results combine direct replies but stay isolated across topics, projects and hidden evidence', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const topic = state.discussions[0]!
   topic.messages = readingHistory('coordinator')
@@ -553,7 +554,7 @@ test('unread results stay isolated across Agents, topics, projects, hidden evide
       element.scrollTop = 0
     })
     await expect(fixture.locator('.conversation-updates')).toBeVisible()
-    await reviewer.click()
+    await chooseRecipient(fixture, 'Reviewer')
     topic.messages.push(
       {
         id: 'unread-reviewer',
@@ -582,16 +583,17 @@ test('unread results stay isolated across Agents, topics, projects, hidden evide
     })
     state.discussions[2]!.messages[0]!.content = 'Updated Reviewer result in another project'
     await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
+    await openRoster(fixture)
     await expect(coordinator).toHaveAccessibleDescription('1 unread updates')
-    await expect(reviewer.locator('.unread-badge')).toHaveCount(0)
+    await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
     const otherTopic = fixture
       .getByRole('navigation', { name: 'Project discussions' })
       .getByRole('button', { name: 'Running UX topic', exact: true })
     await expect(otherTopic).toHaveAccessibleDescription('Unread updates')
-    await coordinator.click()
+    await chooseRecipient(fixture, 'Coordinator')
     await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(0)
     await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
-      '1 new update',
+      '2 new updates',
     )
     const settings = await openSettings(fixture)
     topic.messages.push({
@@ -604,12 +606,16 @@ test('unread results stay isolated across Agents, topics, projects, hidden evide
     })
     await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
     await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
+    await openRoster(fixture)
     await expect(coordinator).toHaveAccessibleDescription('2 unread updates')
+    await fixture.keyboard.press('Escape')
     await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
-      '2 new updates',
+      '3 new updates',
     )
     await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await openRoster(fixture)
     await expect(coordinator.locator('.unread-badge')).toHaveCount(0)
+    await fixture.keyboard.press('Escape')
     await openWorkspaceTool(fixture, 'Files')
     await fixture.getByRole('button', { name: 'Expand workspace tool', exact: true }).click()
     await expect(area).toBeHidden()
@@ -622,24 +628,19 @@ test('unread results stay isolated across Agents, topics, projects, hidden evide
       createdAt: Date.now() + 4,
     })
     await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
-    await expect(
-      fixture.getByRole('tab', { name: 'Coordinator', exact: true, includeHidden: true }),
-    ).toHaveAccessibleDescription('1 unread updates')
+    await expect(fixture.locator('.discussion-row.active .unread-dot')).toBeVisible()
     await fixture.getByRole('button', { name: 'Close Files tab', exact: true }).click()
     await expect(fixture.locator('.conversation-updates [role="status"]')).toHaveText(
       '1 new update',
     )
     await fixture.getByRole('button', { name: 'Jump to latest', exact: true }).click()
+    await openRoster(fixture)
     await expect(coordinator.locator('.unread-badge')).toHaveCount(0)
+    await fixture.keyboard.press('Escape')
     await fixture.reload()
     await expect(fixture.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     await expect(otherTopic).toHaveAccessibleDescription('Unread updates')
     await selectRecentProject(fixture, 'interaction-other')
-    await expect(fixture.locator('.conversation')).not.toContainText(
-      'Updated Reviewer result in another project',
-    )
-    await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
-    await reviewer.click()
     await expect(fixture.locator('.conversation')).toContainText(
       'Updated Reviewer result in another project',
     )
@@ -697,14 +698,16 @@ test('discussion unread dots clear on opening independently of Agent counts and 
     await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), state)
     await expect(targetTopic.locator('.unread-dot')).toBeVisible()
     await expect(targetTopic).toHaveAccessibleDescription('Unread updates')
-    await expect(targetTopic).toHaveText(topic.title)
+    await expect(targetTopic.locator('.truncate')).toHaveText(topic.title)
     await expect(targetTopic.locator('.unread-badge')).toHaveCount(0)
 
     await targetTopic.click()
     await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
     await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBe(0)
+    await openRoster(fixture)
     await expect(coordinator).toHaveAccessibleDescription('1 unread updates')
     await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
+    await fixture.keyboard.press('Escape')
     await currentTopic.click()
     await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
     await fixture.reload()
@@ -716,6 +719,7 @@ test('discussion unread dots clear on opening independently of Agent counts and 
     await expect(targetTopic.locator('.unread-dot')).toBeVisible()
     await targetTopic.click()
     await expect(targetTopic.locator('.unread-dot')).toHaveCount(0)
+    await openRoster(fixture)
     await expect(reviewer).toHaveAccessibleDescription('1 unread updates')
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
   } finally {
