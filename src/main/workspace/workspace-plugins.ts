@@ -357,8 +357,7 @@ export class WorkspacePlugins {
       this.pluginChecks.set(plugin.id, {
         id: plugin.id,
         status: pluginEnvironmentNames(plugin).length ? 'configuration-required' : 'unchecked',
-        message:
-          'Connection updated. Configure any required values and check the new connection before using it.',
+        message: '',
         tools: [],
       })
       if (followers.length) await this.host.persist()

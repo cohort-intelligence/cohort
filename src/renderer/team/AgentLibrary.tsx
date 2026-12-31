@@ -231,7 +231,9 @@ export function TemplateEditor({
       unavailable,
       status:
         unavailable ??
-        (check && check.status !== 'ready' && check.status !== 'unchecked' ? check.message : null),
+        (check && check.status !== 'ready' && check.status !== 'unchecked'
+          ? check.message || 'Needs configuration'
+          : null),
     }
   })
   const clear = (ids: string[]) => {

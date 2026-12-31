@@ -76,22 +76,24 @@
   min-width: 0;
 }
 .plugin-library-card {
-  padding: 8px 10px;
+  padding: 8px 12px;
   overflow-wrap: anywhere;
 }
 .plugin-preview-card {
   padding: 18px;
 }
 .plugin-library-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 110px;
+  gap: 3px;
 }
 .plugin-library-identity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  gap: 4px;
+  line-height: 1.25;
+  gap: 2px;
 }
 .plugin-library-heading {
   display: flex;
@@ -104,7 +106,6 @@
 }
 .plugin-library-heading h3 {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 .plugin-library-heading .plugin-status {
   flex-shrink: 0;
@@ -112,26 +113,30 @@
 }
 .plugin-library-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-.plugin-library-tag {
-  max-inline-size: 100%;
-  padding: 1px 6px;
   color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
   font-size: 11px;
-  overflow-wrap: anywhere;
+}
+.plugin-library-tag:last-child {
+  flex-shrink: 0;
+  max-inline-size: 75%;
+}
+.plugin-library-tag + .plugin-library-tag::before {
+  content: '·';
+  margin-inline: 6px;
 }
 .plugin-library-tag code {
   font-size: inherit;
 }
-.plugin-library-path {
-  flex: 1 1 7rem;
-  min-inline-size: 0;
+.plugin-library-source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
+}
+.plugin-library-path {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: inherit;
 }
 .plugin-status {
   margin-left: auto;
@@ -158,11 +163,47 @@
 .plugin-preview-card p {
   font-size: 12px;
 }
+.plugin-library-footer {
+  margin-block-start: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 4px;
+}
 .plugin-library-actions {
+  grid-area: 1 / 2;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 4px;
+}
+.plugin-library-configure {
+  align-self: start;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.popover-panel.plugin-library-menu {
+  padding: 4px;
+  position-area: block-end span-inline-start;
+}
+.plugin-library-menu > p {
+  max-inline-size: 18rem;
+  max-block-size: 8rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 6px 10px;
+  font-size: 12px;
+}
+.plugin-library-menu > button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+}
+.plugin-library-menu > button:hover:not(:disabled) {
+  background: var(--hover);
 }
 .plugin-library-actions > button {
   max-inline-size: 100%;
@@ -172,24 +213,19 @@
   white-space: normal;
 }
 .plugin-library-actions > .icon-button {
-  margin-inline-start: auto;
   padding-inline: 5px;
 }
 .plugin-library-feedback {
-  margin: 6px 0 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
-.plugin-check-success {
-  float: inline-end;
-  font-size: 11px;
-  margin-block-start: 6px;
-}
 .plugin-library-details {
+  grid-area: 1 / 1 / 2 / -1;
   font-size: 12px;
-  margin-block-start: 6px;
 }
 .plugin-library-details > summary {
   inline-size: fit-content;
+  line-height: 26px;
 }
 .plugin-library-detail-body {
   display: grid;

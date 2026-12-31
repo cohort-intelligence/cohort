@@ -42,7 +42,8 @@ cohort separates **library management**, **per-Agent assignment**, and
     configuration hash (no plaintext fallback). Changing a copied connection
     invalidates its saved credentials.
   - **Connect and check** (HTTP) or **Start and check** (stdio) discovers tools
-    without invoking them and closes the connection afterward.
+    without invoking them and closes the connection afterward. On a library card,
+    open **More actions** (⋯) to run the check.
 
 ### Disabling and removing assigned capabilities
 
@@ -62,7 +63,8 @@ pending approval. Previously read instructions and historical results remain.
 
 ### Updating and recovering
 
-- Open **Settings > Global > Skills & MCP** and choose **Update** or **Update all**
+- Open **Settings > Global > Skills & MCP** and choose **More actions** (⋯) >
+  **Update** on a card or **Update all** above the library
   to review version changes, file diffs, or connection updates before applying
   (Agent **Skills** tabs can also update library Skills).
 - Updating a Skill replaces only cohort's managed copy, never the original

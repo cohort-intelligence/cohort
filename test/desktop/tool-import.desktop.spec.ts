@@ -896,9 +896,15 @@ test('real desktop previews portable sources, imports immutable copies without s
   await expect(stat(started)).rejects.toMatchObject({ code: 'ENOENT' })
   await expect(stat(called)).rejects.toMatchObject({ code: 'ENOENT' })
   await settings
-    .getByRole('article', { name: 'Fixture source tools', exact: true })
-    .getByRole('button', { name: 'Start and check', exact: true })
+    .getByRole('button', { name: 'More actions for Fixture source tools', exact: true })
     .click()
+  const serverActions = page.getByRole('dialog', {
+    name: 'Actions for Fixture source tools',
+    exact: true,
+  })
+  await expect(serverActions.getByText(/Start and check executes/)).toBeVisible()
+  await expect(stat(started)).rejects.toMatchObject({ code: 'ENOENT' })
+  await serverActions.getByRole('button', { name: 'Start and check', exact: true }).click()
   await expect(
     settings
       .getByRole('article', { name: 'Fixture source tools', exact: true })

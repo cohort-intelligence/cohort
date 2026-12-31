@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { navigateTabs } from '../components/navigateTabs'
-import { Download, Plus, Puzzle, RefreshCw, Trash2, Wrench } from 'lucide-react'
+import { Download, Ellipsis, Plus, Puzzle, RefreshCw, Wrench } from 'lucide-react'
+import { Popover } from '../components/Popover'
 import type { WorkspaceSnapshot } from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
 import {
@@ -197,23 +198,33 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
               ? 'Imported'
               : statusLabels[result?.status ?? 'unchecked']
           const updateable = canUpdatePlugin(entry)
-          const type =
-            plugin.type === 'skill'
-              ? 'Skill'
-              : plugin.transport === 'http'
-                ? 'MCP / HTTP'
-                : 'MCP / Local'
+          const check = () =>
+            void execute(async () => {
+              await window.cohort.checkPlugin({ plugin })
+            })
+          const canCheckMcp = plugin.type === 'mcp' && plugin.enabled
+          const commandHint =
+            plugin.type === 'mcp' && plugin.transport === 'stdio'
+              ? `${id}-${plugin.id}-command`
+              : undefined
           const origins = source.importedFrom
-            ? [...new Set(source.importedFrom.origins.map((origin) => origin.label))]
-            : [
-                source.type === 'github'
-                  ? 'GitHub'
-                  : source.type === 'manual'
-                    ? 'Manual setup'
+            ? [
+                ...new Set(
+                  source.importedFrom.origins
+                    .filter((origin) => origin.toolId !== 'manual')
+                    .map((origin) => origin.label),
+                ),
+              ]
+            : source.type === 'manual'
+              ? []
+              : [
+                  source.type === 'github'
+                    ? 'GitHub'
                     : plugin.type === 'skill'
                       ? 'Local folder'
                       : 'Config import',
-              ]
+                ]
+          const version = pluginVersionLabel(entry)
           const toolCount = result?.tools.length ?? 0
           return (
             <article className="plugin-library-card" key={plugin.id} aria-label={plugin.name}>
@@ -225,7 +236,9 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                     ) : (
                       <Wrench size={16} aria-hidden="true" />
                     )}
-                    <h3>{plugin.name}</h3>
+                    <h3 className="truncate" title={plugin.name}>
+                      {plugin.name}
+                    </h3>
                     <span
                       className={`plugin-status ${plugin.enabled && (result?.status === 'ready' || skillReady) ? 'ready' : ''}`}
                       role="status"
@@ -242,137 +255,187 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                     </span>
                   )}
                   <div className="plugin-library-meta">
-                    <span className="plugin-library-tag">{type}</span>
-                    {origins.map((origin) => (
-                      <span className="plugin-library-tag" key={origin}>
-                        {origin}
+                    {plugin.type === 'mcp' && (
+                      <span className="plugin-library-tag">
+                        {plugin.transport === 'http' ? 'HTTP' : 'Local'}
                       </span>
-                    ))}
-                    <span className="plugin-library-tag">
-                      Version <code title={source.revision}>{pluginVersionLabel(entry)}</code>
+                    )}
+                    {origins.length > 0 && (
+                      <span className="plugin-library-tag truncate" title={origins.join(' · ')}>
+                        {origins.join(' · ')}
+                      </span>
+                    )}
+                    <span className="plugin-library-tag truncate" title={version}>
+                      {version === 'Unversioned' ? (
+                        version
+                      ) : (
+                        <>
+                          Version <code title={source.revision ?? version}>{version}</code>
+                        </>
+                      )}
                     </span>
-                    <code className="muted truncate plugin-library-path" title={source.location}>
+                  </div>
+                  <div className="muted plugin-library-source">
+                    <code className="truncate plugin-library-path" title={source.location}>
                       <bdi dir="ltr">{sourceLabel(source, sourceRoots)}</bdi>
                     </code>
+                    {plugin.type === 'mcp' && result?.status === 'ready' && (
+                      <span role="status">Connected · No tools called</span>
+                    )}
                   </div>
                 </header>
-                <div className="plugin-library-actions">
+                {result?.message && result.status !== 'ready' && (
+                  <p className="warning plugin-library-feedback" role="status">
+                    {result.message}
+                  </p>
+                )}
+                {plugin.type === 'mcp' && pluginEnvironmentNames(plugin).length > 0 && (
                   <button
-                    type="button"
-                    aria-label={`Update ${plugin.name}`}
-                    disabled={busy || !updateable}
-                    title={
-                      updateable
-                        ? undefined
-                        : 'No update source. Local package upgrades are not run.'
-                    }
-                    onClick={(event) => actions.update(plugin.id, event.currentTarget)}
-                  >
-                    Update
-                  </button>
-                  <button
-                    disabled={busy || !plugin.enabled}
-                    onClick={() =>
-                      void execute(async () => {
-                        await window.cohort.checkPlugin({ plugin })
-                      })
-                    }
-                  >
-                    {plugin.type === 'skill'
-                      ? 'Check files'
-                      : plugin.transport === 'http'
-                        ? 'Connect and check'
-                        : 'Start and check'}
-                  </button>
-                  {plugin.type === 'mcp' && pluginEnvironmentNames(plugin).length > 0 && (
-                    <button disabled={busy} onClick={() => configure(plugin)}>
-                      Configure credentials
-                    </button>
-                  )}
-                  <button
-                    type="button"
+                    className="plugin-library-configure"
                     disabled={busy}
-                    aria-label={`${plugin.enabled ? 'Disable' : 'Enable'} ${plugin.name} globally`}
-                    onClick={() =>
-                      void execute(async () => {
-                        updateSnapshot(
-                          await window.cohort.command({
-                            type: COMMAND.setLibraryPluginEnabled,
-                            id: plugin.id,
-                            enabled: !plugin.enabled,
-                          }),
-                        )
-                      })
-                    }
+                    onClick={() => configure(plugin)}
                   >
-                    {plugin.enabled ? 'Disable' : 'Enable'}
+                    Configure credentials
                   </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`Remove ${plugin.name} from library`}
-                    disabled={busy}
-                    title="Remove from library"
-                    onClick={() => setRemoving(plugin.id)}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
+                )}
+                <div className="plugin-library-footer">
+                  <details className="plugin-library-details">
+                    <summary>
+                      Details
+                      {toolCount > 0 && ` (${toolCount} ${toolCount === 1 ? 'tool' : 'tools'})`}
+                    </summary>
+                    <div className="muted plugin-library-detail-body">
+                      <p>
+                        Source: <code>{source.location}</code>
+                      </p>
+                      {source.subdirectory && (
+                        <p>
+                          Folder: <code>{source.subdirectory}</code>
+                        </p>
+                      )}
+                      {plugin.type === 'skill' && (
+                        <p>
+                          Installed files:{' '}
+                          <code title={plugin.directory}>
+                            {shortLocalPath(plugin.directory, [dataRoot])}
+                          </code>
+                        </p>
+                      )}
+                      {plugin.type === 'mcp' && plugin.cwd && (
+                        <p>
+                          Working directory: <code>{plugin.cwd}</code>
+                        </p>
+                      )}
+                      {result?.status === 'ready' && <p>{result.message}</p>}
+                      {result && toolCount > 0 && (
+                        <ul>
+                          {result.tools.map((tool) => (
+                            <li key={tool.id}>
+                              <strong>{tool.name}</strong> {tool.description}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </details>
+                  <div className="plugin-library-actions">
+                    {plugin.type === 'skill' && (
+                      <button disabled={busy || !plugin.enabled} onClick={check}>
+                        Check files
+                      </button>
+                    )}
+                    <Popover
+                      label={`Actions for ${plugin.name}`}
+                      className="plugin-library-menu"
+                      trigger={<Ellipsis size={16} aria-hidden="true" />}
+                      triggerProps={{
+                        className: 'icon-button',
+                        'aria-label': `More actions for ${plugin.name}`,
+                        title: 'More actions',
+                        disabled: busy,
+                      }}
+                    >
+                      {({ close }) => (
+                        <>
+                          {plugin.type === 'mcp' && (
+                            <>
+                              {plugin.transport === 'stdio' && (
+                                <p id={commandHint}>
+                                  Start and check executes{' '}
+                                  <code>{JSON.stringify([plugin.command, ...plugin.args])}</code> on
+                                  this device; tools are not called.
+                                </p>
+                              )}
+                              <button
+                                type="button"
+                                autoFocus={canCheckMcp}
+                                disabled={busy || !plugin.enabled}
+                                aria-describedby={commandHint}
+                                onClick={() => {
+                                  close()
+                                  check()
+                                }}
+                              >
+                                {plugin.transport === 'http'
+                                  ? 'Connect and check'
+                                  : 'Start and check'}
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            autoFocus={!canCheckMcp && updateable}
+                            aria-label={`Update ${plugin.name}`}
+                            disabled={busy || !updateable}
+                            title={
+                              updateable
+                                ? undefined
+                                : 'No update source. Local package upgrades are not run.'
+                            }
+                            onClick={() => {
+                              close()
+                              actions.update(plugin.id)
+                            }}
+                          >
+                            Update
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            autoFocus={!canCheckMcp && !updateable}
+                            aria-label={`${plugin.enabled ? 'Disable' : 'Enable'} ${plugin.name} globally`}
+                            onClick={() => {
+                              close()
+                              void execute(async () => {
+                                updateSnapshot(
+                                  await window.cohort.command({
+                                    type: COMMAND.setLibraryPluginEnabled,
+                                    id: plugin.id,
+                                    enabled: !plugin.enabled,
+                                  }),
+                                )
+                              })
+                            }}
+                          >
+                            {plugin.enabled ? 'Disable' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${plugin.name} from library`}
+                            disabled={busy}
+                            onClick={() => {
+                              close()
+                              setRemoving(plugin.id)
+                            }}
+                          >
+                            Remove from library
+                          </button>
+                        </>
+                      )}
+                    </Popover>
+                  </div>
                 </div>
               </div>
-              {result && result.status !== 'ready' && (
-                <p className="warning plugin-library-feedback" role="status">
-                  {result.message}
-                </p>
-              )}
-              {plugin.type === 'mcp' && plugin.transport === 'stdio' && (
-                <p className="muted plugin-library-feedback">
-                  Start and check executes{' '}
-                  <code>{JSON.stringify([plugin.command, ...plugin.args])}</code> on this device;
-                  tools are not called.
-                </p>
-              )}
-              {plugin.type === 'mcp' && result?.status === 'ready' && (
-                <span role="status" className="muted plugin-check-success">
-                  Connected · No tools called
-                </span>
-              )}
-              <details className="plugin-library-details">
-                <summary>
-                  Details{toolCount > 0 && ` (${toolCount} ${toolCount === 1 ? 'tool' : 'tools'})`}
-                </summary>
-                <div className="muted plugin-library-detail-body">
-                  <p>
-                    Source: <code>{source.location}</code>
-                  </p>
-                  {source.subdirectory && (
-                    <p>
-                      Folder: <code>{source.subdirectory}</code>
-                    </p>
-                  )}
-                  {plugin.type === 'skill' && (
-                    <p>
-                      Installed files:{' '}
-                      <code title={plugin.directory}>
-                        {shortLocalPath(plugin.directory, [dataRoot])}
-                      </code>
-                    </p>
-                  )}
-                  {plugin.type === 'mcp' && plugin.cwd && (
-                    <p>
-                      Working directory: <code>{plugin.cwd}</code>
-                    </p>
-                  )}
-                  {result?.status === 'ready' && <p>{result.message}</p>}
-                  {result && toolCount > 0 && (
-                    <ul>
-                      {result.tools.map((tool) => (
-                        <li key={tool.id}>
-                          <strong>{tool.name}</strong> {tool.description}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </details>
               {editing === plugin.id && plugin.type === 'mcp' && (
                 <fieldset
                   ref={focusEditor}
