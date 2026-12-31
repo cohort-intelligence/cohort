@@ -21,6 +21,12 @@ import { isPersonal, normalizePersonalTeam } from '../../../shared/personal'
 function authorizedHostTool(context: RunContext, name: string): boolean {
   if (isPersonal(context.project)) return false
   if (context.coordination) return READ_ONLY_GUIDANCE_TOOLS.includes(name)
+  if (name === HOST_TOOL.askPeer)
+    return (
+      context.member.id !== context.project.team.coordinatorId &&
+      (context.purpose === AGENT_RUN_PHASE.discussion ||
+        context.purpose === AGENT_RUN_PHASE.delegation)
+    )
   if (
     [
       HOST_TOOL.callAgent,

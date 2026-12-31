@@ -20,6 +20,7 @@ export const READ_ONLY_HOST_TOOLS: readonly string[] = [
   HOST_TOOL.updateAgent,
   HOST_TOOL.removeAgent,
   HOST_TOOL.proposePluginSetup,
+  HOST_TOOL.askPeer,
   HOST_TOOL.escalateToCoordinator,
   HOST_TOOL.callAgent,
   HOST_TOOL.teamMeeting,

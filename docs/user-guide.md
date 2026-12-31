@@ -115,6 +115,15 @@ Describe your goal in a discussion to the **Coordinator**:
   - `team_meeting` — gathers focused perspectives without editing files.
   - `call_agent` — delegates concrete implementation, investigation, or
     cross-model review.
+- A member responding directly or working on a delegation can use `ask_peer`
+  for one read-only consultation per invocation. The tool lists other non-Coordinator
+  members and their availability at the start of the run. It checks again on each
+  request: a teammate busy anywhere in the project returns `busy` immediately,
+  without interruption or queuing. Only after a first `busy` response may the
+  requester try one different qualified teammate. There is no automatic rerouting.
+  If nobody suitable is available, the requester should flag missing evidence,
+  continue independent work and report blockers to the Coordinator. Helpers and
+  meeting participants cannot start further consultations.
 - Members edit the selected workspace directly; there is no hidden Task
   pipeline or mandatory patch-apply gate. Same-directory writable invocations
   are serialized, while separate directories can run independently.

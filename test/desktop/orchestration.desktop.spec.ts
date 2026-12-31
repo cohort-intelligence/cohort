@@ -396,6 +396,43 @@ test('Team tool summaries keep technical IDs in expanded details', async () => {
   }
 })
 
+test('peer advice shows a readable action and exposes a busy result in details', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.memberId = 'implementer'
+  topic.title = 'Check the retry policy'
+  topic.messages = []
+  state.activities = [
+    {
+      id: 'peer-help',
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      runId: null,
+      memberId: topic.memberId,
+      kind: 'tool',
+      label: 'app/ask_peer',
+      detail: '',
+      toolArguments: JSON.stringify({ memberId: 'reviewer', question: 'Is retrying safe?' }),
+      toolResult: JSON.stringify({ status: 'busy', memberId: 'reviewer' }),
+      status: 'complete',
+      createdAt: 1,
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const row = fixture.locator('.tool-activity-entry')
+    await expect(row.locator('summary')).toContainText('Ask teammate')
+    await captureStep(fixture, '01-peer-help.png')
+    await row.locator('summary').click()
+    await expect(row).toContainText('busy')
+    await setAppearance(fixture, 'dark')
+    await captureStep(fixture, '02-peer-busy.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('conversation tool details track a call from arguments to result', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const topic = state.discussions[0]!

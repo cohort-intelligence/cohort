@@ -282,6 +282,7 @@ const rules: Readonly<Record<string, ToolRule> & Record<RequiredToolId, ToolRule
   'app/propose_plugin_setup': { icon: 'tool', action: 'Propose plugin setup' },
   'app/call_agent': { icon: 'tool', action: 'Call Agent' },
   'app/team_meeting': { icon: 'tool', action: 'Hold team meeting' },
+  'app/ask_peer': { icon: 'tool', action: 'Ask teammate' },
   'app/escalate_to_coordinator': { icon: 'tool', action: 'Escalate to Coordinator' },
   'builtin/session_file_list': {
     ...listDirectory,

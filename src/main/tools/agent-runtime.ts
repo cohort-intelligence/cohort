@@ -162,6 +162,7 @@ export class ToolAgentRuntime implements AgentRuntime {
           HOST_TOOL.removeAgent,
           HOST_TOOL.proposePluginSetup,
           HOST_TOOL.nameDiscussion,
+          HOST_TOOL.askPeer,
           HOST_TOOL.escalateToCoordinator,
         ].some((name) => name === tool.name)
         return [

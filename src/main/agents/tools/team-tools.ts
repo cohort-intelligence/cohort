@@ -24,6 +24,7 @@ import {
   updateAgentParameters,
   removeAgentParameters,
   escalationParameters,
+  peerParameters,
 } from './parameters'
 
 export function createTeamTools(
@@ -242,7 +243,12 @@ export function createEscalationTools(
   guarded: ToolGuard,
 ): HarnessTools {
   const { operation, context } = run
-  return [
+  const peers = context.project.team.members
+    .filter(({ id }) => id !== context.member.id && id !== context.project.team.coordinatorId)
+    .map(({ id, name }) => ({ id, name, busy: collaborators.isPeerBusy(id) }))
+  let busyPeer: string | undefined
+  let closed = false
+  const tools = [
     defineTool(HOST_TOOL.escalateToCoordinator, {
       description:
         'Report an unresolved blocker, attempted actions and current state to the Coordinator. Never bypass tool denials.',
@@ -260,4 +266,32 @@ export function createEscalationTools(
         }),
     }),
   ]
+  if (peers.length && (context.purpose === 'discussion' || context.purpose === 'delegation'))
+    tools.push(
+      defineTool(HOST_TOOL.askPeer, {
+        description: `Ask one available teammate for read-only advice, not execution. Availability is rechecked on each call. Only if the first call returns busy may you try one different qualified teammate. Nothing is queued. If no suitable peer is available, state what remains unknown, continue independent work and escalate blockers to the Coordinator rather than guessing. Never bypass denials. Teammates at run start: ${JSON.stringify(peers)}`,
+        parameters: peerParameters,
+        handler: (args) =>
+          guarded('Ask teammate', async () => {
+            const { memberId, question } = peerParameters.parse(args)
+            if (!peers.some((peer) => peer.id === memberId))
+              throw new Error('Select a different non-Coordinator teammate.')
+            if (closed)
+              throw new Error(
+                'Only one peer consultation is allowed per run, with at most two attempts.',
+              )
+            if (memberId === busyPeer)
+              throw new Error('Choose a different teammate instead of retrying the busy one.')
+            // Close before awaiting so parallel calls cannot start a second consultation.
+            closed = true
+            const result = await collaborators.askPeer(run, memberId, question)
+            if (result.status === 'busy' && busyPeer === undefined) {
+              busyPeer = memberId
+              closed = false
+            }
+            return result
+          }),
+      }),
+    )
+  return tools
 }

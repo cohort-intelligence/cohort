@@ -96,6 +96,15 @@ export interface HostToolCollaborators {
     reason: string,
   ): Promise<AgentRemovalResult>
   proposePluginSetup?(scope: HostToolScope, proposal: PluginProposal): Promise<{ draftId: string }>
+  isPeerBusy(memberId: string): boolean
+  askPeer(
+    run: HostToolRun,
+    memberId: string,
+    question: string,
+  ): Promise<
+    | { status: 'busy'; memberId: string }
+    | { status: 'answered'; memberId: string; guidance: string }
+  >
   coordinate(operation: Operation, member: TeamMember, report: string): Promise<string>
   validateSource?(): Promise<void>
 }
