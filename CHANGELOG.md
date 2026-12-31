@@ -37,6 +37,9 @@ and this project adheres to
 
 ### Changed
 
+- Scan Skills and MCP servers in compact global library cards. Open **More
+  actions** (⋯) to check an MCP connection, update, disable, enable or remove
+  an item. **Details** stays alongside the menu.
 - Define Agents by their instructions and capabilities instead of selecting
   a role. Existing Teams keep their designated Coordinator.
 - Chat history shows readable actions such as **Update Agent** instead of

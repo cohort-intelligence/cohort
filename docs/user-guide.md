@@ -389,7 +389,10 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
 - **Global > Skills & MCP:** Choose **Skills** to add or review Skills, or
   **MCP Servers** to add tools, configure credentials and check connections.
   **Manage library** in chat opens the tab matching the Agent's Skills or Tools
-  menu. **Import from tools** and **Update all** cover the whole library. Use
+  menu. On a library card, open **More actions** (⋯) to update, disable, enable
+  or remove that item. For MCP servers, the same menu offers **Connect and check**
+  (HTTP) or **Start and check** (local command). **Import from tools** and
+  **Update all** cover the whole library. Use
   the name search and source or status filters to narrow results, then choose
   **View selected** to review selections across filters before importing.
   From **Add Skill** or **Add tools**, imports are limited to that type.

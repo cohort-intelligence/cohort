@@ -15,6 +15,14 @@ import { IPC } from '../../src/shared/ipc'
 
 const execute = promisify(execFile)
 
+async function openCardActions(card: Locator) {
+  const name = await card.getAttribute('aria-label')
+  await card.getByRole('button', { name: `More actions for ${name}`, exact: true }).click()
+  const menu = card.page().getByRole('dialog', { name: `Actions for ${name}`, exact: true })
+  await expect(menu).toBeVisible()
+  return menu
+}
+
 test('real desktop reflows the compact Plugin grid and keeps MCP updates in the library', async ({
   application,
   directory,
@@ -197,6 +205,10 @@ test('real desktop reflows the compact Plugin grid and keeps MCP updates in the 
       const name = await card.getAttribute('aria-label')
       expect(height, `${name} at ${width}px wide`).toBeLessThanOrEqual(maxHeight)
       expect(fits).toBe(true)
+      const details = (await card.locator('summary').boundingBox())!
+      const more = (await card.getByRole('button', { name: /More actions for/ }).boundingBox())!
+      expect(details.x + details.width).toBeLessThan(more.x)
+      expect(Math.abs(details.y + details.height / 2 - (more.y + more.height / 2))).toBeLessThan(3)
       await expect(card.getByText('Referenced by Team definitions:')).toHaveCount(0)
     }
     await expect(skillTab).toHaveAttribute('aria-selected', 'true')
@@ -216,16 +228,32 @@ test('real desktop reflows the compact Plugin grid and keeps MCP updates in the 
     await expect(serverTab).toBeFocused()
     await expect(skillCard).toHaveCount(0)
     await expect(settings.getByRole('button', { name: 'Add Skill' })).toHaveCount(0)
-    await serviceCard.getByRole('button', { name: 'Connect and check' }).click()
+    await expect(serviceCard.getByRole('button', { name: 'Connect and check' })).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('01-mcp-cards.png') })
+    const httpMenu = await openCardActions(serviceCard)
+    const connect = httpMenu.getByRole('button', { name: 'Connect and check' })
+    await expect(connect).toBeFocused()
+    await page.screenshot({ path: testInfo.outputPath('02-http-menu.png') })
+    await connect.click()
+    await expect(httpMenu).toBeHidden()
     await expect(serviceCard.getByText('Version 1.4.0', { exact: true })).toBeVisible()
     await expect(cards).toHaveCount(2)
     await expect.poll(columns).toBe(2)
     await assertCompact(serviceCard, 148)
     await expect(serviceCard.getByText(join('.tools', 'mcp.json'), { exact: true })).toBeVisible()
-    await expect(serviceCard.getByText('Manual sources', { exact: true })).toBeVisible()
-    await expect(
-      settings.getByRole('button', { name: 'Update Standalone local tools' }),
-    ).toBeDisabled()
+    await expect(serviceCard.getByText('Manual sources', { exact: true })).toHaveCount(0)
+    const standalone = settings.getByRole('article', { name: 'Standalone local tools' })
+    await expect(standalone.getByText('Manual setup', { exact: true })).toHaveCount(0)
+    for (const card of [serviceCard, standalone]) {
+      const tile = (await card.boundingBox())!
+      expect(tile.height).toBeCloseTo(skillTile.height, 0)
+      expect(tile.width).toBeCloseTo(skillTile.width, 0)
+    }
+    const menu = await openCardActions(standalone)
+    await expect(menu.getByRole('button', { name: 'Update Standalone local tools' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(standalone.getByRole('button', { name: /More actions/ })).toBeFocused()
     const details = serviceCard.getByText('Details (1 tool)', { exact: true })
     const fullSource = serviceCard.getByText(configPath, { exact: true })
     const tool = serviceCard.getByText('find_release', { exact: true })
@@ -346,13 +374,14 @@ test('real desktop reflows the compact Plugin grid and keeps MCP updates in the 
     await expect(tools.getByRole('button', { name: 'Add tools', exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('09-chat-tools-narrow-light.png') })
     await tools.getByRole('button', { name: 'Manage library', exact: true }).click()
-    const fromSettings = serviceCard.getByRole('button', {
-      name: 'Update Release notes',
-      exact: true,
-    })
+    const fromSettings = serviceCard.getByRole('button', { name: 'More actions for Release notes' })
     await expect(fromSettings).toBeInViewport()
     await page.screenshot({ path: testInfo.outputPath('10-library-from-tools-narrow-light.png') })
-    await fromSettings.click()
+    await fromSettings.press('Enter')
+    const update = page.getByRole('button', { name: 'Update Release notes', exact: true })
+    await expect(update).toBeInViewport()
+    await page.screenshot({ path: testInfo.outputPath('10-library-menu-light.png') })
+    await update.click()
     const connection = page.getByRole('dialog', { name: 'Update Release notes', exact: true })
     const change = connection.getByRole('button', { name: 'Apply connection change', exact: true })
     await expect(change).toBeInViewport()
@@ -365,9 +394,17 @@ test('real desktop reflows the compact Plugin grid and keeps MCP updates in the 
     await page.screenshot({ path: testInfo.outputPath('12-connection-result-narrow-light.png') })
     await connection.getByRole('button', { name: 'Done', exact: true }).click()
     await expect(fromSettings).toBeFocused()
-    await expect(serviceCard.getByRole('button', { name: 'Start and check' })).toBeVisible()
+    await expect(serviceCard.locator('.warning')).toHaveCount(0)
+    await expect(serviceCard.getByText(/Start and check/)).toHaveCount(0)
     await serviceCard.scrollIntoViewIfNeeded()
     await page.screenshot({ path: testInfo.outputPath('13-library-after-update-narrow-light.png') })
+    const localMenu = await openCardActions(serviceCard)
+    await expect(
+      localMenu.getByRole('button', { name: 'Start and check' }),
+    ).toHaveAccessibleDescription(/cohort-fixture-must-not-start/)
+    await page.screenshot({ path: testInfo.outputPath('14-local-menu-light.png') })
+    await page.keyboard.press('Escape')
+    await expect(localMenu).toBeHidden()
     await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
     await expect(selection).toBeChecked()
     await expect(tools.getByRole('button', { name: /^Update\b/ })).toHaveCount(0)
@@ -465,9 +502,12 @@ test('real desktop manages the library separately from Agent selection and check
   await options.getByRole('button', { name: 'Manage library', exact: true }).click()
   const skillCard = settings.getByRole('article', { name: 'desktop-skill', exact: true })
   await expect(skillCard.getByText('skill-source', { exact: true })).toBeVisible()
+  const actions = await openCardActions(skillCard)
   await expect(
-    skillCard.getByRole('button', { name: 'Remove desktop-skill from library', exact: true }),
+    actions.getByRole('button', { name: 'Remove desktop-skill from library' }),
   ).toBeEnabled()
+  await skillCard.getByRole('heading').click()
+  await expect(actions).toBeHidden()
   await expect(settings.getByRole('button', { name: /Enable(d)? for/ })).toHaveCount(0)
   expect(
     (await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.team.members.map(
@@ -596,26 +636,33 @@ test('real desktop manages the library separately from Agent selection and check
   await expect(
     skillCard.getByText(/^Referenced by Team definitions: plugin-project\./),
   ).toHaveCount(0)
+  await openCardActions(skillCard)
   await expect(
-    skillCard.getByRole('button', { name: 'Remove desktop-skill from library', exact: true }),
+    actions.getByRole('button', { name: 'Remove desktop-skill from library' }),
   ).toBeEnabled()
-  await skillCard.getByRole('button', { name: 'Disable desktop-skill globally' }).click()
+  await page.screenshot({ path: testInfo.outputPath('00-skill-actions.png') })
+  await actions.getByRole('button', { name: 'Disable desktop-skill globally' }).click()
+  await expect(actions).toBeHidden()
   await expect(skillCard.getByText('Disabled', { exact: true })).toBeVisible()
+  await expect(skillCard.getByRole('button', { name: 'Check files' })).toBeDisabled()
   await page.screenshot({ path: testInfo.outputPath('01-disabled.png') })
-  await skillCard.getByRole('button', { name: 'Enable desktop-skill globally' }).click()
-  await skillCard.getByRole('button', { name: 'Remove desktop-skill from library' }).click()
+  await openCardActions(skillCard)
+  await actions.getByRole('button', { name: 'Enable desktop-skill globally' }).click()
+  await expect(skillCard.getByRole('button', { name: 'Check files' })).toBeEnabled()
+  await openCardActions(skillCard)
+  await actions.getByRole('button', { name: 'Remove desktop-skill from library' }).click()
   await expect(skillCard.getByText(/Calls already running/)).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('02-confirm.png') })
   await skillCard.getByRole('button', { name: 'Remove Skill', exact: true }).click()
   await expect(skillCard).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('03-removed.png') })
   await settings.getByRole('tab', { name: /^MCP Servers/ }).click()
-  await expect(
-    settings
-      .getByRole('article', { name: 'Fixture tools', exact: true })
-      .getByRole('button', { name: 'Remove Fixture tools from library', exact: true }),
-  ).toBeEnabled()
   const toolCard = settings.getByRole('article', { name: 'Fixture tools', exact: true })
+  const toolActions = await openCardActions(toolCard)
+  await expect(
+    toolActions.getByRole('button', { name: 'Remove Fixture tools from library' }),
+  ).toBeEnabled()
+  await page.keyboard.press('Escape')
   const discussionId = snapshot.discussions.find(
     (discussion) => discussion.projectId === project.id,
   )!.id
@@ -637,7 +684,9 @@ test('real desktop manages the library separately from Agent selection and check
   expect(
     await readFile(join(directory, 'data', 'plugins', 'credentials.json'), 'utf8'),
   ).not.toContain('synthetic-updated-desktop-secret')
-  await toolCard.getByRole('button', { name: 'Start and check', exact: true }).click()
+  await openCardActions(toolCard)
+  await toolActions.getByRole('button', { name: 'Start and check', exact: true }).click()
+  await expect(toolActions).toBeHidden()
   await expect(toolCard.getByText('Ready', { exact: true })).toBeVisible()
   await toolCard.getByRole('button', { name: 'Configure credentials', exact: true }).click()
   await toolCard
@@ -1038,13 +1087,17 @@ test('Plugins, tools and updates remain editable without warnings while an Agent
   await expect(
     mcpCard.getByRole('button', { name: 'Configure credentials', exact: true }),
   ).toBeEnabled()
+  const mcpActions = await openCardActions(mcpCard)
   await expect(
-    mcpCard.getByRole('button', { name: 'Remove Live MCP from library', exact: true }),
+    mcpActions.getByRole('button', { name: 'Remove Live MCP from library' }),
   ).toBeEnabled()
+  await page.keyboard.press('Escape')
   await settings.getByRole('tab', { name: 'Skills', exact: true }).click()
-  await expect(
-    settings.getByRole('button', { name: 'Update Live Skill', exact: true }),
-  ).toBeEnabled()
+  const skillActions = await openCardActions(settings.getByRole('article', { name: 'Live Skill' }))
+  await expect(skillActions.getByRole('button', { name: 'Update Live Skill' })).toBeEnabled()
+  await page.screenshot({ path: testInfo.outputPath('live-skill-actions-dark.png') })
+  await page.keyboard.press('Escape')
+  await expect(skillActions).toBeHidden()
   await page.screenshot({
     path: testInfo.outputPath('live-run-plugins-settings-dark.png'),
     animations: 'disabled',
