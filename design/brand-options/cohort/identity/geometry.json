@@ -2,12 +2,12 @@
   "source": "Shared parametric Open C; remaining letters outlined from Outfit Regular; no cloud calls",
   "font": "Outfit Regular / SIL Open Font License 1.1 / https://github.com/Outfitio/Outfit-Fonts",
   "cPath": "M 474.274624 406.221400 A 244 244 0 1 1 474.274624 105.778600 L 401.777635 162.419456 A 152 152 0 1 0 401.777635 349.580544 Z",
-  "cJointPath": "M 18 206 C 44 244 102 245 140 288",
-  "cJointWidth": 12,
+  "cJointPath": "M 18 206 L 140 288",
+  "cJointWidth": 24,
   "opticalJointWidths": {
     "16": 48,
     "32": 24,
-    "64": 12
+    "64": 24
   },
   "wordmark": {
     "width": 2968,

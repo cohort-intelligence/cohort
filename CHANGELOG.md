@@ -40,6 +40,8 @@ and this project adheres to
 
 ### Changed
 
+- The cohort logo now has a wider, straight cut that stays visible in small
+  app and tray icons.
 - Scan Skills and MCP servers in compact global library cards. Open **More
   actions** (⋯) to check an MCP connection, update, disable, enable or remove
   an item. **Details** stays alongside the menu.

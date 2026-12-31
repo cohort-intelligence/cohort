@@ -31,8 +31,14 @@ C_CENTER = (282, 256)
 C_OUTER = 244
 C_INNER = 152
 C_BOUNDS = (38, 12, 475, 500)
-C_JOINT = ((18, 206), (44, 244), (102, 245), (140, 288))
-C_JOINT_PATH = "M 18 206 C 44 244 102 245 140 288"
+C_JOINT = ((18, 206), (140, 288))
+C_JOINT_PATH = "M %d %d L %d %d" % (*C_JOINT[0], *C_JOINT[1])
+C_JOINT_WIDTH = 24
+
+
+def optical_joint_width(size: int) -> float:
+    # Keep at least 1.5 pixels of clearance at the rendered glyph size.
+    return max(C_JOINT_WIDTH, 1.5 * 512 / size)
 
 
 def point(radius: float, angle: float) -> tuple[float, float]:
@@ -54,18 +60,13 @@ def c_path() -> str:
 def c_mask(size: int, optical: bool = False) -> Image.Image:
     supersampling = 8 if size <= 64 else 3
     scale = size * supersampling / 512
-    gap = 48 if optical and size <= 20 else 24 if optical and size <= 48 else 12
+    gap = optical_joint_width(size) if optical else C_JOINT_WIDTH
     outer = [point(C_OUTER, 38 + 284 * index / 256) for index in range(257)]
     inner = [point(C_INNER, 322 - 284 * index / 256) for index in range(257)]
     mask = Image.new("L", (size * supersampling, size * supersampling), 0)
     draw = ImageDraw.Draw(mask)
     draw.polygon([(center_x * scale, center_y * scale) for center_x, center_y in outer + inner], fill=255)
-    curve = []
-    for index in range(65):
-        progress = index / 64
-        weights = ((1 - progress) ** 3, 3 * (1 - progress) ** 2 * progress, 3 * (1 - progress) * progress ** 2, progress ** 3)
-        curve.append(tuple(sum(weight * control[axis] for weight, control in zip(weights, C_JOINT)) * scale for axis in (0, 1)))
-    draw.line(curve, fill=0, width=math.ceil(gap * scale), joint="curve")
+    draw.line([(x * scale, y * scale) for x, y in C_JOINT], fill=0, width=math.ceil(gap * scale))
     return mask.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -148,7 +149,7 @@ def svg_root(width: int, height: int) -> ET.Element:
     return root
 
 
-def add_c(root: ET.Element, color: str, transform: str = "", joint_width: int = 12) -> None:
+def add_c(root: ET.Element, color: str, transform: str = "", joint_width: int = C_JOINT_WIDTH) -> None:
     definitions = ET.SubElement(root, f"{{{SVG_NS}}}defs")
     mask = ET.SubElement(definitions, f"{{{SVG_NS}}}mask", {"id": "c-joint", "maskUnits": "userSpaceOnUse", "x": "0", "y": "0", "width": "512", "height": "512"})
     ET.SubElement(mask, f"{{{SVG_NS}}}rect", {"width": "512", "height": "512", "fill": "white"})
@@ -157,7 +158,7 @@ def add_c(root: ET.Element, color: str, transform: str = "", joint_width: int = 
     ET.SubElement(group, f"{{{SVG_NS}}}path", {"data-role": "c-body", "d": c_path(), "fill": color, "mask": "url(#c-joint)"})
 
 
-def write_svg(path: Path, color: str, layout: dict[str, Any] | None = None, joint_width: int = 12) -> None:
+def write_svg(path: Path, color: str, layout: dict[str, Any] | None = None, joint_width: int = C_JOINT_WIDTH) -> None:
     root = svg_root(layout["width"], layout["height"]) if layout else svg_root(512, 512)
     if layout:
         c_scale, offset_x, offset_y = layout["cTransform"]
@@ -277,8 +278,8 @@ def build(font_root: Path) -> None:
     (DIRECTORY / "geometry.json").write_text(json.dumps({
         "source": "Shared parametric Open C; remaining letters outlined from Outfit Regular; no cloud calls",
         "font": "Outfit Regular / SIL Open Font License 1.1 / https://github.com/Outfitio/Outfit-Fonts",
-        "cPath": c_path(), "cJointPath": C_JOINT_PATH, "cJointWidth": 12,
-        "opticalJointWidths": {"16": 48, "32": 24, "64": 12}, "wordmark": layout,
+        "cPath": c_path(), "cJointPath": C_JOINT_PATH, "cJointWidth": C_JOINT_WIDTH,
+        "opticalJointWidths": {str(size): round(optical_joint_width(size)) for size in (16, 32, 64)}, "wordmark": layout,
     }, indent=2) + "\n", encoding="utf-8")
     preview(font_root)
     verify()
@@ -300,9 +301,9 @@ def export_application(font_root: Path) -> None:
     APP_DIRECTORY.mkdir(parents=True, exist_ok=True)
     icon = app_icon(c_mask(1024))
     icon.save(APP_DIRECTORY / "icon.png")
-    icon.save(APP_DIRECTORY / "icon.icns", format="ICNS")
     sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
     frames = [native_app_icon(size, icon.getchannel("A")) for size in sizes]
+    icon.save(APP_DIRECTORY / "icon.icns", format="ICNS", append_images=frames)
     icon.save(APP_DIRECTORY / "icon.ico", format="ICO", sizes=[(size, size) for size in sizes], append_images=frames)
     for size, suffix in ((16, ""), (32, "@2x")):
         colored(c_mask(size, optical=True), "black").save(APP_DIRECTORY / f"trayTemplate{suffix}.png")
@@ -337,6 +338,11 @@ def verify_application() -> None:
             icon.load()
             if icon.size != (1024, 1024) or icon.convert("RGBA").getpixel((0, 0))[3] != 0:
                 raise AssertionError("Application icons need full resolution and transparent corners.")
+            if extension == "icns":
+                small = icon.icns.getimage((16, 16, 2)).convert("RGBA")
+                with Image.open(APP_DIRECTORY / "tray@2x.png") as tray:
+                    if small.tobytes() != tray.convert("RGBA").tobytes():
+                        raise AssertionError("The 32px macOS icon must use the optically adjusted tray geometry.")
     for stem in ("tray", "trayTemplate"):
         for size, suffix in ((16, ""), (32, "@2x")):
             with Image.open(APP_DIRECTORY / f"{stem}{suffix}.png") as image:
