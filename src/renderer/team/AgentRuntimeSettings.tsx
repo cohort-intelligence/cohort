@@ -36,6 +36,14 @@ export function AgentRuntimeSettings(props: Props) {
   const latest = useRef({ ...props, profiles, connections })
   latest.current = { ...props, profiles, connections }
   const inFlight = useRef(false)
+  const savingControl = useRef<HTMLSelectElement | null>(null)
+  useEffect(() => {
+    if (draft.saving) return
+    const control = savingControl.current
+    savingControl.current = null
+    if (document.activeElement === document.body && control?.closest(':popover-open'))
+      control.focus({ preventScroll: true })
+  }, [draft.saving])
   const edited = useRef(false)
   const composing = useRef(false)
   const feedbackId = useId()
@@ -170,7 +178,11 @@ export function AgentRuntimeSettings(props: Props) {
               void submit()
             }}
             onChange={(event) => {
-              if (event.target instanceof HTMLSelectElement) void submit()
+              if (event.target instanceof HTMLSelectElement) {
+                savingControl.current =
+                  event.target === document.activeElement ? event.target : null
+                void submit()
+              }
             }}
             onBlur={(event) => {
               if (event.target instanceof HTMLInputElement) void submit()

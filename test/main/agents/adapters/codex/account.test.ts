@@ -277,6 +277,71 @@ describe('Codex native account', () => {
     }
   })
 
+  it('uses the native catalogue maximum only for long-context threads and rejects stale tiers', async () => {
+    const directory = await temporaryDirectory()
+    const home = join(directory, 'account')
+    await mkdir(home)
+    const slug = 'wire-model'
+    const cache = (max: number) =>
+      writeFile(
+        join(home, 'models_cache.json'),
+        JSON.stringify({ models: [{ slug, context_window: 272000, max_context_window: max }] }),
+      )
+    await cache(872000)
+    const client = () => {
+      const session = fakeCodex()
+      const original = session.request.getMockImplementation()!
+      session.request.mockImplementation(async (method, params) => {
+        if (method === 'account/read')
+          return { account: { type: 'chatgpt' }, requiresOpenaiAuth: true }
+        if (method === 'model/list')
+          return {
+            data: [
+              {
+                id: 'catalog-row',
+                model: slug,
+                displayName: 'Model',
+                hidden: false,
+                supportedReasoningEfforts: [],
+                defaultReasoningEffort: 'high',
+                inputModalities: ['text'],
+                isDefault: true,
+              },
+            ],
+            nextCursor: null,
+          }
+        return original(method, params)
+      })
+      return session
+    }
+    const account = new CodexAccount(home, () => ({}), client)
+    expect((await account.listModels(new AbortController().signal))[0]?.contextWindows).toEqual({
+      defaultTokens: 272000,
+      longTokens: 872000,
+    })
+    const sessions = vi.fn(client)
+    const adapter = new CodexAdapter(directory, { client: sessions })
+    const request = codexRequest()
+    request.agent.provider = { type: 'codex' }
+    request.agent.model = 'catalog-row'
+    request.agent.contextTier = 'long'
+    await adapter.invoke(request)
+    expect(sessions.mock.results[0]!.value.request).toHaveBeenCalledWith(
+      'thread/start',
+      expect.objectContaining({
+        model: slug,
+        config: expect.objectContaining({ model_context_window: 872000 }),
+      }),
+    )
+    await cache(272000)
+    await expect(adapter.invoke(request)).rejects.toThrow(/no longer offers long context/)
+    expect(sessions.mock.results[1]!.value.request).not.toHaveBeenCalledWith(
+      'thread/start',
+      expect.anything(),
+    )
+    await adapter.stop()
+  })
+
   it('rejects a logged-out native account before starting any model turn', async () => {
     const session = fakeCodex()
     const adapter = new CodexAdapter(await temporaryDirectory(), {

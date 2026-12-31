@@ -121,7 +121,16 @@ export class CodexAccount extends ModelProviderAdapter {
   private async read(client: CodexSession, signal: AbortSignal): Promise<ModelAccountStatus> {
     const account = await readCodexAccount(client)
     return account.authenticated
-      ? { ...account, ...(await this.catalog(signal, () => codexModels(client))) }
+      ? {
+          ...account,
+          ...(await this.catalog(signal, () =>
+            codexModels(client, {
+              home: this.directory,
+              env: codexEnvironment(this.directory, this.environment()),
+              signal,
+            }),
+          )),
+        }
       : account
   }
 

@@ -4,6 +4,7 @@ import { stringify } from 'smol-toml'
 import { z } from 'zod'
 import { version as clientVersion } from '../../../../../package.json'
 import { errorMessage } from '../../../../shared/contracts'
+import { catalogModel } from '../../../../shared/model-connections'
 import { untilAborted } from '../../runtime/cancellation'
 import { InterruptedRun } from '../../runtime/errors'
 import { runtimeEnvironment } from '../../runtime/environment'
@@ -29,6 +30,7 @@ import { codexConfiguration, codexConfigOverrides } from './provider'
 import { CODEX_HOST_TOOL_PREFIX, codexTools } from './tools'
 import { CodexEvents } from './events'
 import { nativeCodexThreadConfiguration, readCodexAccount } from './account'
+import { codexModels } from './models'
 
 const initializeSchema = z.object({ userAgent: z.string().min(1) })
 const threadSchema = z.object({
@@ -187,6 +189,28 @@ export class CodexAdapter implements AgentRuntime {
             'Sign in to Codex in Settings > Providers before using this native account.',
           )
       }
+      let selectedModel = configuration.model
+      let contextWindow: number | undefined
+      if (request.agent.contextTier != null) {
+        if (!configuration.native || request.agent.contextTier !== 'long')
+          throw new Error('Long context requires a native Codex account.')
+        const models = await untilAborted(
+          () =>
+            codexModels(client!, {
+              home: this.accountHome,
+              env: configuration.env,
+              signal: controller.signal,
+            }),
+          controller.signal,
+        )
+        const matched = catalogModel(models, selectedModel)
+        contextWindow = matched?.contextWindows?.longTokens
+        if (!matched || !contextWindow)
+          throw new Error(
+            'Codex no longer offers long context for this model. Refresh models or reset the context window.',
+          )
+        selectedModel = matched.id
+      }
       const nativeConfig = configuration.native
         ? await untilAborted(
             () =>
@@ -212,9 +236,16 @@ export class CodexAdapter implements AgentRuntime {
         await untilAborted(
           () =>
             client!.request('thread/start', {
-              model: configuration.model,
+              model: selectedModel,
               modelProvider: configuration.modelProvider,
-              ...(threadConfig ? { config: threadConfig } : {}),
+              ...(threadConfig
+                ? {
+                    config: {
+                      ...threadConfig,
+                      ...(contextWindow ? { model_context_window: contextWindow } : {}),
+                    },
+                  }
+                : {}),
               allowProviderModelFallback: false,
               cwd,
               approvalPolicy: 'on-request',
@@ -229,8 +260,7 @@ export class CodexAdapter implements AgentRuntime {
           controller.signal,
         ),
       )
-      if (thread.model !== configuration.model)
-        throw new Error('Codex changed the requested model.')
+      if (thread.model !== selectedModel) throw new Error('Codex changed the requested model.')
       if (thread.modelProvider !== configuration.modelProvider)
         throw new Error('Codex changed the requested model Provider.')
       const text = formatReplayPrompt(request.history, request.prompt)

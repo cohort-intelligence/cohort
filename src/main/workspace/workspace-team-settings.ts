@@ -12,6 +12,7 @@ import { CONNECTION_STATUS } from '../../shared/runtime-values'
 import { effectiveModel, effectivePluginIds, effectiveProvider } from '../../shared/agent-settings'
 import { providerDefinition } from '../../shared/provider-runtime'
 import { MODEL_PROVIDER, sameProvider } from '../../shared/model-provider'
+import { providerModelConnection, type ModelConnection } from '../../shared/model-connections'
 import type { ProviderProfile } from '../../shared/provider-profiles'
 import { defaultToolSettings } from '../../shared/tool-settings'
 import { validateModelConfiguration } from '../agents/configuration/request'
@@ -43,6 +44,7 @@ interface WorkspaceTeamSettingsHost {
   capabilitiesChanged(): void
   providers(): ProviderProfile[]
   connection(): WorkspaceSnapshot['connection']
+  connections(): ModelConnection[]
   discussions(): Discussion[]
   memberBusy(projectId: string, memberId: string, operationId?: string): boolean
 }
@@ -120,6 +122,7 @@ export class WorkspaceTeamSettings {
         previous &&
         sameProvider(provider, effectiveProvider(previousTeam, previous)) &&
         effectiveModel(team, member) === effectiveModel(previousTeam, previous) &&
+        (member.contextTier ?? null) === (previous.contextTier ?? null) &&
         (member.reasoningEffort ?? null) === (previous.reasoningEffort ?? null)
       ) {
         // A retired model on another Agent must not block saving a replacement.
@@ -164,17 +167,22 @@ export class WorkspaceTeamSettings {
     member: TeamMember,
     requireModel = false,
   ): void {
-    const provider = providerDefinition(effectiveProvider(team, member), this.providers)
+    const reference = effectiveProvider(team, member)
+    const provider = providerDefinition(reference, this.providers)
     if (
       requireModel ||
       member.reasoningEffort != null ||
+      member.contextTier != null ||
       provider.type !== MODEL_PROVIDER.copilot ||
       this.connection.status === CONNECTION_STATUS.ready
     )
       validateModelConfiguration(
         member,
         { ...project, team },
-        this.connection.models,
+        provider.type === MODEL_PROVIDER.copilot
+          ? this.connection.models
+          : (providerModelConnection(reference, this.providers, this.host.connections())?.models ??
+              []),
         this.providers,
       )
   }

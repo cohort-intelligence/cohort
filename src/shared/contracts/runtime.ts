@@ -163,6 +163,13 @@ export const agentModelSchema = z.object({
   isDefault: z.boolean().optional(),
   wireApis: z.array(z.enum(MODEL_API)).optional(),
   supportsReasoningEffort: z.boolean().optional(),
+  contextWindows: z
+    .object({
+      defaultTokens: z.number().int().positive().optional(),
+      longTokens: z.number().int().positive().optional(),
+      longAliases: z.array(providerModelIdSchema).max(20).optional(),
+    })
+    .optional(),
   supportsVision: z.boolean().optional(),
   imageMediaTypes: z.array(z.string()).optional(),
   maxImages: z.number().int().nonnegative().optional(),

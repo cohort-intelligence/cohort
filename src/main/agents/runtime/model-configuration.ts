@@ -1,18 +1,31 @@
 import { reasoningEffortSchema } from '../../../shared/contracts'
 import type { AgentModel, AgentRequest } from './interfaces/runtime'
 import { MODEL_PROVIDER } from '../../../shared/model-provider'
+import { catalogModel } from '../../../shared/model-connections'
 import {
   CURSOR_DEFAULT_EFFORT_ERROR,
   GEMINI_DEFAULT_EFFORT_ERROR,
 } from '../../../shared/provider-runtime'
 
 export function validateAgentModel(
-  agent: Pick<AgentRequest['agent'], 'model' | 'reasoningEffort' | 'provider'>,
+  agent: Pick<AgentRequest['agent'], 'model' | 'reasoningEffort' | 'provider' | 'contextTier'>,
   models: AgentModel[],
   runtimeName = 'connected runtime',
 ): void {
   if (agent.provider?.type === MODEL_PROVIDER.profile)
     throw new Error('Resolve the Provider profile before validating its model.')
+  if (
+    agent.contextTier != null &&
+    (agent.contextTier !== 'long' ||
+      (agent.provider &&
+        agent.provider.type !== MODEL_PROVIDER.copilot &&
+        agent.provider.type !== MODEL_PROVIDER.claudeCode &&
+        agent.provider.type !== MODEL_PROVIDER.codex) ||
+      !catalogModel(models, agent.model)?.contextWindows)
+  )
+    throw new Error(
+      'Long context is unavailable for this connection and model. Reset the context window to default.',
+    )
   if (
     agent.provider?.type === MODEL_PROVIDER.cursor ||
     agent.provider?.type === MODEL_PROVIDER.cursorApi

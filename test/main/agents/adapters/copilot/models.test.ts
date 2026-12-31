@@ -4,6 +4,54 @@ import { snapshotSchema } from '../../../../../src/shared/contracts'
 import { callbacks, sdk, setup } from './test-support'
 
 describe('Copilot adapter models', () => {
+  it('discovers tier budgets and recreates the session when resetting long context', async () => {
+    const { harness, context } = await setup()
+    const model = sdk.models[0]!
+    sdk.models[0] = {
+      ...model,
+      capabilities: {
+        ...model.capabilities,
+        limits: { max_context_window_tokens: 200000, max_output_tokens: 16000 },
+      },
+      billing: {
+        tokenPrices: { maxPromptTokens: 184000, longContext: { maxPromptTokens: 984000 } },
+      },
+    }
+    expect((await harness.connect()).models[0]?.contextWindows).toEqual({
+      defaultTokens: 200000,
+      longTokens: 1000000,
+    })
+    context.member.model = model.id
+    context.member.contextTier = 'long'
+    await harness.run(context, 'Long', [], callbacks())
+    context.member.contextTier = undefined
+    await harness.run(context, 'Default', [], callbacks())
+    expect(sdk.configs.map((config) => config.contextTier)).toEqual(['long_context', undefined])
+    await harness.stop()
+  })
+
+  it('requires advertised tiers, not just a large window', async () => {
+    const { harness, context } = await setup()
+    const model = sdk.models[0]!
+    const explicit = {
+      ...model,
+      id: 'explicit',
+      supportedContextTiers: ['default', 'long_context'],
+    }
+    sdk.models.push(explicit)
+    model.capabilities.limits = { max_context_window_tokens: 1000000 }
+    const { models } = await harness.connect()
+    expect(models[0]?.contextWindows).toBeUndefined()
+    expect(models[1]?.contextWindows).toBeDefined()
+    context.member.model = model.id
+    context.member.contextTier = 'long'
+    await expect(harness.run(context, 'Unsupported', [], callbacks())).rejects.toThrow(
+      'Long context is unavailable',
+    )
+    expect(sdk.configs).toHaveLength(0)
+    await harness.stop()
+  })
+
   it('preserves runtime-advertised none as discovery metadata and leaves SDK defaults unchanged', async () => {
     const { harness, context } = await setup()
     sdk.models[0] = {

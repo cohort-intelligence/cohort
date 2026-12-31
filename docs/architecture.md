@@ -197,6 +197,10 @@ controller or a captured mutable-state snapshot:
   approvals and persistence, never global writes. Search returns bounded metadata,
   not template instructions. Runtime overrides affect only the new members;
   changing models clears inherited effort unless explicitly supplied.
+  Coordinator-created members never inherit the Coordinator's context tier.
+  Omit `contextTier` on creation for the model default. Use `long` only for
+  models advertising `contextWindows` on a built-in account. On update, `null`
+  resets the tier and omission preserves it unless the Provider or model changes.
   `propose_agent_template` records only a member ID in the discussion. The
   renderer resolves it against the current Team and opens the same editable
   preview as the sidebar. Only an explicit user save writes a global template.

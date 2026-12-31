@@ -2,6 +2,7 @@ import { query, type Options, type Query, type SDKMessage } from '@anthropic-ai/
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import { errorMessage } from '../../../../shared/contracts'
+import { catalogModel } from '../../../../shared/model-connections'
 import { untilAborted } from '../../runtime/cancellation'
 import { InterruptedRun } from '../../runtime/errors'
 import { runtimeEnvironment } from '../../runtime/environment'
@@ -24,7 +25,7 @@ import { stageInstructionWorkspace } from '../instruction-workspace'
 import { ClaudeEvents } from './events'
 import { claudeEffort, claudeEnvironment } from './provider'
 import { claudeTools, COHORT_MCP_SERVER } from './tools'
-import { bundledClaudeExecutable } from './account'
+import { bundledClaudeExecutable, ClaudeAccount } from './account'
 
 const instructionFiles = [
   'CLAUDE.md',
@@ -55,6 +56,7 @@ export type ClaudeQueryFactory = (parameters: Parameters<typeof query>[0]) => Cl
 
 export interface ClaudeAdapterDependencies {
   query?: ClaudeQueryFactory
+  models?: ClaudeAccount['models']
   environment?: () => NodeJS.ProcessEnv
 }
 
@@ -154,6 +156,20 @@ export class ClaudeAdapter implements AgentRuntime {
         )
       if (!request.agent.model?.trim())
         throw new Error('Claude Code requires an explicit non-empty model ID.')
+      let model = request.agent.model
+      if (request.agent.contextTier != null) {
+        if (request.agent.provider?.type !== 'claude-code')
+          throw new Error('Long context requires a native Claude Code account.')
+        const account = new ClaudeAccount(this.accountDirectory, this.dependencies.environment)
+        const models = await (this.dependencies.models?.(controller.signal) ??
+          account.models(controller.signal))
+        const variant = catalogModel(models, model)?.contextWindows?.longAliases?.[0]
+        if (!variant || request.agent.contextTier !== 'long')
+          throw new Error(
+            'Claude Code no longer offers long context for this model. Refresh models or reset the context window.',
+          )
+        model = variant
+      }
       if (request.history.length > MAX_REPLAY_CHARACTERS)
         throw new Error('This discussion exceeds the demo context limit. Start a new discussion.')
       const plugins = await untilAborted(() => resolveAgentPlugins(request), controller.signal)
@@ -186,7 +202,7 @@ export class ClaudeAdapter implements AgentRuntime {
       bridge = claudeTools({ request, options, controller, emit })
       const sdkOptions: Options = {
         cwd: instructionDirectory ?? request.directory,
-        model: request.agent.model ?? undefined,
+        model,
         effort,
         systemPrompt: request.systemPrompt,
         env,

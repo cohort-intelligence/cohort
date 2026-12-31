@@ -402,6 +402,7 @@ test('the creation receipt previews three of each capability and keeps the rest 
         memberId: reviewer.id,
         name: reviewer.name,
         instructionsPreview: reviewer.prompt,
+        runtime: { providerName: 'GitHub Copilot', model: 'review-model', contextTier: 'long' },
         capabilities: team.plugins.map(({ id, name, type }) => ({
           id,
           name,
@@ -429,6 +430,7 @@ test('the creation receipt previews three of each capability and keeps the rest 
   await capture('01-large-creation-collapsed-dark.png')
 
   await disclosure.click()
+  await expect(receipt.getByText('GitHub Copilot / review-model / Long context')).toBeVisible()
   await expect(skillList.getByRole('listitem')).toHaveText([
     'Release checklist',
     'Regression triage',

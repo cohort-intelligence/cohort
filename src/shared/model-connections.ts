@@ -96,7 +96,13 @@ export function providerModelConnection(
 }
 
 export function catalogModel(models: ModelAccountStatus['models'], id: string | null | undefined) {
-  return id ? models.find((model) => model.id === id || model.aliases?.includes(id)) : undefined
+  if (!id) return undefined
+  return (
+    models.find((model) => model.id === id) ??
+    models.find(
+      (model) => model.aliases?.includes(id) || model.contextWindows?.longAliases?.includes(id),
+    )
+  )
 }
 
 export function nativeModelConnection(

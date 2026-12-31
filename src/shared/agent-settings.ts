@@ -15,8 +15,9 @@ export function effectiveModel(team: TeamDefinition, member: TeamMember): string
 
 export function agentRuntimeSettings(
   member: TeamMember,
-): Pick<TeamMember, 'provider' | 'model' | 'reasoningEffort'> {
+): Pick<TeamMember, 'provider' | 'model' | 'reasoningEffort' | 'contextTier'> {
   return {
+    contextTier: member.contextTier,
     provider: member.provider,
     model: member.model,
     reasoningEffort: member.reasoningEffort,

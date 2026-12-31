@@ -97,7 +97,7 @@ export class WorkspaceDelegation {
       const hasProviders = items.some((item) => Boolean(item.provider))
       const hasPlugins = items.some((item) => item.plugins.length > 0)
       const formatProvider = (provider: NonNullable<(typeof items)[number]['provider']>): string =>
-        `${provider.name} / ${provider.model ?? 'Runtime default'}${provider.reasoningEffort ? ` / ${provider.reasoningEffort}` : ''}`
+        `${provider.name} / ${provider.model ?? 'Runtime default'}${provider.reasoningEffort ? ` / ${provider.reasoningEffort}` : ''}${provider.contextTier ? ' / Long context' : ''}`
       let title: string
       const sections = [reason]
       if (totalAgents === 1 && items.length === 1) {

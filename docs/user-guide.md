@@ -101,9 +101,14 @@ Describe your goal in a discussion to the **Coordinator**:
     member or template. They remain available in future discussions in this
     project. Neither addition tool writes to the global library. Both support
     batches and ask once for other Providers or additional capabilities.
+    New teammates use the model's default context window even when the
+    Coordinator uses long context. Ask for long context when a task needs it;
+    the Coordinator can select it only on models that offer it.
   - `propose_agent_template` — offers a review button when you ask to save a
     teammate. Only **Save template** in the editor adds it to the library.
   - `update_agent` — updates an idle teammate while preserving omitted fields.
+    Changing the model or Provider resets the context window unless the
+    Coordinator explicitly selects a supported override.
   - `remove_agent` — removes one or more idle teammates after confirmation
     (unless **Allow all** is enabled), never removing the Coordinator or busy
     members.
@@ -173,6 +178,11 @@ Describe your goal in a discussion to the **Coordinator**:
 - Click the model indicator in the composer to open the anchored Agent popover
   (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
   selections in this popover save immediately for the active Agent.
+  For GitHub Copilot, Claude Code and Codex built-in accounts, **Context window** appears
+  alongside **Reasoning effort** when the model offers a choice. Select
+  **Long context** for a larger window or **Model default** to let the Harness
+  decide. Switching to an incompatible model or changing Provider clears the
+  override. Custom connections never show this selector.
 - Type `/` at the start of a message to open cohort's slash command menu
   (paths such as `/src/main.ts` and mid-message `/` characters are sent as plain
   text; unknown single-token `/commands` prompt before sending):

@@ -5,6 +5,7 @@ import {
   type ClaudeModelQueryFactory,
 } from '../../../../../src/main/agents/adapters/claude/account'
 import { claudeModels } from '../../../../../src/main/agents/adapters/claude/models'
+import { catalogModel } from '../../../../../src/shared/model-connections'
 import { InterruptedRun } from '../../../../../src/main/agents/runtime/errors'
 import { temporaryDirectory } from '../../../../support/project'
 import type { accountCommand } from '../../../../../src/main/agents/runtime/account-command'
@@ -25,6 +26,22 @@ const command: typeof accountCommand = async () => ({
 })
 
 describe('Claude model catalogue', () => {
+  it('groups only advertised 1M pairs and retains standalone models', () => {
+    const models = claudeModels([
+      { value: 'sonnet[1m]', displayName: 'Sonnet 1M', resolvedModel: 'sonnet-wire[1m]' },
+      { value: 'sonnet', displayName: 'Sonnet', resolvedModel: 'sonnet-wire' },
+      { value: 'opus[1m]', displayName: 'Opus' },
+    ])
+    expect(models.map((row) => row.id)).toEqual(['sonnet', 'opus[1m]'])
+    expect(models[0]).toMatchObject({
+      aliases: ['sonnet-wire'],
+      contextWindows: { defaultTokens: 200000, longTokens: 1000000 },
+    })
+    expect(catalogModel(models, 'sonnet[1m]')).toBe(models[0])
+    expect(catalogModel(models, 'sonnet-wire[1m]')).toBe(models[0])
+    expect(models[1]?.contextWindows).toBeUndefined()
+  })
+
   it('normalizes SDK aliases and capabilities without inventing a default or copying Copilot models', () => {
     expect(claudeModels([model])).toEqual([
       {

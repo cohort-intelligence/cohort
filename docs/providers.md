@@ -160,6 +160,28 @@ The **Quick fill** buttons only prefill a new Claude Code draft:
 
 ## Provider support standard
 
+### Model context windows
+
+When a Harness supports selecting a model's context window, its built-in
+account integration must expose that choice alongside **Reasoning effort**
+in Agent and Team settings. Discover the available tiers for the selected
+model and account. A maximum token count alone is not evidence of a choice.
+Show sizes only when known. Hide the selector for unsupported models and
+all custom connections, even if they use the same Harness.
+
+Verify that the Agent's selection survives reload, reaches the native session,
+and resets when switching to an incompatible model or connection. Leave the
+Harness default untouched unless the user selects an override. Changing an
+auto-compaction threshold is not a substitute for changing the context window.
+
+- **Claude Code** groups a base model and its `[1m]` variant only when
+  both are listed by the account. Long context uses that exact variant.
+  Standalone models remain selectable without an extra window control.
+- **Codex** matches the live account list against the native model catalogue
+  by model ID. When the maximum exceeds the default, long context sets
+  `model_context_window` to that maximum for the current thread only. It does
+  not edit the account configuration or override the compaction threshold.
+
 ### New Harness integration checklist
 
 Before marking a new Harness integration complete, verify all four workflows

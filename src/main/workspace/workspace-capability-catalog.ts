@@ -126,7 +126,11 @@ export class WorkspaceCapabilityCatalog {
     return result
   }
 
-  availableModels(models: ModelConnection['models'], query?: string): AgentAvailableModel[] {
+  availableModels(
+    provider: ModelProvider,
+    models: ModelConnection['models'],
+    query?: string,
+  ): AgentAvailableModel[] {
     const text = query?.toLowerCase()
     let selected = models
     if (models.length > PROVIDER_MODEL_LIST_LIMIT) {
@@ -149,6 +153,14 @@ export class WorkspaceCapabilityCatalog {
       id: model.id,
       name: redactToolText(model.name).slice(0, 200),
       ...(model.isDefault ? { isDefault: true } : {}),
+      ...(provider.type !== MODEL_PROVIDER.profile && model.contextWindows
+        ? {
+            contextWindows: {
+              defaultTokens: model.contextWindows.defaultTokens,
+              longTokens: model.contextWindows.longTokens,
+            },
+          }
+        : {}),
       ...(model.supportsReasoningEffort !== undefined
         ? { supportsReasoningEffort: model.supportsReasoningEffort }
         : {}),
@@ -204,7 +216,7 @@ export class WorkspaceCapabilityCatalog {
         authenticated: Boolean(connection?.authenticated),
         usable: unavailableReason === null,
         requiresApproval: !matchesCoordinator && !matchesMember,
-        models: this.availableModels(allModels, query),
+        models: this.availableModels(reference, allModels, query),
         totalModels: allModels.length,
         ...(connection?.modelsError
           ? { modelsError: redactToolText(connection.modelsError).slice(0, 400) }
@@ -286,6 +298,7 @@ export class WorkspaceCapabilityCatalog {
         provider: structuredClone(effectiveProvider(project.team, entry)),
         model: effectiveModel(project.team, entry),
         reasoningEffort: entry.reasoningEffort ?? null,
+        contextTier: entry.contextTier ?? null,
         plugins: [...effectivePluginIds(project.team, entry)],
         busy: this.operations.hasAgent(project.id, entry.id),
       })),
