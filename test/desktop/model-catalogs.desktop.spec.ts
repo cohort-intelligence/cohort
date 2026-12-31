@@ -178,10 +178,44 @@ test('the composer summarizes the selected model at wide and narrow widths', asy
   await expect(message).toHaveValue('Review the proposed changes.')
 })
 
+test('saved Claude long variants stay selected until explicitly reset', async ({
+  openFeedback,
+}) => {
+  const state = catalogueState()
+  const account = state.modelConnections!.find((entry) => entry.provider === 'claude-code')!
+  account.models[0]!.contextWindows = { longAliases: ['sonnet[1m]'], longTokens: 1000000 }
+  Object.assign(state.projects[0]!.team.members[0]!, {
+    provider: { type: 'claude-code' },
+    model: 'sonnet[1m]',
+  })
+  const page = await openFeedback(state)
+  await page.getByRole('button', { name: 'Configure model for Coordinator', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: 'Agent settings', exact: true })
+  await expect(settings.getByRole('combobox', { name: 'Model', exact: true })).toHaveValue(
+    'claude-code-first',
+  )
+  const context = settings.getByRole('combobox', { name: 'Context window' })
+  await expect(context).toHaveValue('long')
+  await context.selectOption('')
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.team.members[0]?.model,
+    )
+    .toBe('claude-code-first')
+  await expect(context).toHaveValue('')
+})
+
 test('native Provider catalogues drive Team defaults, members and conversation selectors without manual IDs', async ({
   openFeedback,
 }) => {
   const state = catalogueState()
+  for (const account of state.modelConnections!) {
+    if (account.provider === 'codex')
+      account.models[0]!.contextWindows = { defaultTokens: 272000, longTokens: 872000 }
+    if (account.provider === 'claude-code')
+      account.models[0]!.contextWindows = { defaultTokens: 200000, longTokens: 1000000 }
+  }
   const project = state.projects[0]!
   Object.assign(project.team.members[0]!, {
     settingsMode: 'explicit',
@@ -219,6 +253,8 @@ test('native Provider catalogues drive Team defaults, members and conversation s
     await editor.getByRole('combobox', { name: 'Provider', exact: true }).selectOption(provider)
     expect(await available(memberModel)).toEqual([`${source}-first`, `${source}-second`])
     await memberModel.selectOption(`${source}-first`)
+    if (source !== 'copilot')
+      await editor.getByRole('combobox', { name: 'Context window' }).selectOption('long')
     await editor
       .getByRole('combobox', { name: 'Reasoning effort', exact: true })
       .selectOption('low')
@@ -234,7 +270,16 @@ test('native Provider catalogues drive Team defaults, members and conversation s
     await expect(
       settings.locator('input[name="model"], textarea[name="model"], datalist'),
     ).toHaveCount(0)
+    const context = settings.getByRole('combobox', { name: 'Context window' })
+    if (source !== 'copilot') {
+      await expect(context).toHaveValue('long')
+      await expect(context.locator('option:checked')).toHaveText(
+        source === 'codex' ? 'Long context (872K)' : 'Long context (1M)',
+      )
+      await page.screenshot({ path: test.info().outputPath(`${source}-long.png`), scale: 'css' })
+    }
     await model.selectOption(`${source}-second`)
+    await expect(context).toHaveCount(0)
     await expect(
       settings.getByRole('combobox', { name: 'Reasoning effort', exact: true }),
     ).toHaveValue('')

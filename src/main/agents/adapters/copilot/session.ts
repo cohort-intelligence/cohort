@@ -44,6 +44,7 @@ export function copilotSessionConfig(
     model: request.agent.model ?? undefined,
     provider,
     reasoningEffort: request.agent.reasoningEffort ?? undefined,
+    contextTier: request.agent.contextTier === 'long' ? 'long_context' : undefined,
     reasoningSummary: provider ? undefined : 'detailed',
     workingDirectory: request.directory,
     availableTools: [

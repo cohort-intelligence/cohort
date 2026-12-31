@@ -57,6 +57,7 @@ export interface AgentSetupApprovalItem {
     name: string
     model: string | null
     reasoningEffort: ReasoningEffort | null
+    contextTier?: TeamMember['contextTier']
   }
 }
 
@@ -141,6 +142,7 @@ export class WorkspaceAgentSetup {
       settingsMode: 'explicit',
       provider,
       model: input.model !== undefined ? input.model : sameAsCoordinator ? coordinatorModel : null,
+      contextTier: input.contextTier,
       reasoningEffort:
         input.reasoningEffort !== undefined
           ? input.reasoningEffort
@@ -274,6 +276,14 @@ export class WorkspaceAgentSetup {
             ...member,
             settingsMode: 'explicit',
             provider: nextProvider,
+            contextTier:
+              input.contextTier !== undefined
+                ? input.contextTier
+                : providerChanged ||
+                    (input.model !== undefined &&
+                      input.model !== effectiveModel(project.team, member))
+                  ? undefined
+                  : member.contextTier,
             model:
               input.model !== undefined
                 ? input.model
@@ -444,6 +454,14 @@ export class WorkspaceAgentSetup {
             `${requested.name}: choose an explicit model from "${providerName}"'s catalogue.`,
           )
         const models = connection?.models ?? []
+        if (
+          requested.contextTier &&
+          (!isNativeAccountProvider(targetProvider) ||
+            !catalogModel(models, requested.model)?.contextWindows)
+        )
+          throw new Error(
+            `${requested.name}: long context is unavailable. Check list_agent_capabilities or use the model default.`,
+          )
         if (requested.model && models.length > 0) {
           const matched = catalogModel(models, requested.model)
           if (!matched)
@@ -460,6 +478,13 @@ export class WorkspaceAgentSetup {
             throw new Error(
               `${requested.name}: model "${matched.id}" does not support reasoning effort "${requested.reasoningEffort}".`,
             )
+          if (
+            previousMember &&
+            requested.contextTier === undefined &&
+            requested.model === effectiveModel(previousTeam, previousMember) &&
+            matched.contextWindows?.longAliases?.includes(requested.model)
+          )
+            return requested.model
           return matched.id
         }
         return requested.model
@@ -557,6 +582,7 @@ export class WorkspaceAgentSetup {
             name: entry.providerName,
             model: savedMember.model,
             reasoningEffort: savedMember.reasoningEffort ?? null,
+            contextTier: savedMember.contextTier,
           }
         : undefined
       if (approvalPlugins.length || providerApproval)

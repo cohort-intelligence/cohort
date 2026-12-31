@@ -27,6 +27,17 @@ import {
 } from '../../shared/model-connections'
 import { ModelSelect } from '../providers/ModelSelect'
 
+function windowSize(tokens?: number): string {
+  if (!tokens) return ''
+  const size =
+    tokens % 1_000_000 === 0
+      ? `${tokens / 1_000_000}M`
+      : tokens % 1000 === 0
+        ? `${tokens / 1000}K`
+        : tokens.toLocaleString('en-US')
+  return ` (${size})`
+}
+
 const claudeEfforts = [
   SESSION_REASONING_EFFORT.low,
   SESSION_REASONING_EFFORT.medium,
@@ -128,6 +139,9 @@ export function MemberRuntimeFields({
     ? null
     : effortError(member, connection, team, profiles, connections)
   const effortId = useId()
+  const contextId = useId()
+  const windows = isNativeAccountProvider(reference) ? model?.contextWindows : undefined
+  const longVariant = modelId && windows?.longAliases?.includes(modelId)
   const effortDisabled = !member.reasoningEffort && efforts.length === 0
   const status = source ?? (provider?.type === MODEL_PROVIDER.copilot ? connection : undefined)
   return (
@@ -151,7 +165,7 @@ export function MemberRuntimeFields({
         accountInProvider={compact && isNativeAccountProvider(reference)}
         provider={reference}
         connection={connection}
-        value={modelId}
+        value={longVariant ? model!.id : modelId}
         label="Model"
         allowEmpty={allowRuntimeDefault}
         emptyLabel={allowRuntimeDefault ? 'Runtime default' : 'Choose a model'}
@@ -163,6 +177,10 @@ export function MemberRuntimeFields({
           change({
             ...member,
             model: nextModel,
+            contextTier:
+              isNativeAccountProvider(reference) && selected?.contextWindows
+                ? member.contextTier
+                : undefined,
             reasoningEffort:
               member.reasoningEffort &&
               selected?.supportsReasoningEffort &&
@@ -216,9 +234,43 @@ export function MemberRuntimeFields({
           )}
         </select>
       </div>
+      {windows && (
+        <div className="field">
+          <label htmlFor={contextId}>Context window</label>
+          <select
+            id={contextId}
+            name="contextTier"
+            className="cohort-select"
+            value={longVariant ? 'long' : (member.contextTier ?? '')}
+            onChange={(event) =>
+              change({
+                ...member,
+                model: longVariant ? model!.id : member.model,
+                contextTier: event.target.value === 'long' ? 'long' : undefined,
+              })
+            }
+          >
+            <button type="button" className="cohort-select-trigger">
+              {createElement('selectedcontent', { className: 'cohort-select-value' })}
+              <ChevronDown size={13} className="cohort-select-chevron" aria-hidden="true" />
+            </button>
+            <option value="">Model default{windowSize(windows.defaultTokens)}</option>
+            <option value="long">Long context{windowSize(windows.longTokens)}</option>
+          </select>
+        </div>
+      )}
+      {!windows && member.contextTier && (
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => change({ ...member, contextTier: undefined })}
+        >
+          Reset unavailable model override
+        </button>
+      )}
       {!compact && (
         <p className="muted capability-note">
-          Changing Provider resets the model and reasoning effort.
+          Changing Provider resets the model and its overrides.
         </p>
       )}
       {invalidEffort && (

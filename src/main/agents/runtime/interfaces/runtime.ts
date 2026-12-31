@@ -2,6 +2,7 @@ import type {
   ApprovalAnswer,
   Plugin,
   ReasoningEffort,
+  TeamMember,
   WorkspaceSnapshot,
 } from '../../../../shared/contracts'
 import type { AgentEvent, AgentResult, AgentTextDelta } from './events'
@@ -42,6 +43,7 @@ export interface AgentRequest {
     providerId?: string
     environment?: Record<string, string>
     reasoningEffort?: ReasoningEffort | null
+    contextTier?: TeamMember['contextTier']
   }
   directory: string
   discoverProjectInstructions?: boolean

@@ -639,6 +639,63 @@ test('Team editor selects an unconfigured library service in the Team draft and 
   ])
 })
 
+test('context window saves per Agent and hides on unsupported models and custom connections', async ({
+  openFeedback,
+}, testInfo) => {
+  const state = settingsState()
+  const windows = { defaultTokens: 200000, longTokens: 1000000 }
+  state.connection.models[0]!.contextWindows = windows
+  const page = await openFeedback(state)
+  const capture = (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(`${name}.png`), scale: 'css' })
+  const saved = async () =>
+    (await page.evaluate(() => window.cohort.bootstrap())).projects[0]!.team.members[0]?.contextTier
+  await setAppearance(page, 'light')
+  const settings = await openAgentSettings(page, 'Coordinator')
+  const model = settings.getByRole('combobox', { name: 'Model', exact: true })
+  const context = settings.getByRole('combobox', { name: 'Context window' })
+  await expect(context).toHaveCount(0)
+  await model.selectOption('reasoning-model')
+  await expect(context).toHaveValue('')
+  await expect(context.locator('option')).toHaveText(['Model default (200K)', 'Long context (1M)'])
+  await capture('01-default')
+  await settings.getByRole('combobox', { name: 'Reasoning effort', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(context).toBeFocused()
+  await context.selectOption('long')
+  await expect.poll(saved).toBe('long')
+  await expect(context).toBeFocused()
+  await capture('02-long')
+  await page.reload()
+  await page.setViewportSize({ width: 760, height: 620 })
+  await setAppearance(page, 'dark')
+  await openAgentSettings(page, 'Coordinator')
+  await expect(context).toHaveValue('long')
+  await capture('03-reloaded')
+  await model.selectOption('other-model')
+  await expect(context).toHaveCount(0)
+  await expect.poll(saved).toBeUndefined()
+  await capture('04-unsupported')
+  await model.selectOption('reasoning-model')
+  await expect(context).toHaveValue('')
+  await context.selectOption('long')
+  await expect.poll(saved).toBe('long')
+  await page.evaluate(
+    ({ vendorRef, windows }) =>
+      Reflect.get(window.cohort, 'setModelCatalogue')(vendorRef, [
+        { id: 'vendor-model', name: 'Vendor model', contextWindows: windows },
+      ]),
+    { vendorRef, windows },
+  )
+  await settings
+    .getByRole('combobox', { name: 'Provider', exact: true })
+    .selectOption('profile:vendor')
+  await model.selectOption('vendor-model')
+  await expect(context).toHaveCount(0)
+  await expect.poll(saved).toBeUndefined()
+  await capture('05-custom')
+})
+
 test('conversation runtime controls automatically save one Agent and stay consistent with Team settings and reload', async ({
   openFeedback,
 }) => {

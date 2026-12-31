@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Choose a longer context window per Agent in chat or Team settings for
+  supported GitHub Copilot, Claude Code and Codex models. The Coordinator can
+  also request long context for a teammate when needed.
 - Disable or remove assigned Skills and MCP servers from the global library
   without stopping active Agents. Calls already running can finish, and new
   calls explain why the capability is unavailable.

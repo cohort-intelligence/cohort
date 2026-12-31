@@ -33,7 +33,31 @@ export function createTeamTools(
 ): HarnessTools {
   const { operation, runId, context } = run
   const setupGuidance =
-    'Group teammates for one confirmation. Omitted runtime settings copy the Coordinator once. Switching models resets effort. For another connected Provider use its reference and catalogue model ID from list_agent_capabilities. Extra capabilities and other Providers need approval. Do not retry denied changes. Report readiness separately. If asked only for setup, do not delegate.'
+    'Group teammates for one confirmation. Omitted provider, model and matching effort copy the Coordinator once. Normally omit contextTier for the model default, even if the Coordinator uses long context. Set contextTier to long only for tasks needing extra context when list_agent_capabilities shows contextWindows for that model. For another connected Provider use its reference and catalogue model ID. Extra capabilities and other Providers need approval. Do not retry denied changes. Report readiness separately. If asked only for setup, do not delegate.'
+  const receiptFor = (result: AgentConfigurationResult) => {
+    const { id, name, prompt, model, reasoningEffort, contextTier } = result.member
+    const instructions = redactToolText(prompt).replace(/\s+/g, ' ').trim()
+    return {
+      memberId: id,
+      name: redactToolText(name).slice(0, TEAM_LIMITS.memberName),
+      instructionsPreview:
+        instructions.length > AGENT_CREATION_PREVIEW_LIMIT
+          ? `${instructions.slice(0, AGENT_CREATION_PREVIEW_LIMIT - 3).trimEnd()}...`
+          : instructions,
+      runtime: {
+        providerName: redactToolText(result.providerName).slice(0, 200),
+        model,
+        reasoningEffort: reasoningEffort ?? null,
+        ...(contextTier ? { contextTier } : {}),
+      },
+      capabilities: result.capabilities.map(({ id, name, type, status }) => ({
+        id,
+        name: redactToolText(name).slice(0, TEAM_LIMITS.pluginName),
+        type,
+        status,
+      })),
+    }
+  }
   const add = async ({
     reason,
     agent,
@@ -43,29 +67,6 @@ export function createTeamTools(
     | ReturnType<typeof addAgentParameters.parse>) => {
     if ((agent && agents) || (!agent && !agents))
       throw new Error('Provide either "agent" or "agents" (not both).')
-    const receiptFor = (result: AgentConfigurationResult) => {
-      const { id, name, prompt, model, reasoningEffort } = result.member
-      const instructions = redactToolText(prompt).replace(/\s+/g, ' ').trim()
-      return {
-        memberId: id,
-        name: redactToolText(name).slice(0, TEAM_LIMITS.memberName),
-        instructionsPreview:
-          instructions.length > AGENT_CREATION_PREVIEW_LIMIT
-            ? `${instructions.slice(0, AGENT_CREATION_PREVIEW_LIMIT - 3).trimEnd()}...`
-            : instructions,
-        runtime: {
-          providerName: redactToolText(result.providerName).slice(0, 200),
-          model,
-          reasoningEffort: reasoningEffort ?? null,
-        },
-        capabilities: result.capabilities.map(({ id, name, type, status }) => ({
-          id,
-          name: redactToolText(name).slice(0, TEAM_LIMITS.pluginName),
-          type,
-          status,
-        })),
-      }
-    }
     const recordCreated = (result: AgentConfigurationResult) => {
       const { id, name } = result.member
       collaborators.activity(
@@ -156,20 +157,20 @@ export function createTeamTools(
     }),
     defineTool(HOST_TOOL.updateAgent, {
       description:
-        'Update only the named idle teammate. Inspect its current configuration and available Providers/models with list_agent_capabilities first. Omitted fields are preserved; changing provider clears model and reasoningEffort unless supplied, and requires a connected Provider and valid catalogue model. plugins replaces that Agent’s complete Skill/MCP selection. Cannot change the Coordinator, identities, Team defaults, Plugin definitions or permission policies. Switching to a Provider beyond the Coordinator or adding new capabilities requires user confirmation. Never report unchecked or configuration-required integrations as ready.',
+        'Update only the named idle teammate. Inspect its current configuration and available Providers/models with list_agent_capabilities first. Omitted fields are preserved; changing provider clears model and reasoningEffort unless supplied, and requires a connected Provider and valid catalogue model. Changing provider or model resets contextTier unless supplied. Prefer the model default (null); use long only when needed and contextWindows is advertised. plugins replaces that Agent’s complete Skill/MCP selection. Cannot change the Coordinator, identities, Team defaults, Plugin definitions or permission policies. Switching to a Provider beyond the Coordinator or adding new capabilities requires user confirmation. Never report unchecked or configuration-required integrations as ready.',
       parameters: updateAgentParameters,
       handler: (args) =>
         guarded('Update Agent', async () => {
           const { reason, memberId, changes } = updateAgentParameters.parse(args)
           const result = await collaborators.updateAgent(run, memberId, changes, reason)
-          const { id, name, prompt, model, reasoningEffort } = result.member
-          const instructions = redactToolText(prompt).replace(/\s+/g, ' ').trim()
+          const { id, name } = result.member
           const changedFields = [
             ...(changes.name !== undefined ? ['Name'] : []),
             ...(changes.prompt !== undefined ? ['Instructions'] : []),
             ...(changes.provider !== undefined ? ['Provider'] : []),
             ...(changes.model !== undefined ? ['Model'] : []),
             ...(changes.reasoningEffort !== undefined ? ['Reasoning effort'] : []),
+            ...(changes.contextTier !== undefined ? ['Context window'] : []),
             ...(changes.plugins !== undefined ? ['Skills & MCP'] : []),
             ...(changes.tools !== undefined ? ['Tools'] : []),
           ]
@@ -182,26 +183,7 @@ export function createTeamTools(
             redactToolText(`${name} (${id})\n${reason}`),
             ACTIVITY_STATUS.complete,
             {
-              agentUpdate: {
-                memberId: id,
-                name: redactToolText(name).slice(0, TEAM_LIMITS.memberName),
-                instructionsPreview:
-                  instructions.length > AGENT_CREATION_PREVIEW_LIMIT
-                    ? `${instructions.slice(0, AGENT_CREATION_PREVIEW_LIMIT - 3).trimEnd()}...`
-                    : instructions,
-                runtime: {
-                  providerName: redactToolText(result.providerName).slice(0, 200),
-                  model,
-                  reasoningEffort: reasoningEffort ?? null,
-                },
-                capabilities: result.capabilities.map(({ id, name, type, status }) => ({
-                  id,
-                  name: redactToolText(name).slice(0, TEAM_LIMITS.pluginName),
-                  type,
-                  status,
-                })),
-                changedFields,
-              },
+              agentUpdate: { ...receiptFor(result), changedFields },
             },
           )
           await collaborators.persist()

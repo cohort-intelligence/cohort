@@ -15,13 +15,39 @@ const modelsSchema = z
   .max(1000)
 
 export function claudeModels(value: unknown): ProviderModel[] {
-  return modelsSchema.parse(value).map((model) => ({
-    id: model.value,
-    name: model.displayName,
-    ...(model.resolvedModel && model.resolvedModel !== model.value
-      ? { aliases: [model.resolvedModel] }
-      : {}),
-    supportsReasoningEffort: model.supportsEffort,
-    supportedReasoningEfforts: model.supportedEffortLevels,
-  }))
+  const rows = modelsSchema.parse(value)
+  const ids = new Set(rows.map((model) => model.value))
+  const pairs = new Map<string, (typeof rows)[number]>()
+  for (const row of rows) {
+    const base = row.value.replace(/\s*\[1m\]$/i, '')
+    if (base !== row.value && ids.has(base)) pairs.set(base, row)
+  }
+  const variants = new Set(pairs.values())
+  return rows
+    .filter((model) => !variants.has(model))
+    .map((model) => {
+      const variant = pairs.get(model.value)
+      const resolved = variant?.resolvedModel
+      return {
+        ...(variant
+          ? {
+              contextWindows: {
+                defaultTokens: 200000,
+                longTokens: 1000000,
+                longAliases:
+                  resolved && resolved !== model.resolvedModel && !ids.has(resolved)
+                    ? [variant.value, resolved]
+                    : [variant.value],
+              },
+            }
+          : {}),
+        id: model.value,
+        name: model.displayName,
+        ...(model.resolvedModel && model.resolvedModel !== model.value
+          ? { aliases: [model.resolvedModel] }
+          : {}),
+        supportsReasoningEffort: model.supportsEffort,
+        supportedReasoningEfforts: model.supportedEffortLevels,
+      }
+    })
 }

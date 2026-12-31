@@ -108,6 +108,29 @@ function sdkWithPendingTool(outcome: 'success' | 'failure' = 'success') {
 }
 
 describe('Claude Code portable invocation contract', () => {
+  it('uses the exact native long variant only when requested and still offered', async () => {
+    const { query } = sdk()
+    const models = vi.fn(async () => [
+      { id: 'sonnet', name: 'Sonnet', contextWindows: { longAliases: ['sonnet[1m]'] } },
+    ])
+    const adapter = new ClaudeAdapter(await temporaryDirectory(), { query, models })
+    const request = agentRequest()
+    request.agent.provider = { type: 'claude-code' }
+    request.agent.model = 'sonnet'
+    await adapter.invoke(request)
+    expect(models).not.toHaveBeenCalled()
+    request.agent.contextTier = 'long'
+    await adapter.invoke(request)
+    expect(query.mock.calls.map(([input]) => input.options?.model)).toEqual([
+      'sonnet',
+      'sonnet[1m]',
+    ])
+    models.mockResolvedValueOnce([])
+    await expect(adapter.invoke(request)).rejects.toThrow(/no longer offers long context/)
+    expect(query).toHaveBeenCalledTimes(2)
+    await adapter.stop()
+  })
+
   it.each([false, true])(
     'collects the same final answer with streaming consumer %s',
     async (streaming) => {

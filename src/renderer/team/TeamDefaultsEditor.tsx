@@ -1,4 +1,5 @@
 import type { TeamDefinition, WorkspaceSnapshot } from '../../shared/contracts'
+import { effectiveModel } from '../../shared/agent-settings'
 import { COPILOT_PROVIDER } from '../../shared/model-provider'
 import { useProviderProfiles } from '../providers/ProviderContext'
 import { resolveProvider } from '../providers/provider-settings'
@@ -30,7 +31,17 @@ export function TeamDefaultsEditor({ team, connection, change }: Props) {
         value={team.defaults.model}
         label="Default model"
         emptyLabel={direct?.type === 'copilot' ? 'Copilot runtime default' : 'No Team default'}
-        change={(model) => change({ ...team, defaults: { ...team.defaults, model } })}
+        change={(model) => {
+          const next = { ...team, defaults: { ...team.defaults, model } }
+          change({
+            ...next,
+            members: team.members.map((member) =>
+              member.contextTier && effectiveModel(team, member) !== effectiveModel(next, member)
+                ? { ...member, contextTier: undefined }
+                : member,
+            ),
+          })
+        }}
       />
     </section>
   )

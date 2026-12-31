@@ -34,6 +34,7 @@ export function newAgentDraft(team: TeamDefinition): TeamMember {
     provider: structuredClone(effectiveProvider(team, coordinator)),
     model: effectiveModel(team, coordinator),
     reasoningEffort: coordinator.reasoningEffort ?? null,
+    contextTier: coordinator.contextTier,
     tools: { builtins: [...(team.tools ?? defaultToolSettings()).builtins], disabled: [] },
   }
 }
@@ -53,6 +54,7 @@ export function duplicateAgentDraft(team: TeamDefinition, source: TeamMember): T
     provider: structuredClone(effectiveProvider(team, source)),
     model: effectiveModel(team, source),
     reasoningEffort: source.reasoningEffort ?? null,
+    contextTier: source.contextTier,
     plugins: [...effectivePluginIds(team, source)],
     tools: {
       builtins: [...effectiveTools.settings.builtins],

@@ -86,6 +86,7 @@ export const teamSchema = z
             provider: modelProviderSchema.nullable().optional(),
             model: text.nullable().default(null),
             reasoningEffort: reasoningEffortSchema.nullable().optional(),
+            contextTier: z.literal('long').nullable().optional(),
             plugins: z.array(id).default([]),
             excludedPlugins: z.array(id).optional(),
             tools: agentToolSelectionSchema.optional(),

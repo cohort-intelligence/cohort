@@ -279,6 +279,76 @@ describe('UI quick Agent creation', () => {
 })
 
 describe('Coordinator Agent capability setup', () => {
+  it('defaults new teammates to model context and only applies supported explicit overrides', async () => {
+    const { controller, harness, projectId, discussionId } = await fixture()
+    const contextWindows = { defaultTokens: 200000, longTokens: 1000000 }
+    harness.models = [
+      { id: 'wide', name: 'Wide', contextWindows },
+      { id: 'fixed', name: 'Fixed' },
+    ]
+    await controller.connect()
+    const team = controller.team(projectId)
+    team.members[0]!.model = 'wide'
+    team.members[0]!.contextTier = 'long'
+    await controller.command({ type: 'save-team', projectId, team })
+    harness.behavior = async (_context, _prompt, tools, callbacks) => {
+      const catalogue = (await invoke(
+        tools,
+        'list_agent_capabilities',
+        {},
+      )) as AgentCapabilityCatalogue
+      expect(
+        catalogue.providers.find((p) => p.provider.type === 'copilot')?.models[0]?.contextWindows,
+      ).toEqual(contextWindows)
+      const reason = 'Configure reviewers.'
+      await expect(
+        invoke(tools, 'create_agent', {
+          reason,
+          agent: { name: 'Invalid', prompt: 'Inspect', model: 'fixed', contextTier: 'long' },
+        }),
+      ).rejects.toThrow(/long context is unavailable/i)
+      await invoke(tools, 'create_agent', {
+        reason,
+        agents: [
+          { name: 'Normal', prompt: 'Inspect a file.' },
+          { name: 'Large', prompt: 'Review a large change.', contextTier: 'long' },
+        ],
+      })
+      const memberId = controller.team(projectId).members.at(-1)!.id
+      const update = (changes: unknown) =>
+        invoke(tools, 'update_agent', { reason, memberId, changes })
+      expect(await update({ name: 'Wide review' })).toMatchObject({
+        member: { contextTier: 'long' },
+      })
+      expect(await update({ contextTier: null })).toMatchObject({ member: { contextTier: null } })
+      expect(await update({ contextTier: 'long' })).toMatchObject({
+        member: { contextTier: 'long' },
+      })
+      await update({ model: 'fixed' })
+      callbacks.event({ type: 'message', id: 'result', content: 'Configured.' })
+    }
+    await controller.command({ type: 'send', discussionId, content: 'Configure reviewers.' })
+    await idle(controller)
+    const snapshot = controller.snapshot()
+    expect(snapshot.discussions[0]!.error).toBeNull()
+    const members = controller.team(projectId).members.slice(3)
+    expect(members.map((m) => [m.model, m.contextTier])).toEqual([
+      ['wide', undefined],
+      ['fixed', undefined],
+    ])
+    expect(
+      snapshot.activities.find((a) => a.agentCreation?.name === 'Large')?.agentCreation?.runtime
+        ?.contextTier,
+    ).toBe('long')
+    expect(
+      snapshot.activities.some(
+        (a) =>
+          a.agentUpdate?.changedFields.includes('Context window') &&
+          a.agentUpdate.runtime?.contextTier === 'long',
+      ),
+    ).toBe(true)
+  })
+
   it('discovers template metadata and rejects a stale selection during capability approval', async () => {
     const f = await libraryFixture()
     const original = f.controller.team(f.projectId)
@@ -1113,6 +1183,7 @@ describe('Coordinator Agent capability setup', () => {
           name: 'Claude Sonnet 4.5',
           supportsReasoningEffort: true,
           supportedReasoningEfforts: ['low', 'high'],
+          contextWindows: { defaultTokens: 200000, longTokens: 1000000 },
         },
         {
           id: 'claude-haiku-4-5',
@@ -1125,7 +1196,13 @@ describe('Coordinator Agent capability setup', () => {
       status: 'ready',
       authenticated: true,
       error: null,
-      models: [{ id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex' }],
+      models: [
+        {
+          id: 'gpt-5.3-codex',
+          name: 'GPT-5.3 Codex',
+          contextWindows: { defaultTokens: 272000, longTokens: 872000 },
+        },
+      ],
     }
     const adapters: Record<
       'copilot' | 'codex' | 'claude-code' | 'gemini' | 'cursor',
@@ -1250,6 +1327,7 @@ describe('Coordinator Agent capability setup', () => {
           provider: { type: 'claude-code' },
           model: 'claude-sonnet-4-5',
           reasoningEffort: 'high',
+          contextTier: 'long',
         },
       })) as { member: { id: string } }
       createdId = created.member.id
@@ -1266,7 +1344,7 @@ describe('Coordinator Agent capability setup', () => {
         invoke(tools, 'update_agent', {
           reason: 'Switch reviewer to Codex.',
           memberId: createdId,
-          changes: { provider: { type: 'codex' }, model: 'gpt-5.3-codex' },
+          changes: { provider: { type: 'codex' }, model: 'gpt-5.3-codex', contextTier: 'long' },
         }),
       ).resolves.toMatchObject({
         member: {
@@ -1301,7 +1379,7 @@ describe('Coordinator Agent capability setup', () => {
     const firstApproval = await approval(controller)
     expect(firstApproval).toMatchObject({
       title: 'Use Claude Code for Cross-Model Reviewer',
-      detail: expect.stringContaining('Claude Code / claude-sonnet-4-5 / high'),
+      detail: expect.stringContaining('Claude Code / claude-sonnet-4-5 / high / Long context'),
     })
     await controller.command({
       type: 'respond',
@@ -1320,7 +1398,7 @@ describe('Coordinator Agent capability setup', () => {
     )
     expect(secondApproval).toMatchObject({
       title: 'Use Codex for Cross-Model Reviewer',
-      detail: expect.stringContaining('Codex / gpt-5.3-codex'),
+      detail: expect.stringContaining('Codex / gpt-5.3-codex / Long context'),
     })
     await controller.command({
       type: 'respond',

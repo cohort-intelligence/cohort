@@ -21,6 +21,9 @@ const configurationSchema = z
     provider: modelProviderSchema,
     model: memberFields.model.removeDefault(),
     reasoningEffort: reasoningEffortSchema.nullable(),
+    contextTier: memberFields.contextTier.describe(
+      'Normally omit. Use long only when the model advertises contextWindows and the task needs extra context. Use null to reset to the model default.',
+    ),
     plugins: z
       .array(z.string().min(1).max(160))
       .refine((ids) => new Set(ids).size === ids.length, 'Plugin IDs must be unique.'),
@@ -93,6 +96,7 @@ export interface AgentAvailableModel {
   supportsReasoningEffort?: boolean
   supportedReasoningEfforts?: ModelReasoningEffort[]
   defaultReasoningEffort?: ModelReasoningEffort
+  contextWindows?: ModelConnection['models'][number]['contextWindows']
 }
 
 export interface AgentAvailableProvider {
@@ -133,6 +137,7 @@ export const agentCreationSchema = z.object({
       providerName: z.string().min(1).max(200),
       model: z.string().min(1).max(512).nullable(),
       reasoningEffort: reasoningEffortSchema.nullable().optional(),
+      contextTier: memberFields.contextTier,
     })
     .optional(),
   capabilities: z.array(
@@ -155,7 +160,7 @@ export interface AgentCapabilityCatalogue {
   coordinatorId: string
   agentTemplates: Pick<AgentTemplate, 'id' | 'revision' | 'name' | 'description'>[]
   nextTemplateOffset: number | null
-  members: (Pick<TeamMember, 'id' | 'name' | 'model' | 'plugins'> & {
+  members: (Pick<TeamMember, 'id' | 'name' | 'model' | 'plugins' | 'contextTier'> & {
     provider: ModelProvider
     reasoningEffort: ReasoningEffort | null
     busy: boolean

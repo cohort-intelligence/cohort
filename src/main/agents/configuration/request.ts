@@ -72,6 +72,7 @@ export function createAgentRequest(
       model: effectiveModel(context.project.team, context.member),
       provider: effectiveProvider(context.project.team, context.member),
       reasoningEffort: context.member.reasoningEffort,
+      contextTier: context.member.contextTier,
     },
     directory: context.directory,
     discoverProjectInstructions: !context.compaction && !isPersonal(context.project),
@@ -129,6 +130,7 @@ export function validateModelConfiguration(
         provider,
         model: effectiveModel(project.team, member),
         reasoningEffort: member.reasoningEffort,
+        contextTier: member.contextTier,
       },
       models,
     )

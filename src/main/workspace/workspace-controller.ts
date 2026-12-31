@@ -220,6 +220,7 @@ export class WorkspaceController {
         capabilitiesChanged: () => this.capabilitiesChanged(),
         providers: () => this.providers,
         connection: () => this.models.connection,
+        connections: () => this.models.connections(),
         discussions: () => this.state.discussions,
         memberBusy: (projectId, memberId, operationId) =>
           [...this.operations.values()].some(

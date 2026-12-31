@@ -1,4 +1,10 @@
+import { execFile } from 'node:child_process'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { z } from 'zod'
+import { readBoundedUtf8 } from '../../../storage/file-operations'
+import { InterruptedRun } from '../../runtime/errors'
+import { bundledCodexExecutable } from './client'
 import { modelReasoningEffortSchema } from '../../../../shared/team-model'
 import type { ProviderModel } from '../../../providers/model-provider'
 import type { CodexSession } from './client'
@@ -21,7 +27,55 @@ const pageSchema = z.object({
   nextCursor: z.string().min(1).nullable(),
 })
 
-export async function codexModels(client: CodexSession): Promise<ProviderModel[]> {
+const rawModel = z.object({
+  slug: z.string().min(1),
+  context_window: z.number().int().positive(),
+  max_context_window: z.number().int().positive(),
+})
+const catalogueLimit = 8 * 1024 * 1024
+
+// model/list controls availability; only the raw Codex catalogue includes both window sizes.
+async function addContextWindows(
+  models: ProviderModel[],
+  home: string,
+  env: NodeJS.ProcessEnv,
+  signal: AbortSignal,
+) {
+  try {
+    const cached = await readBoundedUtf8(join(home, 'models_cache.json'), catalogueLimit)
+    const raw =
+      cached ??
+      (
+        await promisify(execFile)(bundledCodexExecutable(), ['debug', 'models', '--bundled'], {
+          cwd: home,
+          env,
+          signal,
+          timeout: 5000,
+          windowsHide: true,
+          maxBuffer: catalogueLimit,
+        })
+      ).stdout
+    const { models: rows } = z
+      .object({ models: z.array(z.unknown()).max(1000) })
+      .parse(JSON.parse(raw))
+    const byId = new Map(models.map((model) => [model.id, model]))
+    for (const row of rows) {
+      const parsed = rawModel.safeParse(row)
+      if (!parsed.success) continue
+      const { slug, context_window: defaultTokens, max_context_window: longTokens } = parsed.data
+      const model = byId.get(slug)
+      if (model && longTokens > defaultTokens) model.contextWindows = { defaultTokens, longTokens }
+    }
+  } catch {
+    if (signal.aborted) throw new InterruptedRun()
+    // Missing optional metadata must not prevent using the normal model catalogue.
+  }
+}
+
+export async function codexModels(
+  client: CodexSession,
+  account?: { home: string; env: NodeJS.ProcessEnv; signal: AbortSignal },
+): Promise<ProviderModel[]> {
   const models: ProviderModel[] = []
   const cursors = new Set<string>()
   let cursor: string | null = null
@@ -55,5 +109,6 @@ export async function codexModels(client: CodexSession): Promise<ProviderModel[]
       if (cursors.size > 100) throw new Error('The Codex model catalogue has too many pages.')
     }
   } while (cursor)
+  if (account) await addContextWindows(models, account.home, account.env, account.signal)
   return models
 }

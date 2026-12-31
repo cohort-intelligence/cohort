@@ -46,7 +46,7 @@ export function AgentCreatedCard({
   const runtimeSummary = runtime
     ? `${runtime.providerName} / ${runtime.model ?? 'Runtime default'}${
         runtime.reasoningEffort ? ` / ${runtime.reasoningEffort}` : ''
-      }`
+      }${runtime.contextTier ? ' / Long context' : ''}`
     : null
   const skills: Capability[] = []
   const mcpIssues: Capability[] = []

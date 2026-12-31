@@ -110,7 +110,7 @@ export class ClaudeAccount extends ModelProviderAdapter {
     }
   }
 
-  private async models(signal: AbortSignal) {
+  async models(signal: AbortSignal) {
     const options = await this.options(signal)
     if (signal.aborted) throw new InterruptedRun()
     const controller = new AbortController()

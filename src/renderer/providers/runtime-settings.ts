@@ -5,7 +5,7 @@ export function withMemberProvider(
   member: TeamMember,
   provider: TeamMember['provider'],
 ): TeamMember {
-  return { ...member, provider, model: null, reasoningEffort: null }
+  return { ...member, provider, model: null, reasoningEffort: null, contextTier: undefined }
 }
 
 export function withTeamProvider(
@@ -16,7 +16,7 @@ export function withTeamProvider(
     ...team,
     defaults: { ...team.defaults, provider, model: null },
     members: team.members.map((member) =>
-      member.provider ? member : { ...member, model: null, reasoningEffort: null },
+      member.provider ? member : withMemberProvider(member, undefined),
     ),
   }
 }
