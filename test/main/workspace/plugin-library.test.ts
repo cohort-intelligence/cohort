@@ -15,6 +15,8 @@ import { SettingsStore } from '../../../src/main/storage/settings-store'
 import { fixtureTool } from '../tools/test-support'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import { deferred } from './controller-fixture'
+import { workspacePluginCheck } from '../../../src/main/workspace/plugin-lifecycle'
+import * as skillImporter from '../../../src/main/plugins/skill-importer'
 
 const controllers: WorkspaceController[] = []
 afterEach(async () => {
@@ -196,6 +198,87 @@ describe('Plugin library Workspace integration', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('checks library state before Team copies and distinguishes one Agent losing access', async () => {
+    const { controller, project } = await fixture()
+    const plugin = mcp()
+    const target = { projectId: project.id, memberId: 'coordinator' }
+    await controller.command({ type: 'add-mcp-plugins', plugins: [{ plugin, credentials: {} }] })
+    await controller.command({ type: 'use-library-plugin', id: plugin.id, target })
+    const check = (memberId: string) =>
+      workspacePluginCheck(
+        () => controller.snapshot().settings!.global,
+        () => controller.snapshot().projects[0],
+        memberId,
+      )
+    const current = check(target.memberId)
+    expect(current(plugin)).toBeUndefined()
+    expect(check('reviewer')(plugin)).toBe('unassigned')
+    await controller.command({ type: 'set-library-plugin-enabled', id: plugin.id, enabled: false })
+    expect(current(plugin)).toBe('disabled')
+    await controller.command({ type: 'set-library-plugin-enabled', id: plugin.id, enabled: true })
+    expect(current(plugin)).toBeUndefined()
+    await controller.command({ type: 'remove-library-plugin', id: plugin.id })
+    expect(current(plugin)).toBe('removed')
+  })
+
+  it('defers physical removal until the final active Skill read finishes', async () => {
+    const f = await fixture()
+    const source = await temporaryDirectory()
+    await writeFile(join(source, 'SKILL.md'), manifest('busy'))
+    const { plugin } = await importSkill(f.controller, source)
+    const first = deferred()
+    const second = deferred()
+    const inspect = vi.spyOn(skillImporter, 'inspectSkill')
+    for (const gate of [first, second])
+      inspect.mockImplementationOnce(async () => {
+        await gate.promise
+        return { name: 'busy', description: 'Skill instructions.' }
+      })
+    const reads = [first, second].map(() =>
+      f.controller.checkPlugin({ plugin }).catch((error: unknown) => error),
+    )
+    try {
+      await f.controller.command({ type: 'remove-library-plugin', id: plugin.id })
+      expect(f.controller.snapshot().settings!.global.plugins).toEqual([])
+      first.resolve()
+      expect(await reads[0]).toBeInstanceOf(Error)
+      expect((await stat(plugin.directory)).isDirectory()).toBe(true)
+    } finally {
+      first.resolve()
+      second.resolve()
+      await Promise.all(reads)
+    }
+    await f.controller.shutdown()
+    await expect(stat(plugin.directory)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('resumes interrupted Skill cleanup and removes inherited references on restart', async () => {
+    const f = await fixture()
+    const source = await temporaryDirectory()
+    await writeFile(join(source, 'SKILL.md'), manifest('restart'))
+    const { plugin } = await importSkill(f.controller, source)
+    const team = structuredClone(f.project.team)
+    team.plugins.push(plugin)
+    team.defaults.plugins.push(plugin.id)
+    team.members[1]!.excludedPlugins = [plugin.id]
+    await f.controller.command({
+      type: 'save-team',
+      projectId: f.project.id,
+      team,
+      acknowledgePluginRisk: true,
+    })
+    await f.controller.shutdown()
+    await f.library.remove(plugin.id)
+    expect((await stat(plugin.directory)).isDirectory()).toBe(true)
+    const restored = new WorkspaceController(f.root)
+    controllers.push(restored)
+    const snapshot = await restored.initialize()
+    expect(snapshot.projects[0]!.team.defaults.plugins).toEqual([])
+    expect(snapshot.projects[0]!.team.members[1]!.excludedPlugins).toEqual([])
+    await expect(stat(plugin.directory)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(join(source, 'SKILL.md'), 'utf8')).toContain('restart')
+  })
+
   it('imports Skills for one Agent, preserves default assignments and permissions, and survives restart', async () => {
     const f = await fixture()
     const source = await temporaryDirectory()
@@ -227,14 +310,28 @@ describe('Plugin library Workspace integration', () => {
     expect(next.settings!.global.plugins).toEqual([entry])
     expect(next.projects[0]!.team).toEqual(snapshot.projects[0]!.team)
     expect(JSON.parse(await readFile(join(f.root, 'workspace.json'), 'utf8')).version).toBe(2)
-    await expect(
-      restored.command({ type: 'remove-library-plugin', id: entry.plugin.id }),
-    ).rejects.toThrow('used by')
-    const team = structuredClone(next.projects[0]!.team)
-    team.plugins = []
-    team.members[0]!.plugins = []
-    await restored.command({ type: 'save-team', projectId: f.project.id, team })
-    await restored.command({ type: 'remove-library-plugin', id: entry.plugin.id })
+    const disabled = await restored.command({
+      type: 'set-library-plugin-enabled',
+      id: entry.plugin.id,
+      enabled: false,
+    })
+    expect(disabled.projects[0]!.team.members[0]!.plugins).toEqual([entry.plugin.id])
+    expect(disabled.settings!.global.plugins[0]!.plugin.enabled).toBe(false)
+    const removed = await restored.command({ type: 'remove-library-plugin', id: entry.plugin.id })
+    expect(removed.projects[0]!.team.plugins).toEqual([])
+    expect(removed.projects[0]!.team.members[0]!.plugins).toEqual([])
+    const stale = structuredClone(next.projects[0]!.team)
+    stale.members[0]!.prompt = 'Edited before removal'
+    await restored.command({
+      type: 'save-team',
+      projectId: f.project.id,
+      team: stale,
+      acknowledgePluginRisk: true,
+    })
+    expect((await f.library.settingsStore.repository(f.project.id)).team.members[0]).toMatchObject({
+      plugins: [],
+      prompt: 'Edited before removal',
+    })
     if (entry.plugin.type !== 'skill') throw new Error('Expected Skill.')
     await expect(stat(entry.plugin.directory)).rejects.toMatchObject({ code: 'ENOENT' })
     expect(await readFile(join(source, 'SKILL.md'), 'utf8')).toContain('fixture')

@@ -238,8 +238,8 @@ controller or a captured mutable-state snapshot:
   discussion and Agent tab. Settings retains its separate modal flow.
   Conversation commands reuse the same import services and allow adjusting
   Tools, Skills, MCP services and Plugin updates while an Agent is running
-  (taking effect on the next invocation; only fatal configuration errors or
-  removing a currently running Agent are blocked). A single
+  (new assignments take effect on the next invocation; revocations also block
+  new calls in an ongoing invocation). A single
   confirmed command records a timestamped choice and typed outcome on the
   originating activity, including when a library import or credential save
   succeeds but assignment or verification does not. Imported IDs allow retrying
@@ -551,8 +551,8 @@ still precedes the existing Tool `before` hook; denial and recovered error
 results still reach `after`. Cancellation throws without outcome hooks.
 
 The base does not own retries, permissions, SDK resources or application state.
-Skills are passive instruction resources. Copilot receives assigned directories
-through its SDK. Codex, Claude Code and Gemini instead receive an assigned Skill catalogue
+Skills are passive instruction resources. Workspace Agents, including Copilot,
+receive an assigned Skill catalogue
 and a scoped, read-only tool from [ToolAgentRuntime](../src/main/tools/agent-runtime.ts).
 It loads `SKILL.md` and referenced text files on demand. Native Skill discovery
 and execution stay disabled; any project action still uses the existing tool policy.

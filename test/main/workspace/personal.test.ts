@@ -7,7 +7,7 @@ import { StoragePaths, toolSessionId } from '../../../src/main/storage/paths'
 import { WorkspaceStore } from '../../../src/main/workspace/store'
 import { WorkspaceController } from '../../../src/main/workspace/workspace-controller'
 import { PluginLibrary } from '../../../src/main/plugins/plugin-library'
-import { assignPlugin, effectivePluginIds } from '../../../src/shared/agent-settings'
+import { effectivePluginIds } from '../../../src/shared/agent-settings'
 import { PERSONAL_SPACE_ID } from '../../../src/shared/personal'
 import { testCredentialCipher } from '../../support/credential-cipher'
 import { makeRepository, temporaryDirectory } from '../../support/project'
@@ -520,7 +520,7 @@ describe('Instant conversations without a workspace', () => {
     await expect(stat(scratchDir)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('defaults to no Skills or MCPs in Instant, persists explicit/Select-all choices, and releases unchecked items for library deletion', async () => {
+  it('persists explicit Instant selections and detaches only the removed library item', async () => {
     const root = await temporaryDirectory()
     const library = new PluginLibrary(root, undefined, testCredentialCipher())
     const controller = new WorkspaceController(root, new FakeHarness(), undefined, library)
@@ -594,28 +594,9 @@ describe('Instant conversations without a workspace', () => {
     expect(reloadedSelected.has(skillId)).toBe(true)
     expect(reloadedSelected.has('mcp-enabled')).toBe(true)
 
-    // Active Instant usage blocks deleting from Global Library until unchecked.
-    await expect(
-      restored.command({ type: 'remove-library-plugin', id: 'mcp-enabled' }),
-    ).rejects.toThrow('used by "Instant"')
-
-    const deselectedTeam = structuredClone(reloaded.personal!.team)
-    deselectedTeam.members[0] = assignPlugin(
-      deselectedTeam,
-      deselectedTeam.members[0]!,
-      'mcp-enabled',
-      false,
-    )
-    const afterUncheck = await restored.command({
-      type: 'save-team',
-      projectId: PERSONAL_SPACE_ID,
-      team: deselectedTeam,
-      acknowledgePluginRisk: true,
-    })
-    expect(afterUncheck.personal!.team.plugins.some((plugin) => plugin.id === 'mcp-enabled')).toBe(
-      false,
-    )
-    await restored.command({ type: 'remove-library-plugin', id: 'mcp-enabled' })
+    const removed = await restored.command({ type: 'remove-library-plugin', id: 'mcp-enabled' })
+    expect(removed.personal!.team.plugins.map(({ id }) => id)).toEqual([skillId])
+    expect(removed.personal!.team.members[0]!.plugins).toEqual([skillId])
     expect(
       restored
         .snapshot()

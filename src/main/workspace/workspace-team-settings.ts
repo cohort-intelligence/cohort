@@ -39,6 +39,8 @@ function activePlugins(team: TeamDefinition): string {
 }
 interface WorkspaceTeamSettingsHost {
   globalError(): string | null
+  reconcile(team: TeamDefinition): TeamDefinition
+  capabilitiesChanged(): void
   providers(): ProviderProfile[]
   connection(): WorkspaceSnapshot['connection']
   discussions(): Discussion[]
@@ -88,6 +90,7 @@ export class WorkspaceTeamSettings {
     acknowledgePluginRisk: boolean,
     operationId?: string,
   ): Promise<void> {
+    team = this.host.reconcile(team)
     if (isPersonal(project)) validatePersonalTeam(team)
     this.requireSettings(project)
     const previousTeam = project.team
@@ -205,6 +208,8 @@ export class WorkspaceTeamSettings {
       this.settingsHashes.set(project.id, hash)
       project.settingsError = null
       project.settingsHash = hash
+      const reconciled = this.host.reconcile(project.team)
+      if (reconciled !== project.team) await this.commitTeam(project, reconciled)
       for (const discussion of this.host
         .discussions()
         .filter((item) => item.projectId === project.id))
@@ -221,6 +226,7 @@ export class WorkspaceTeamSettings {
     previousTeam = project.team,
   ): Promise<void> {
     this.requireSettings(project)
+    team = this.host.reconcile(team)
     if (project.team !== previousTeam)
       throw new Error('The Team changed while configuring this Agent. Read it again and retry.')
     if (isPersonal(project)) {
@@ -243,6 +249,7 @@ export class WorkspaceTeamSettings {
         ],
       })
       project.team = normalized
+      this.host.capabilitiesChanged()
       return
     }
     const expected = this.settingsHashes.get(project.id)
@@ -257,6 +264,7 @@ export class WorkspaceTeamSettings {
       this.settingsHashes.set(project.id, hash)
       project.settingsHash = hash
       project.team = structuredClone(team)
+      this.host.capabilitiesChanged()
       for (const discussion of this.host
         .discussions()
         .filter((item) => item.projectId === project.id)) {

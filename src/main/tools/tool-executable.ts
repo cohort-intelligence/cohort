@@ -43,6 +43,8 @@ export class ToolExecutable extends Executable<ToolInput, ToolResult, ToolExecut
     { tool, args, run }: ToolInput,
     context: ToolExecutionContext,
   ): Promise<ToolResult> {
+    const denied = tool.denial?.(args)
+    if (denied) return denied
     const invocation = context.invocation
     const authorization = tool.permissionHandledByTool
       ? true
@@ -50,6 +52,8 @@ export class ToolExecutable extends Executable<ToolInput, ToolResult, ToolExecut
           required: run.approvalRequired?.has(tool.id),
           toolCallId: invocation.toolCallId,
         })
+    const revoked = tool.denial?.(args)
+    if (revoked) return revoked
     let result: ToolResult
     if (!authorization) {
       result = {
@@ -71,6 +75,8 @@ export class ToolExecutable extends Executable<ToolInput, ToolResult, ToolExecut
             : toolActivityPreview(args ?? {}),
         ...(typeof authorization === 'string' ? { toolAuthorization: authorization } : {}),
       })
+      const unavailable = tool.denial?.(args)
+      if (unavailable) return unavailable
       const value = tool.execute
         ? await tool.execute(args, context)
         : tool.handler

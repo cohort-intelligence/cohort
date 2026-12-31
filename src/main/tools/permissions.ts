@@ -91,7 +91,7 @@ export class ToolPermissions {
       rememberCall(allowance)
       return allowance
     }
-    if (!context.ask) return false
+    if (!context.ask || tool.denial?.(args)) return false
     const key = JSON.stringify([context.sessionId, tool.id, identity, state.discussion.revision])
     const existing = mode === TOOL_PERMISSION.askOnce ? this.pending.get(key) : undefined
     if (existing) {
@@ -127,6 +127,8 @@ export class ToolPermissions {
         isPending?: () => boolean,
       ): Promise<ApprovalAnswer> => {
         if (!answer.approved) return answer
+        if (tool.denial?.(args))
+          return { approved: false, answer: 'This capability is no longer available.' }
         const check = () => {
           validate()
           if (isPending && !isPending()) throw new InterruptedRun()
@@ -177,6 +179,7 @@ export class ToolPermissions {
               `Provider: ${tool.provider}\nWorking directory: ${context.directory}\nArguments:\n${tool.name === HOST_TOOL.proposePluginSetup ? '(Review in the setup card.)' : serializeToolValue(args)}\nDiscussion and project grants allow this tool with ANY arguments. Tools and commands may access other directories and services; this is not an OS sandbox.`,
             ),
           toolApproval: {
+            unavailable: () => Boolean(tool.denial?.(args)),
             request: { toolId: tool.id, identity, scopes, defaultScope },
             resolve,
             evaluate,

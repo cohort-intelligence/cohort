@@ -37,6 +37,8 @@ export interface ManagedTool extends AgentTool {
   provider: string
   defaultPermission: ToolPermission
   identity?: string
+  pluginId?: string
+  denial?(args: unknown): ToolResult | undefined
   redactionSecrets?: readonly string[]
   permissionHandledByTool?: boolean
   execute?(args: unknown, context: ToolExecutionContext): Promise<unknown>

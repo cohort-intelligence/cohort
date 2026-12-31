@@ -179,7 +179,10 @@ export class PluginLibrary {
       const current = await this.settingsStore.global()
       if (current.plugins.length + entries.length > PLUGIN_LIBRARY_LIMIT)
         throw new Error(`The Plugin library can contain at most ${PLUGIN_LIBRARY_LIMIT} entries.`)
-      const ids = new Set(current.plugins.map((entry) => entry.plugin.id))
+      const ids = new Set([
+        ...current.plugins.map((entry) => entry.plugin.id),
+        ...(current.removedPlugins ?? []).map(({ id }) => id),
+      ])
       for (const entry of entries) {
         if (ids.has(entry.plugin.id)) throw new Error('This Plugin already exists in the library.')
         ids.add(entry.plugin.id)
@@ -299,32 +302,55 @@ export class PluginLibrary {
     })
   }
 
-  remove(id: string): Promise<void> {
+  remove(id: string): Promise<GlobalSettings> {
     return this.serialize(async () => {
       const previous = await this.read()
-      const settings = await this.settingsStore.global()
-      const entry = settings.plugins.find((entry) => entry.plugin.id === id)
-      if (!entry) throw new Error('This Plugin no longer exists.')
-      await commitWithRollback(
+      return commitWithRollback(
         () => this.write(previous.filter((entry) => entry.id !== id)),
         () =>
-          this.settingsStore.updateGlobal((current) => ({
-            ...current,
-            plugins: current.plugins.filter((entry) => entry.plugin.id !== id),
-          })),
+          this.settingsStore.updateGlobal((current) => {
+            const entry = current.plugins.find((entry) => entry.plugin.id === id)
+            if (!entry) throw new Error('This Plugin no longer exists.')
+            const owned =
+              entry.plugin.type === 'skill' &&
+              /^[a-f0-9-]{36}$/.test(id) &&
+              resolve(entry.plugin.directory) === join(this.importer.directory, id)
+            return {
+              ...current,
+              plugins: current.plugins.filter((entry) => entry.plugin.id !== id),
+              removedPlugins: [
+                ...(current.removedPlugins ?? []),
+                { id, ...(owned && { pendingSkill: true as const }) },
+              ],
+              agentTemplates: current.agentTemplates.map((template) => {
+                const plugins = template.plugins.filter((plugin) => plugin.id !== id)
+                return plugins.length === template.plugins.length
+                  ? template
+                  : { ...template, plugins, revision: template.revision + 1 }
+              }),
+            }
+          }),
         () => this.write(previous),
         () =>
           new Error(
             'Plugin removal and credential rollback failed. Reload settings before using Plugins.',
           ),
       )
-      if (
-        entry.plugin.type === 'skill' &&
-        /^[a-f0-9-]{36}$/.test(id) &&
-        resolve(entry.plugin.directory) === join(this.importer.directory, id)
-      ) {
-        await rm(join(this.importer.directory, id), { recursive: true, force: true })
-      }
     })
+  }
+
+  async cleanupSkill(id: string): Promise<void> {
+    const settings = await this.settingsStore.global()
+    if (
+      !/^[a-f0-9-]{36}$/.test(id) ||
+      settings.plugins.some(({ plugin }) => plugin.id === id) ||
+      !settings.removedPlugins?.some((entry) => entry.id === id && entry.pendingSkill)
+    )
+      return
+    await rm(join(this.importer.directory, id), { recursive: true, force: true })
+    await this.settingsStore.updateGlobal((current) => ({
+      ...current,
+      removedPlugins: current.removedPlugins?.map((entry) => (entry.id === id ? { id } : entry)),
+    }))
   }
 }

@@ -142,6 +142,16 @@ export class ApprovalBroker {
     }
   }
 
+  cancelUnavailable(): void {
+    for (const [id, pending] of this.pending) {
+      if (!pending.toolApproval?.unavailable?.()) continue
+      this.pending.delete(id)
+      const answer = 'This capability is no longer available.'
+      this.settled?.(pending.approval, 'cancelled', answer)
+      pending.resolve({ approved: false, answer })
+    }
+  }
+
   async reconsider(): Promise<void> {
     for (const [id, pending] of this.pending) {
       if (pending.responding) continue

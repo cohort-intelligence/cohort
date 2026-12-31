@@ -54,21 +54,27 @@ export class ToolAgentRuntime implements AgentRuntime {
       ? AbortSignal.any([controller.signal, options.signal])
       : controller.signal
     let prepared: Awaited<ReturnType<ToolServices['prepare']>> | undefined
+    const releases: (() => void)[] = []
     let failure: unknown
     try {
       const settings = request.tooling?.settings ?? defaultToolSettings()
       const disabled = new Set(request.tooling?.disabled ?? [])
+      const check = this.tools.pluginCheck(request.tooling?.projectId, request.agent.id)
+      const plugins = request.plugins
+        .filter((plugin) => !check?.(plugin))
+        .map((plugin) => ({ ...plugin }))
       const provider = request.agent.provider
       const managedSkills =
-        provider &&
-        provider.type !== 'profile' &&
-        providerRuntime(provider) !== HARNESS_KIND.copilot
+        Boolean(check) ||
+        (provider &&
+          provider.type !== 'profile' &&
+          providerRuntime(provider) !== HARNESS_KIND.copilot)
       const skills =
         managedSkills &&
         request.tooling?.enabled !== false &&
         !disabled.has(SKILL_TOOL_ID) &&
         settings.permissions[SKILL_TOOL_ID] !== TOOL_PERMISSION.deny
-          ? await prepareSkills(request.plugins, request.directory, signal)
+          ? await prepareSkills(plugins, request.directory, signal, this.tools.pluginAccess, check)
           : undefined
       const sessionId =
         request.tooling?.sessionId ??
@@ -92,10 +98,10 @@ export class ToolAgentRuntime implements AgentRuntime {
         )
       prepared = await this.tools.prepare(
         request.tooling?.enabled === false ? { ...settings, builtins: [] } : settings,
-        request.tooling?.enabled === false ? [] : request.plugins,
+        request.tooling?.enabled === false ? [] : plugins.filter((plugin) => !check?.(plugin)),
         request.directory,
         signal,
-        { includeSessionFiles: request.tooling?.enabled !== false },
+        { includeSessionFiles: request.tooling?.enabled !== false, check },
       )
       const approvalRequired = new Set<string>()
       const run: ToolRunContext = {
@@ -136,6 +142,12 @@ export class ToolAgentRuntime implements AgentRuntime {
       if (new Set(available.map((tool) => tool.name)).size !== available.length)
         throw new Error('Application and provider tool names collide.')
       const tools = available.flatMap((tool) => {
+        if (check && (tool.pluginId || tool === skills?.tool)) {
+          const resources = plugins.filter((plugin) =>
+            tool.pluginId ? plugin.id === tool.pluginId : plugin.type === 'skill',
+          )
+          this.tools.pluginAccess.watch(tool, resources, check, releases)
+        }
         const managed = this.tools.runtime.wrap(tool, run)
         if (!managed) return []
         const handler = managed.handler
@@ -203,6 +215,9 @@ export class ToolAgentRuntime implements AgentRuntime {
             const tool = available.find(
               (item) => item.name === permission.toolName.replace(/^custom:/, ''),
             )!
+            const denied = tool.denial?.(permission.args)
+            if (denied)
+              return { kind: 'reject', feedback: JSON.stringify(denied.structuredContent) }
             if (!permission.managedApprovalRequired || tool.permissionHandledByTool)
               return { kind: 'approve-once' }
             if (!permission.toolCallId) {
@@ -215,6 +230,9 @@ export class ToolAgentRuntime implements AgentRuntime {
               preflight: true,
               toolCallId: permission.toolCallId,
             })
+            const revoked = tool.denial?.(permission.args)
+            if (revoked)
+              return { kind: 'reject', feedback: JSON.stringify(revoked.structuredContent) }
             return approved
               ? { kind: 'approve-once' }
               : { kind: 'reject', feedback: 'The user declined managed-policy approval.' }
@@ -234,6 +252,7 @@ export class ToolAgentRuntime implements AgentRuntime {
           `${failure ? `${errorMessage(failure)}\n` : ''}MCP cleanup failed: ${errorMessage(error)}`,
         )
       } finally {
+        for (const release of releases) release()
         options.releaseApprovals?.()
         this.runs.release(request.key)
         finish()

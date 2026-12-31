@@ -221,6 +221,7 @@ export const commandSchema = z
       ids: pluginIds,
       target: pluginTargetSchema,
     }),
+    z.object({ type: z.literal(COMMAND.setLibraryPluginEnabled), id, enabled: z.boolean() }),
     z.object({ type: z.literal(COMMAND.removeLibraryPlugin), id }),
     z.object({ type: z.literal(COMMAND.checkMcpIssue), activityId: id }).strict(),
     z.object({ type: z.literal(COMMAND.removeMcpIssueCapability), activityId: id }).strict(),

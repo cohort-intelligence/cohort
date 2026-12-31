@@ -12,6 +12,9 @@ and this project adheres to
 
 ### Added
 
+- Disable or remove assigned Skills and MCP servers from the global library
+  without stopping active Agents. Calls already running can finish, and new
+  calls explain why the capability is unavailable.
 - Save teammates to **Agent Library** and reuse independent copies across
   projects. Ask the Coordinator to reuse a template or prepare a save preview.
   Creating a project teammate never adds it to the library automatically.
