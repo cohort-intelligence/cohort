@@ -10,6 +10,7 @@ export interface HumanPrompt {
   reconsider?: () => Promise<ApprovalAnswer | undefined>
   toolApproval?: {
     request: ToolApprovalRequest
+    unavailable?(): boolean
     resolve(answer: ApprovalAnswer, isPending?: () => boolean): Promise<ApprovalAnswer>
     evaluate(): Promise<ApprovalAnswer | undefined>
   }

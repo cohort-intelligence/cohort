@@ -598,13 +598,23 @@ test('real desktop manages the library separately from Agent selection and check
   ).toHaveCount(0)
   await expect(
     skillCard.getByRole('button', { name: 'Remove desktop-skill from library', exact: true }),
-  ).toBeDisabled()
+  ).toBeEnabled()
+  await skillCard.getByRole('button', { name: 'Disable desktop-skill globally' }).click()
+  await expect(skillCard.getByText('Disabled', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('01-disabled.png') })
+  await skillCard.getByRole('button', { name: 'Enable desktop-skill globally' }).click()
+  await skillCard.getByRole('button', { name: 'Remove desktop-skill from library' }).click()
+  await expect(skillCard.getByText(/Calls already running/)).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('02-confirm.png') })
+  await skillCard.getByRole('button', { name: 'Remove Skill', exact: true }).click()
+  await expect(skillCard).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('03-removed.png') })
   await settings.getByRole('tab', { name: /^MCP Servers/ }).click()
   await expect(
     settings
       .getByRole('article', { name: 'Fixture tools', exact: true })
       .getByRole('button', { name: 'Remove Fixture tools from library', exact: true }),
-  ).toBeDisabled()
+  ).toBeEnabled()
   const toolCard = settings.getByRole('article', { name: 'Fixture tools', exact: true })
   const discussionId = snapshot.discussions.find(
     (discussion) => discussion.projectId === project.id,

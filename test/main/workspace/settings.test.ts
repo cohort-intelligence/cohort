@@ -47,7 +47,7 @@ describe('Settings through WorkspaceController', () => {
     await instance.shutdown()
     const restored = (await controller(directory)).instance
     const first = restored.snapshot().settings!.global.agentTemplates[0]!
-    expect(first).toEqual({ ...template, revision: 1 })
+    expect(first).toEqual({ ...template, plugins: [], revision: 2 })
     const save = (template: AgentTemplate) =>
       restored.command({ type: 'save-agent-template', template })
     const remove = (revision: number) =>
@@ -57,9 +57,9 @@ describe('Settings through WorkspaceController', () => {
     await expect(save(first)).rejects.toThrow(/template changed/)
     await expect(remove(1)).rejects.toThrow(/template changed/)
     expect(restored.snapshot().settings!.global.agentTemplates).toEqual([
-      { ...edited, revision: 2 },
+      { ...edited, revision: 3 },
     ])
-    await remove(2)
+    await remove(3)
     await expect(save(edited)).rejects.toThrow(/template changed/)
     expect(
       (await restored.command({ type: 'reload-settings' })).settings!.global.agentTemplates,

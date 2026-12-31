@@ -72,6 +72,129 @@ async function setup() {
 }
 
 describe('SDK-neutral managed tool runtime', () => {
+  it('drains a dispatched MCP call but rejects a second call and closes before the turn ends', async () => {
+    const { runtime, backend, services, managed, request, close } = await setup()
+    let removed = false
+    vi.spyOn(services, 'pluginCheck').mockReturnValue(() => (removed ? 'removed' : undefined))
+    let finish!: (value: string) => void
+    const work = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    managed.defaultPermission = 'auto'
+    managed.execute = vi.fn(() => work)
+    vi.mocked(backend.invoke).mockImplementationOnce(async ({ tools }) => {
+      const call = tools.find((tool) => tool.name === 'fixture_lookup')!.handler!
+      const pending = call({}, invocation())
+      try {
+        await vi.waitFor(() => expect(managed.execute).toHaveBeenCalledOnce())
+        removed = true
+        services.pluginAccess.changed()
+        expect(await call({}, invocation())).toMatchObject({
+          structuredContent: { code: 'TOOL_REMOVED' },
+        })
+        expect(close).not.toHaveBeenCalled()
+      } finally {
+        finish('Created')
+      }
+      expect(await pending).toMatchObject({ status: 'success' })
+      expect(close).toHaveBeenCalledTimes(1)
+      return result
+    })
+    try {
+      await runtime.invoke(request)
+    } finally {
+      await runtime.stop()
+    }
+    expect(managed.execute).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses stale MCP calls before and after approval, even if re-enabled, without invoking the server', async () => {
+    const { runtime, backend, services, managed, request } = await setup()
+    managed.id = 'plugin_abc/create_pull_request'
+    request.plugins[0]!.name = 'GitHub'
+    let block: 'disabled' | 'removed' | 'unassigned' | undefined
+    vi.spyOn(services, 'pluginCheck').mockReturnValue(() => block)
+    const ask = vi.fn(async () => {
+      block = 'disabled'
+      services.pluginAccess.changed()
+      return { approved: true, answer: '' }
+    })
+    vi.mocked(backend.invoke).mockImplementationOnce(async ({ tools }) => {
+      const call = tools.find((tool) => tool.name === 'fixture_lookup')!.handler!
+      const denial = await call({}, invocation())
+      expect(denial).toMatchObject({
+        status: 'denied',
+        structuredContent: {
+          code: 'TOOL_DISABLED',
+          reason: expect.stringMatching(/create_pull_request.*GitHub.*disabled/),
+          executed: false,
+          retryable: false,
+        },
+      })
+      expect(JSON.stringify(denial)).not.toContain('plugin_abc')
+      block = undefined
+      expect(await call({}, invocation())).toMatchObject({
+        structuredContent: { code: 'TOOL_CHANGED' },
+      })
+      block = 'unassigned'
+      expect(await call({}, invocation())).toMatchObject({
+        structuredContent: { code: 'TOOL_UNASSIGNED' },
+      })
+      block = 'removed'
+      expect(await call({}, invocation())).toMatchObject({
+        structuredContent: { code: 'TOOL_REMOVED' },
+      })
+      return result
+    })
+    try {
+      await runtime.invoke(request, { ask })
+      expect(ask).toHaveBeenCalledTimes(1)
+      expect(managed.handler).not.toHaveBeenCalled()
+      await runtime.invoke(request)
+      expect(
+        vi.mocked(backend.invoke).mock.calls[1]![0].tools.map(({ name }) => name),
+      ).not.toContain('fixture_lookup')
+    } finally {
+      await runtime.stop()
+    }
+  })
+
+  it('routes workspace Skills through a live guard even on Copilot and denies reads after deletion', async () => {
+    const { runtime, backend, services, request } = await setup()
+    const skill = join(request.directory, 'review')
+    await mkdir(skill)
+    await writeFile(
+      join(skill, 'SKILL.md'),
+      '---\nname: review\ndescription: Reviews\n---\nPrivate text',
+    )
+    request.plugins = [
+      { id: 'review', name: 'Review', type: 'skill', enabled: true, directory: skill },
+    ]
+    let block: 'disabled' | 'removed' | undefined
+    vi.spyOn(services, 'pluginCheck').mockReturnValue(() => block)
+    vi.mocked(backend.invoke).mockImplementationOnce(async ({ plugins, tools }) => {
+      expect(plugins).toEqual([])
+      const read = tools.find(({ name }) => name === 'read_skill')!.handler!
+      const args = { skillId: 'review', path: 'SKILL.md' }
+      expect(await read(args, invocation())).toHaveProperty('status', 'success')
+      block = 'disabled'
+      expect(await read(args, invocation())).toMatchObject({
+        structuredContent: { code: 'SKILL_DISABLED' },
+      })
+      block = 'removed'
+      expect(await read(args, invocation())).toMatchObject({
+        structuredContent: { code: 'SKILL_REMOVED', reason: expect.stringContaining('Review') },
+      })
+      return result
+    })
+    try {
+      await runtime.invoke(request)
+    } finally {
+      await runtime.stop()
+    }
+  })
+
   it('confines Skill resources to assigned directories and keeps execution under the tool policy', async () => {
     const { runtime, backend, request } = await setup()
     const skill = join(request.directory, 'skill')

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { workspacePluginCheck, withoutRemovedPlugins } from './plugin-lifecycle'
 import { mkdir, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { Attachment, FileSelection, ImageUpload } from '../../shared/attachments'
@@ -136,6 +137,12 @@ export class WorkspaceController {
     this.pluginLibrary = plugins ?? new PluginLibrary(this.directory, this.settingsStore)
     this.toolServices = new ToolServices(this.directory, {
       pluginCredentials: (plugin) => this.pluginLibrary.environment(plugin.id, plugin),
+      pluginCheck: (projectId, memberId) =>
+        workspacePluginCheck(
+          () => this.globalSettings,
+          () => workspaceContexts(this.state).find((project) => project.id === projectId),
+          memberId,
+        ),
     })
     this.providerStore =
       providers ??
@@ -209,6 +216,8 @@ export class WorkspaceController {
       this.toolServices,
       {
         globalError: () => this.globalSettingsError,
+        reconcile: (team) => withoutRemovedPlugins(team, this.globalSettings),
+        capabilitiesChanged: () => this.capabilitiesChanged(),
         providers: () => this.providers,
         connection: () => this.models.connection,
         discussions: () => this.state.discussions,
@@ -309,6 +318,7 @@ export class WorkspaceController {
         globalSettings: () => this.globalSettings,
         setGlobalSettings: (settings) => {
           this.globalSettings = settings
+          this.capabilitiesChanged()
         },
         state: () => this.state,
         publish: () => this.publish(),
@@ -508,6 +518,14 @@ export class WorkspaceController {
         this.initialized = true
         if (!this.loadFailed) {
           await this.loadGlobalSettings()
+          if (!this.globalSettingsError) {
+            if (this.state.personal)
+              this.state.personal.team = withoutRemovedPlugins(
+                this.state.personal.team,
+                this.globalSettings,
+              )
+            await this.pluginWorkflows.resumeCleanup()
+          }
           await Promise.all(
             this.state.projects.map((project) => this.teamSettings.loadRepositorySettings(project)),
           )
@@ -571,6 +589,11 @@ export class WorkspaceController {
     }
   }
 
+  private capabilitiesChanged(): void {
+    this.toolServices.pluginAccess.changed()
+    this.approvals.cancelUnavailable()
+  }
+
   private async loadGlobalSettings(): Promise<void> {
     try {
       const settings = await this.settingsStore.initializeGlobal()
@@ -578,6 +601,7 @@ export class WorkspaceController {
       const credentialNames = await this.pluginLibrary.credentialNames()
       for (const profile of this.providers) this.invalidateProviderModels(profile.id)
       this.globalSettings = settings
+      this.capabilitiesChanged()
       this.providers = providers
       this.pluginWorkflows.resetMetadata(credentialNames)
       this.globalSettingsError = null

@@ -11,7 +11,6 @@ import {
   type PluginLibraryEntry,
 } from '../../shared/plugin-library'
 import { canUpdatePlugin } from '../../shared/plugin-updates'
-import { workspaceContexts } from '../../shared/personal'
 import { projectDirectory } from '../../shared/project-workspace'
 import { usePluginLibrary } from './PluginLibraryContext'
 import { PluginCredentialsFields } from './PluginCredentialsFields'
@@ -192,13 +191,11 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
           const stale = editing === plugin.id && editingBase !== JSON.stringify(plugin)
           const result = snapshot.pluginChecks?.find((check) => check.id === plugin.id)
           const skillReady = plugin.type === 'skill' && (!result || result.status === 'ready')
-          const statusText =
-            plugin.type === 'skill' && !result
+          const statusText = !plugin.enabled
+            ? 'Disabled'
+            : plugin.type === 'skill' && !result
               ? 'Imported'
               : statusLabels[result?.status ?? 'unchecked']
-          const referenced = workspaceContexts(snapshot).some((project) =>
-            project.team.plugins.some((item) => item.id === plugin.id),
-          )
           const updateable = canUpdatePlugin(entry)
           const type =
             plugin.type === 'skill'
@@ -230,7 +227,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                     )}
                     <h3>{plugin.name}</h3>
                     <span
-                      className={`plugin-status ${result?.status === 'ready' || skillReady ? 'ready' : ''}`}
+                      className={`plugin-status ${plugin.enabled && (result?.status === 'ready' || skillReady) ? 'ready' : ''}`}
                       role="status"
                     >
                       {statusText}
@@ -274,7 +271,7 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                     Update
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={busy || !plugin.enabled}
                     onClick={() =>
                       void execute(async () => {
                         await window.cohort.checkPlugin({ plugin })
@@ -293,14 +290,28 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                     </button>
                   )}
                   <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`${plugin.enabled ? 'Disable' : 'Enable'} ${plugin.name} globally`}
+                    onClick={() =>
+                      void execute(async () => {
+                        updateSnapshot(
+                          await window.cohort.command({
+                            type: COMMAND.setLibraryPluginEnabled,
+                            id: plugin.id,
+                            enabled: !plugin.enabled,
+                          }),
+                        )
+                      })
+                    }
+                  >
+                    {plugin.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  <button
                     className="icon-button"
                     aria-label={`Remove ${plugin.name} from library`}
-                    disabled={busy || referenced}
-                    title={
-                      referenced
-                        ? 'Remove this item from its Team definitions first'
-                        : 'Remove from library'
-                    }
+                    disabled={busy}
+                    title="Remove from library"
                     onClick={() => setRemoving(plugin.id)}
                   >
                     <Trash2 size={14} aria-hidden="true" />
@@ -424,14 +435,15 @@ export function PluginsManager({ snapshot, updateSnapshot, busyChanged, tab, cha
                 <div className="plugin-remove-confirm">
                   <p>
                     Remove {plugin.name}? Its imported files and saved credentials will be deleted.
-                    The original source stays untouched.
+                    Assignments in Teams, Instant and Agent templates will be removed. Calls already
+                    running can finish. The original source stays untouched.
                   </p>
                   <div className="actions">
                     <button autoFocus disabled={busy} onClick={() => setRemoving(null)}>
                       Cancel
                     </button>
                     <button
-                      disabled={busy || referenced}
+                      disabled={busy}
                       onClick={() =>
                         void execute(async () => {
                           updateSnapshot(

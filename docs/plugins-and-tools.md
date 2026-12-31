@@ -44,6 +44,22 @@ cohort separates **library management**, **per-Agent assignment**, and
   - **Connect and check** (HTTP) or **Start and check** (stdio) discovers tools
     without invoking them and closes the connection afterward.
 
+### Disabling and removing assigned capabilities
+
+**Disable** stops new calls across Teams and Instant without deleting assignments,
+files or credentials. **Enable** makes the capability available on the next Agent
+invocation. Deselecting a capability on one Agent affects only that Agent.
+**Remove** also clears Team defaults, Agent assignments, template references and
+saved MCP credentials. It deletes only cohort's imported Skill copy, never the
+source. If a read is in progress, cleanup waits for the last reader. Interrupted
+cleanup resumes at startup. Reimporting does not restore old assignments.
+
+An already dispatched operation may finish. Before a new MCP call or Skill read,
+cohort checks the current assignment and availability again, including after
+approval. A stale call returns a named, non-retryable denial (`executed: false`)
+instead of invoking the resource. Disabling and re-enabling does not revive a
+pending approval. Previously read instructions and historical results remain.
+
 ### Updating and recovering
 
 - Open **Settings > Global > Skills & MCP** and choose **Update** or **Update all**

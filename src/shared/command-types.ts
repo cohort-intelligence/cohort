@@ -41,6 +41,7 @@ export const COMMAND = {
   useLibraryPlugin: 'use-library-plugin',
   useLibraryPlugins: 'use-library-plugins',
   useAgentPlugins: 'use-agent-plugins',
+  setLibraryPluginEnabled: 'set-library-plugin-enabled',
   removeLibraryPlugin: 'remove-library-plugin',
   savePluginCredentials: 'save-plugin-credentials',
   checkMcpIssue: 'check-mcp-issue',

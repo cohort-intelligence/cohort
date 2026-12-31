@@ -20,6 +20,7 @@ import { redactToolText, withRedactionSecrets } from './redaction'
 import { sessionFileTools } from './providers/session-files'
 import { shellTool } from './providers/shell'
 import { ToolRuntime } from './runtime'
+import { PluginAccess, type PluginCheck } from './plugin-access'
 import { ToolGrantStore } from './storage/grants'
 import { ToolResultStore } from './storage/results'
 import { SessionFileStore } from './storage/session-files'
@@ -44,9 +45,16 @@ export interface ToolServiceOptions {
   connect?(provider: McpProvider): ToolProviderConnection
   pluginCredentials?(plugin: McpPlugin): Promise<Record<string, string>>
   hooks?: ToolHooks
+  pluginCheck?(projectId: string, memberId: string): PluginCheck
 }
 
 export class ToolServices {
+  readonly pluginAccess = new PluginAccess()
+
+  pluginCheck(projectId: string | undefined, memberId: string): PluginCheck | undefined {
+    return projectId ? this.options.pluginCheck?.(projectId, memberId) : undefined
+  }
+
   readonly paths: StoragePaths
   readonly results: ToolResultStore
   readonly grants: ToolGrantStore
@@ -101,7 +109,7 @@ export class ToolServices {
     plugins: Plugin[],
     directory: string,
     signal: AbortSignal,
-    options: { includeSessionFiles?: boolean } = {},
+    options: { includeSessionFiles?: boolean; check?: PluginCheck } = {},
   ): Promise<{
     tools: ManagedTool[]
     warnings: AgentWarning[]
@@ -109,13 +117,13 @@ export class ToolServices {
   }> {
     const tools: ManagedTool[] = settings.builtins.includes('shell') ? [shellTool()] : []
     const warnings: AgentWarning[] = []
-    const owned: ToolProviderConnection[] = []
+    const owned = new Map<ToolProviderConnection, () => Promise<void>>()
     const close = async (connection: ToolProviderConnection) => {
       await connection.close()
       this.connections.delete(connection)
     }
     const dispose = async () => {
-      const results = await Promise.allSettled(owned.map(close))
+      const results = await Promise.allSettled([...owned.values()].map((release) => release()))
       const failures = results.filter(
         (result): result is PromiseRejectedResult => result.status === 'rejected',
       )
@@ -130,23 +138,61 @@ export class ToolServices {
         const provider = await create()
         redaction = provider.redactionSecrets ?? []
         if (signal.aborted) throw new InterruptedRun()
+        if (plugin && options.check?.(plugin)) return
         await withRedactionSecrets(provider.redactionSecrets ?? [], async () => {
-          connection = this.options.connect?.(provider) ?? new McpConnection(provider)
-          owned.push(connection)
-          this.connections.add(connection)
-          tools.push(
-            ...(await connection.discover(signal)).map((tool) => ({
+          const client = this.options.connect?.(provider) ?? new McpConnection(provider)
+          connection = client
+          this.connections.add(client)
+          owned.set(client, () => close(client))
+          const discovered = await client.discover(signal)
+          let closing: Promise<void> | undefined
+          let unsubscribe: (() => void) | undefined
+          const active = new Set<Promise<unknown>>()
+          const track = async (work: Promise<unknown>) => {
+            active.add(work)
+            try {
+              return await work
+            } finally {
+              active.delete(work)
+            }
+          }
+          const release = () => {
+            unsubscribe?.()
+            return (closing ??= Promise.allSettled(active).then(() => close(client)))
+          }
+          owned.set(client, release)
+          if (plugin && options.check) {
+            const retire = () => {
+              if (!options.check?.(plugin)) return
+              // dispose() observes any close failure at the end of this invocation.
+              void release().catch(() => {})
+            }
+            unsubscribe = this.pluginAccess.subscribe(retire)
+            retire()
+            if (closing) return
+          }
+          for (const tool of discovered) {
+            const managed = {
               ...tool,
+              pluginId: plugin?.id,
               redactionSecrets: provider.redactionSecrets,
-            })),
-          )
+            }
+            if (plugin && options.check) {
+              const { execute, handler } = tool
+              if (execute) managed.execute = (args, context) => track(execute(args, context))
+              else if (handler)
+                managed.handler = (args, invocation) =>
+                  track(Promise.resolve(handler(args, invocation)))
+            }
+            tools.push(managed)
+          }
         })
       } catch (error) {
         const diagnosis = diagnoseMcpFailure(error)
         if (connection) {
           try {
             await close(connection)
-            owned.splice(owned.indexOf(connection), 1)
+            owned.delete(connection)
           } catch (closeError) {
             error = new Error(
               `${errorMessage(error)}\nMCP cleanup failed: ${errorMessage(closeError)}`,
@@ -154,6 +200,7 @@ export class ToolServices {
           }
         }
         if (signal.aborted) throw new InterruptedRun()
+        if (plugin && options.check?.(plugin)) return
         const result = withRedactionSecrets(redaction, () => toolError(error))
         const detail = result.content
           .filter((part) => part.type === 'text')
@@ -174,6 +221,7 @@ export class ToolServices {
         })
         tools.push({
           id: `${id}/status`,
+          pluginId: plugin?.id,
           name: `${id.replace(/[^A-Za-z0-9_-]/g, '_')}__status`,
           provider: id,
           defaultPermission: 'auto',

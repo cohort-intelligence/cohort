@@ -42,6 +42,14 @@ export const globalSettingsSchema = z
     terminalFontFamily: terminalFontFamilySchema.nullable().default(null),
     providers: z.array(providerSettingsSchema).max(1000).default([]),
     plugins: z.array(pluginLibraryEntrySchema).max(PLUGIN_LIBRARY_LIMIT).default([]),
+    removedPlugins: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1).max(160),
+          pendingSkill: z.literal(true).optional(),
+        }),
+      )
+      .optional(),
     agentTemplates: z.array(savedAgentTemplateSchema).max(1000).default([]),
   })
   .strict()

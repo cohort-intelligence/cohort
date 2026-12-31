@@ -269,6 +269,9 @@ export class WorkspaceProjects {
               else
                 agentTemplates[index < 0 ? agentTemplates.length : index] = {
                   ...command.template,
+                  plugins: command.template.plugins.filter(
+                    ({ id }) => !settings.removedPlugins?.some((entry) => entry.id === id),
+                  ),
                   revision: revision + 1,
                 }
               return { ...settings, agentTemplates }

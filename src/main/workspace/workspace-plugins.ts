@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { withoutRemovedPlugins } from './plugin-lifecycle'
 import { relative } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -66,6 +67,7 @@ type PluginLibraryCommand = Extract<
       | typeof COMMAND.useLibraryPlugins
       | typeof COMMAND.useAgentPlugins
       | typeof COMMAND.savePluginCredentials
+      | typeof COMMAND.setLibraryPluginEnabled
       | typeof COMMAND.removeLibraryPlugin
       | typeof COMMAND.checkMcpIssue
       | typeof COMMAND.removeMcpIssueCapability
@@ -79,6 +81,7 @@ const pluginCommands = new Set<WorkspaceCommand['type']>([
   COMMAND.useLibraryPlugins,
   COMMAND.useAgentPlugins,
   COMMAND.savePluginCredentials,
+  COMMAND.setLibraryPluginEnabled,
   COMMAND.removeLibraryPlugin,
   COMMAND.checkMcpIssue,
   COMMAND.removeMcpIssueCapability,
@@ -406,23 +409,7 @@ export class WorkspacePlugins {
         await this.host.saveTeam(project, team, true)
         changed.push({ project, previous })
       }
-      for (const { project } of changed) {
-        const scopes = [
-          toolProjectId(project.id),
-          ...this.state.discussions
-            .filter(({ projectId }) => projectId === project.id)
-            .map(({ id }) => toolSessionId(project.id, id)),
-        ]
-        for (const scope of scopes) {
-          signal.throwIfAborted()
-          const grants = await this.toolServices.grants.read(scope)
-          await this.toolServices.grants.revokeDenied(
-            scope,
-            Object.keys(grants.tools).filter((id) => id.startsWith(prefix)),
-          )
-          await this.toolServices.grants.setMode(scope, TOOL_MODE.manual)
-        }
-      }
+      for (const { project } of changed) await this.revokePlugin(project, plugin.id, signal)
       await save()
     } catch (error) {
       const failures = []
@@ -473,6 +460,12 @@ export class WorkspacePlugins {
   private discoverPlugin(input: PluginCheckInput, directory?: string): Promise<PluginCheck> {
     if (this.globalSettingsError) throw new Error(this.globalSettingsError)
     const plugin = input.plugin.type === 'mcp' ? mcpPluginSchema.parse(input.plugin) : input.plugin
+    const unavailable = () =>
+      this.globalSettings.removedPlugins?.some(({ id }) => id === plugin.id) ||
+      this.globalSettings.plugins.some(
+        (entry) => entry.plugin.id === plugin.id && !entry.plugin.enabled,
+      )
+    if (unavailable()) throw new Error('This Plugin was removed or disabled in the library.')
     const entered = pluginCredentialsSchema.parse(input.credentials ?? {})
     return this.host.track(
       (async () => {
@@ -481,7 +474,9 @@ export class WorkspacePlugins {
         let result: PluginCheck
         try {
           if (plugin.type === 'skill') {
-            const { version } = await inspectSkill(plugin.directory)
+            const { version } = await this.toolServices.pluginAccess.read(plugin.id, () =>
+              inspectSkill(plugin.directory),
+            )
             result = {
               id: plugin.id,
               status: 'ready',
@@ -498,6 +493,8 @@ export class WorkspacePlugins {
               ...(await this.pluginLibrary.environment(plugin.id, plugin)),
               ...entered,
             }
+            if (unavailable())
+              throw new Error('This Plugin was removed or disabled during the check.')
             result = await withRedactionSecrets(Object.values(credentials), async () => {
               const active = this.state.projects.find(
                 (project) => project.id === this.state.activeProjectId,
@@ -508,7 +505,7 @@ export class WorkspacePlugins {
                 signal,
                 credentials,
               )
-              this.toolServices.rememberPlugin(plugin, discovery)
+              if (!unavailable()) this.toolServices.rememberPlugin(plugin, discovery)
               return readyMcpCheck(plugin, discovery)
             })
           }
@@ -552,6 +549,7 @@ export class WorkspacePlugins {
             tools: [],
           }
         }
+        if (unavailable()) throw new Error('This Plugin was removed or disabled during the check.')
         if (plugin.type === 'mcp') {
           this.checkedDrafts.delete(plugin.id)
           if (result.status === 'ready') {
@@ -567,6 +565,54 @@ export class WorkspacePlugins {
         return result
       })(),
     )
+  }
+
+  private async revokePlugin(
+    project: Project,
+    pluginId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const prefix = `${pluginProviderId(pluginId)}/`
+    for (const scope of [
+      toolProjectId(project.id),
+      ...this.state.discussions
+        .filter((d) => d.projectId === project.id)
+        .map((d) => toolSessionId(project.id, d.id)),
+    ]) {
+      signal?.throwIfAborted()
+      const grants = await this.toolServices.grants.read(scope)
+      await this.toolServices.grants.revokeDenied(
+        scope,
+        Object.keys(grants.tools).filter((id) => id.startsWith(prefix)),
+      )
+      await this.toolServices.grants.setMode(scope, TOOL_MODE.manual)
+    }
+  }
+
+  async resumeCleanup(): Promise<void> {
+    for (const { id, pendingSkill } of this.globalSettings.removedPlugins ?? []) {
+      if (!pendingSkill) continue
+      const idle = this.toolServices.pluginAccess.idle(id)
+      const cleanup = async () => {
+        try {
+          await idle
+          await this.pluginLibrary.cleanupSkill(id)
+          this.globalSettings = {
+            ...this.globalSettings,
+            removedPlugins: this.globalSettings.removedPlugins?.map((item) =>
+              item.id === id ? { id } : item,
+            ),
+          }
+        } catch (error) {
+          console.warn(
+            'Removed Skill cleanup failed; will retry at startup.',
+            redactToolText(errorMessage(error)),
+          )
+        }
+      }
+      if (idle) void this.host.track(cleanup())
+      else await cleanup()
+    }
   }
 
   private async refreshPluginLibrary(): Promise<void> {
@@ -854,19 +900,49 @@ export class WorkspacePlugins {
           this.conversation.removeMcpIssueCapability(command.activityId),
         )
         return
-      case COMMAND.removeLibraryPlugin:
+      case COMMAND.setLibraryPluginEnabled:
         await this.changePlugins(async () => {
-          const users = workspaceContexts(this.state).filter((project) =>
-            project.team.plugins.some((plugin) => plugin.id === command.id),
-          )
-          if (users.length)
-            throw new Error(
-              `This Plugin is used by ${users.map((project) => `"${project.name}"`).join(', ')}. Remove its Team definitions before deleting it from the library.`,
-            )
-          await this.pluginLibrary.remove(command.id)
+          const entry = this.globalSettings.plugins.find(({ plugin }) => plugin.id === command.id)
+          if (!entry) throw new Error('This Plugin no longer exists.')
+          this.globalSettings = await this.pluginLibrary.replace(entry, {
+            ...entry,
+            plugin: { ...entry.plugin, enabled: command.enabled },
+          })
           this.pluginChecks.delete(command.id)
           this.checkedDrafts.delete(command.id)
-          await this.refreshPluginLibrary()
+          if (!command.enabled) {
+            this.toolServices.forgetPlugin(command.id)
+            for (const project of workspaceContexts(this.state)) {
+              if (project.team.plugins.some(({ id }) => id === command.id))
+                await this.revokePlugin(project, command.id)
+            }
+          }
+        })
+        return
+      case COMMAND.removeLibraryPlugin:
+        await this.changePlugins(async () => {
+          this.globalSettings = await this.pluginLibrary.remove(command.id)
+          this.pluginChecks.delete(command.id)
+          this.checkedDrafts.delete(command.id)
+          delete this.pluginCredentialNames[command.id]
+          this.toolServices.forgetPlugin(command.id)
+          this.host.publish()
+          const failures: string[] = []
+          for (const project of workspaceContexts(this.state)) {
+            const team = withoutRemovedPlugins(project.team, this.globalSettings)
+            if (team === project.team) continue
+            try {
+              await this.host.saveTeam(project, team, true)
+              await this.revokePlugin(project, command.id)
+            } catch (error) {
+              failures.push(`${project.name}: ${errorMessage(error)}`)
+            }
+          }
+          await this.resumeCleanup()
+          if (failures.length)
+            throw new Error(
+              `Plugin removed. Reload affected Team settings to finish cleanup: ${failures.join('; ')}`,
+            )
         })
         return
     }

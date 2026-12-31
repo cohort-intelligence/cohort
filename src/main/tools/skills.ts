@@ -5,6 +5,7 @@ import type { Plugin } from '../../shared/contracts'
 import { BUILTIN_TOOL } from '../../shared/host-tool-names'
 import { readSkillResource, skillMetadata } from '../plugins/skill-sources'
 import type { ManagedTool } from './interfaces'
+import type { PluginAccess, PluginCheck } from './plugin-access'
 
 export const SKILL_TOOL_ID = `builtin/${BUILTIN_TOOL.readSkill}`
 const skillInput = z.strictObject({
@@ -20,14 +21,20 @@ export async function prepareSkills(
   plugins: readonly Plugin[],
   workspace: string,
   signal: AbortSignal,
+  access: PluginAccess,
+  check?: PluginCheck,
 ): Promise<{ tool: ManagedTool; instructions: string } | undefined> {
   const directories = new Map<string, string>()
   const catalogue = []
   for (const plugin of plugins) {
     if (!plugin.enabled || plugin.type !== 'skill') continue
     signal.throwIfAborted()
-    const directory = await realpath(resolve(workspace, plugin.directory))
-    const bytes = await readSkillResource(directory, 'SKILL.md', signal)
+    if (check?.(plugin, SKILL_TOOL_ID)) continue
+    const { directory, bytes } = await access.read(plugin.id, async () => {
+      const directory = await realpath(resolve(workspace, plugin.directory))
+      return { directory, bytes: await readSkillResource(directory, 'SKILL.md', signal) }
+    })
+    if (check?.(plugin, SKILL_TOOL_ID)) continue
     const { description } = skillMetadata(bytes, plugin.name)
     directories.set(plugin.id, directory)
     catalogue.push({ id: plugin.id, name: plugin.name, description: description.slice(0, 512) })
@@ -51,13 +58,13 @@ export async function prepareSkills(
         const { skillId, path } = skillInput.parse(args)
         const directory = directories.get(skillId)
         if (!directory) throw new Error('This Skill is not assigned to the active Agent.')
-        const bytes = await readSkillResource(directory, path, context.signal).catch(
-          (error: unknown) => {
+        const bytes = await access
+          .read(skillId, () => readSkillResource(directory, path, context.signal))
+          .catch((error: unknown) => {
             if (error instanceof Error && 'code' in error)
               throw new Error('The requested Skill file is missing or unreadable.')
             throw error
-          },
-        )
+          })
         try {
           return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
         } catch {
