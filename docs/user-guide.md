@@ -145,13 +145,23 @@ Describe your goal in a discussion to the **Coordinator**:
   defaults.
 - The sidebar tracks discussions, unread updates and work in progress. Direct
   replies from different members share one timeline. Open a delegation card
-  to inspect the member's separate history, then choose **Back to discussion**.
+  to inspect that call, or select **All member history** for the member's entire
+  history in this discussion. **Back to discussion** restores the reading position.
+  Unread activity in another view stays unread. When multiple members respond,
+  use the named Stop button for the response you want to interrupt.
 - Click the **Project Team** initials or a message author to inspect a member.
   The side panel shows the Provider, derived Harness, model, instructions and
   assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
-  update the member across the project. Running members are read-only.
+  update the member across the project. Running members are read-only. **@ Ask**
+  and Escape keep unsaved edits in memory; **Cancel** discards them. Use the
+  roster menu to remove members and **Team settings** for shared configuration.
+  Creating or duplicating a member does not redirect the current draft. Choose
+  **Ask** in the creation notice to address the new member.
 - Choose **To:**, type `@` and part of a member name or instruction, or click
   **Reply**. Use the arrow keys and Enter or Tab to choose a single recipient.
+  **Reply** quotes the selected text response. When addressing another member,
+  **Quote last reply** optionally includes the previous answer. Expand the preview
+  or remove it before sending. Only quoted text is copied, not original attachments.
   Selection preserves the discussion draft and attachments. After an accepted
   message the recipient returns to the Coordinator. This does not merge Agents'
   private model sessions or grant new tool permissions.

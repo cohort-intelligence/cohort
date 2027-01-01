@@ -16,6 +16,7 @@ export interface AgentTeamNavigation {
   unreadByAgent?: Record<string, number>
   createBlocked: boolean
   selectAgent(id: string): void
+  showHistory(id: string): void
   createAgent(): void
   manageTeam(): void
   configureAgent(memberId: string, source?: HTMLElement): void
@@ -56,6 +57,7 @@ export function SidebarAgentTeam({
   hidden,
   unreadByAgent = {},
   selectAgent,
+  showHistory,
   createAgent,
   manageTeam,
   configureAgent,
@@ -161,8 +163,8 @@ export function SidebarAgentTeam({
           <button
             type="button"
             className="icon-button"
-            aria-label="Manage Project Team"
-            title="Manage Project Team"
+            aria-label="Team settings"
+            title="Team settings"
             disabled={blocked}
             onClick={manageTeam}
           >
@@ -374,6 +376,19 @@ export function SidebarAgentTeam({
             >
               Duplicate Agent
             </button>
+            {discussion && (
+              <button
+                type="button"
+                role="menuitem"
+                onPointerMove={(event) => focusWithoutRing(event.currentTarget)}
+                onClick={() => {
+                  menu.closeMenu(false)
+                  showHistory(target.id)
+                }}
+              >
+                All member history
+              </button>
+            )}
             {target.id !== project.team.coordinatorId && (
               <>
                 <button

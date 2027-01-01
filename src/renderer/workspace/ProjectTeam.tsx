@@ -54,6 +54,10 @@ export function ProjectTeam(
           <SidebarAgentTeam
             {...props}
             hidden={false}
+            showHistory={(id) => {
+              close()
+              props.showHistory(id)
+            }}
             selectAgent={(id) => {
               close()
               props.selectAgent(id)

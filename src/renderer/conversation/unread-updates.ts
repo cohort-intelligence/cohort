@@ -189,6 +189,19 @@ export function acknowledgeFeed(receipts: ReadReceipts, feed: ReadFeed): ReadRec
   return { ...receipts, [feed.key]: { ...feed.entries } }
 }
 
+export function acknowledgeDisplayed(
+  receipts: ReadReceipts,
+  feed: ReadFeed,
+  displayed: ReadonlySet<string>,
+): ReadReceipts {
+  const entries: Record<string, string> = {}
+  for (const [id, version] of Object.entries(feed.entries)) {
+    const value = displayed.has(id) ? version : receipts[feed.key]?.[id]
+    if (value !== undefined) entries[id] = value
+  }
+  return acknowledgeFeed(receipts, { ...feed, entries })
+}
+
 export function acknowledgeVisibleFeed(
   receipts: ReadReceipts,
   visible: UnreadFeed,

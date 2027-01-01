@@ -20,7 +20,7 @@ interface Props {
   sending?: boolean
   author: string
   profile?(id: string): void
-  reply?(id: string): void
+  reply?(id: string, message?: Message): void
   recipient?: string
   avatar: string
   hideMeta?: boolean
@@ -226,6 +226,21 @@ export const MessageItem = memo(function MessageItem({
       aria-label={continuation || hideMeta ? author : undefined}
       onContextMenu={onArticleContextMenu}
     >
+      {continuation &&
+        profile &&
+        reply &&
+        message.memberId &&
+        !streaming &&
+        message.content.trim() && (
+          <button
+            type="button"
+            className="text-link member-reply"
+            aria-label={`Reply to ${author}`}
+            onClick={() => reply(message.memberId!, message)}
+          >
+            Reply
+          </button>
+        )}
       {(showAuthor || status || showArticleTime) && (
         <div className="message-meta">
           {showAuthor &&
@@ -240,12 +255,12 @@ export const MessageItem = memo(function MessageItem({
                   <span className={`avatar ${message.role}`}>{avatar}</span>
                   <strong>{author}</strong>
                 </button>
-                {reply && (
+                {reply && !streaming && message.content.trim() && (
                   <button
                     type="button"
                     className="text-link member-reply"
                     aria-label={`Reply to ${author}`}
-                    onClick={() => reply(message.memberId!)}
+                    onClick={() => reply(message.memberId!, message)}
                   >
                     Reply
                   </button>

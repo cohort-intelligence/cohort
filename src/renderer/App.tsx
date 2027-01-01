@@ -18,7 +18,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { BrandMark } from './components/BrandMark'
-import type { WorkspaceSnapshot } from '../shared/contracts'
+import type { WorkspaceSnapshot, Message } from '../shared/contracts'
 import { UPDATE_STATUS } from '../shared/app-updates'
 import { COMMAND } from '../shared/command-types'
 
@@ -138,6 +138,9 @@ export function App({
     clearSentLinks,
   } = navigation
   const bindAgentDraft = useAgentDraftCache(snapshot)
+  const bindSheetDraft = useAgentDraftCache(snapshot)
+  const [added, setAdded] = useState<string>()
+  const addedMember = project?.team.members.find((m) => m.id === added)
   const bindTeamDraft = useTeamDraftCache(snapshot)
   const layout = usePaneLayout()
   const agentPanelId = useId()
@@ -149,9 +152,16 @@ export function App({
   const inspectMember = (id: string) => {
     if (project && !personal) setProfile({ projectId: project.id, id })
   }
-  const [detail, setDetail] = useState<{ discussionId: string; memberId: string }>()
+  const [detail, setDetail] = useState<{
+    discussionId: string
+    memberId: string
+    callId?: string
+  }>()
   const view = useWorkspaceView(snapshot, project, ui, detail)
-  useEffect(() => setDetail(undefined), [view.discussion?.id])
+  useEffect(() => {
+    setDetail(undefined)
+    setAdded(undefined)
+  }, [project?.id, view.discussion?.id])
   const workbench = useWorkbench({
     project,
     discussionId: view.discussion?.id,
@@ -183,8 +193,9 @@ export function App({
     }
     setRecentTarget(null)
   }, [recentTarget, directory, projectHomeOpen, workbench, workbenchVisible, workbenchMode])
-  const selectConversationAgent = (id: string): void => {
+  const selectConversationAgent = (id: string, message?: Message): void => {
     if (workbenchFullscreen) workbench.hide()
+    if (message || member?.id !== id) actions.changeQuote(message, id)
     pluginPanel.close()
     setDetail(undefined)
     selectAgent(id)
@@ -203,8 +214,7 @@ export function App({
     personal,
     settings,
     snapshotRef,
-    selectAgent,
-    selectConversationAgent,
+    onAdded: setAdded,
   })
   const { agentCreationOpen, openAgentCreation, duplicateAgent, configureAgent } = agentCreation
   const settingsBlocked =
@@ -276,7 +286,7 @@ export function App({
       (!discussion.archived && !discussion.messages.length && !actions.pendingMessage))
   const conversation = useConversationLayout({
     ui,
-    viewKey,
+    viewKey: view.scrollKey,
     discussion,
     activities,
     member,
@@ -299,7 +309,7 @@ export function App({
     snapshot,
     initialReceipts: loadedReceipts.state,
     viewKey,
-    detailId: view.detailId,
+    displayed: view.displayed,
     visible:
       !settings.open &&
       !modal &&
@@ -363,7 +373,7 @@ export function App({
     closeSettings: settings.close,
     openProject,
     createDiscussion,
-    selectAgent,
+    selectAgent: selectConversationAgent,
   })
 
   const preparingPersonal = useRef(false)
@@ -549,6 +559,9 @@ export function App({
                     approvals={snapshot.approvals ?? []}
                     unreadByAgent={unread.byAgent}
                     selectAgent={selectConversationAgent}
+                    showHistory={(memberId) => {
+                      if (discussion) setDetail({ discussionId: discussion.id, memberId })
+                    }}
                     disabled={settingsBusy || reloadPending}
                     blocked={settingsBlocked}
                     createBlocked={settingsBlocked && !agentCreationOpen}
@@ -633,6 +646,29 @@ export function App({
           discussion={projectHomeOpen ? undefined : discussion}
         />
         {!settings.open && errorBanner}
+        {!settings.open && !projectHomeOpen && addedMember && (
+          <div className="discussion-notice" role="status">
+            <span className="truncate">Added {addedMember.name} to Project Team</span>
+            {discussion && !discussion.archived && (
+              <button
+                className="text-link"
+                onClick={() => {
+                  setAdded(undefined)
+                  selectConversationAgent(addedMember.id)
+                }}
+              >
+                Ask {addedMember.name}
+              </button>
+            )}
+            <button
+              aria-label="Dismiss member notification"
+              className="icon-button"
+              onClick={() => setAdded(undefined)}
+            >
+              ×
+            </button>
+          </div>
+        )}
         {renderWorkspaceSettings({
           snapshot,
           project: personal ? undefined : project,
@@ -708,8 +744,9 @@ export function App({
                 )
               : undefined,
           openExternal,
-          openAgent: (id) => {
-            if (discussion) setDetail({ discussionId: discussion.id, memberId: id })
+          openAgent: (id, call) => {
+            if (discussion)
+              setDetail({ discussionId: discussion.id, memberId: id, callId: call?.id })
           },
           reply: selectConversationAgent,
           closeDetail: () => setDetail(undefined),
@@ -762,24 +799,12 @@ export function App({
             if (ok) setProfile(undefined)
             return ok
           }}
-          manageTeam={() => {
-            setProfile(undefined)
-            configureAgent(inspected.id)
-          }}
+          {...bindSheetDraft(project, inspected)}
           close={() => setProfile(undefined)}
           reply={
             discussion && !discussion.archived
               ? () => selectConversationAgent(inspected.id)
               : undefined
-          }
-          remove={
-            inspected.id === project.team.coordinatorId
-              ? undefined
-              : () => {
-                  setProfile(undefined)
-                  setError(null)
-                  setModal(removeAgentModal(project.id, inspected))
-                }
           }
         />
       )}

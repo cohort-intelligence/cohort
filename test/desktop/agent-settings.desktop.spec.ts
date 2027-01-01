@@ -1,4 +1,4 @@
-import { chooseRecipient } from '../support/settings'
+import { chooseRecipient, openRoster } from '../support/settings'
 import { expect } from '@playwright/test'
 import { test } from '../support/feedback-test'
 import { feedbackState, updateFeedback } from '../support/feedback'
@@ -520,7 +520,7 @@ test('the Team editor assigns a library-only Skill to one Agent without deleting
   library.push({ plugin: skill, source: { type: 'local', location: 'release' }, addedAt: 1 })
   const page = await openFeedback(state)
   const saved = () => page.evaluate(() => window.cohort.bootstrap())
-  await page.getByRole('button', { name: 'Manage Project Team', exact: true }).click()
+  await (await openRoster(page)).getByRole('button', { name: 'Team settings', exact: true }).click()
   const settings = page.locator('.settings-page')
   const editor = settings.locator('.team-agent-editor')
   await settings.getByRole('button', { name: 'Reviewer', exact: true }).click()

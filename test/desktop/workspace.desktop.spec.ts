@@ -438,7 +438,7 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
     await expect(composer).toHaveValue(draft)
     await composer.evaluate((element) => element.setAttribute('data-retained-composer', 'true'))
 
-    const manage = fixture.getByRole('button', { name: 'Manage Project Team', exact: true })
+    const manage = fixture.getByRole('button', { name: 'Team settings', exact: true })
     await openRoster(fixture)
     await manage.click()
     const settings = fixture.locator('.settings-page')
@@ -942,9 +942,10 @@ test('Project Team hover and right-click menu configures, renames, duplicates an
     await openRoster(page)
     const copyTab = team.getByRole('tab', { name: 'Security Reviewer copy', exact: true })
     await expect(copyTab).toBeVisible()
-    await expect(copyTab).toHaveAttribute('aria-selected', 'true')
+    await expect(copyTab).toHaveAttribute('aria-selected', 'false')
+    await expect(coordinatorTab).toHaveAttribute('aria-selected', 'true')
 
-    // Remove selected duplicate -> falls back to Coordinator and preserves Coordinator draft
+    // Removing a duplicate preserves the original recipient and draft.
     await copyTab.click({ button: 'right' })
     await menu.getByRole('menuitem', { name: 'Remove Agent', exact: true }).click()
     const removeDialog = page.getByRole('dialog', { name: 'Remove Agent', exact: true })

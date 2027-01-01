@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import type { WorkspaceSnapshot } from '../../shared/contracts'
+import { callExecution } from '../conversation/agent-calls'
 
 import { agentMessages, agentTabs, conversationKey, selectedDiscussion } from '../../shared/tabs'
 
@@ -18,7 +19,7 @@ export function useWorkspaceView(
   snapshot: WorkspaceSnapshot | null,
   project: Project | undefined,
   ui: WorkspaceView,
-  detail?: { discussionId: string; memberId: string },
+  detail?: { discussionId: string; memberId: string; callId?: string },
 ) {
   const projectDiscussions =
     snapshot?.discussions.filter((item) => item.projectId === project?.id) ?? []
@@ -37,6 +38,17 @@ export function useWorkspaceView(
     project?.team.members.some((m) => m.id === detail.memberId)
       ? detail.memberId
       : undefined
+  const call =
+    detailId && detail?.callId
+      ? snapshot?.activities.find(
+          (a) =>
+            a.id === detail.callId &&
+            a.discussionId === discussion?.id &&
+            a.projectId === project?.id,
+        )
+      : undefined
+  const execution =
+    call && detailId ? callExecution(call, detailId, snapshot?.executions ?? []) : undefined
   const internal = useMemo(
     () =>
       new Set(
@@ -48,7 +60,15 @@ export function useWorkspaceView(
   )
   const messages = useMemo(() => {
     if (!discussion) return []
-    if (detailId) return agentMessages(discussion, detailId)
+    if (detailId) {
+      const history = agentMessages(discussion, detailId)
+      if (!detail?.callId) return history
+      if (!execution) return []
+      const ids = new Set(execution.messageIds)
+      return history.filter(
+        (m) => m.runId === execution.id || m.id === execution.inputMessageId || ids.has(m.id),
+      )
+    }
     if (project && isPersonal(project)) return discussion.messages
     return discussion.messages.filter(
       (m) =>
@@ -56,7 +76,7 @@ export function useWorkspaceView(
         m.inputSource !== 'coordinator' &&
         !(m.role === 'user' && m.memberId),
     )
-  }, [discussion, internal, detailId, project])
+  }, [discussion, internal, detailId, project, execution, detail?.callId])
   const viewKey =
     project && discussion
       ? conversationKey(project.id, discussion.id, project.team.coordinatorId)
@@ -67,10 +87,41 @@ export function useWorkspaceView(
         (item) =>
           item.projectId === project?.id &&
           item.discussionId === discussion?.id &&
-          (detailId ? item.memberId === detailId : !item.runId || !internal.has(item.runId)),
+          (detailId
+            ? item.memberId === detailId &&
+              (!detail?.callId || Boolean(execution && item.runId === execution.id))
+            : !item.runId || !internal.has(item.runId)),
       ) ?? [],
-    [snapshot?.activities, project?.id, discussion?.id, detailId, internal],
+    [
+      snapshot?.activities,
+      project?.id,
+      discussion?.id,
+      detailId,
+      internal,
+      detail?.callId,
+      execution,
+    ],
   )
+  const displayed = useMemo(
+    () =>
+      new Set([
+        ...messages.map((m) => `message:${m.id}`),
+        ...activities.map((a) => `activity:${a.id}`),
+      ]),
+    [messages, activities],
+  )
+  const lastReply = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const message = messages[index]!
+      if (
+        message.role === 'assistant' &&
+        message.status === 'complete' &&
+        (!message.kind || message.kind === 'text') &&
+        message.content.trim()
+      )
+        return message
+    }
+  }, [messages])
   const draft = ui.drafts[viewKey] ?? ''
   const images = ui.imageDrafts?.[viewKey] ?? []
   const links = ui.linkDrafts?.[viewKey] ?? []
@@ -94,7 +145,14 @@ export function useWorkspaceView(
   )
   return {
     projectDiscussions,
+    displayed,
+    lastReply,
     detailId,
+    scopedCall: Boolean(detailId && detail?.callId),
+    scrollKey:
+      detailId && project && discussion
+        ? conversationKey(project.id, discussion.id, JSON.stringify([detailId, detail?.callId]))
+        : viewKey,
     discussion,
     tabs,
     member,

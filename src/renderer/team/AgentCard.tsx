@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Save, Settings2 } from 'lucide-react'
+import { Save } from 'lucide-react'
 import {
   errorMessage,
   teamSchema,
@@ -34,7 +34,6 @@ export interface AgentCardProps {
   draft: AgentCardDraft
   changeDraft(update: (current: AgentCardDraft) => AgentCardDraft): void
   save(team: TeamDefinition, acknowledgePluginRisk: boolean): Promise<boolean>
-  manageTeam(): void
   toolCatalog?: ToolCatalogEntry[]
   section?: AgentSettingsSection
 }
@@ -47,13 +46,11 @@ export function AgentCard({
   draft,
   changeDraft,
   save,
-  manageTeam,
   toolCatalog = [],
   section,
   summary,
   cancel,
-  remove,
-}: AgentCardProps & { summary?: React.ReactNode; cancel?(): void; remove?(): void }) {
+}: AgentCardProps & { summary?: React.ReactNode; cancel?(): void }) {
   const providers = useProviderProfiles()
   const { connections } = useProviderModels()
   const { saving, error } = draft
@@ -198,11 +195,6 @@ export function AgentCard({
         </fieldset>
       </div>
       <div className="actions agent-card-actions">
-        {remove && (
-          <button type="button" className="text-link danger" disabled={saving} onClick={remove}>
-            Remove Agent
-          </button>
-        )}
         {(dirty || stale) && (section !== 'runtime' || stale) && (
           <button
             disabled={saving}
@@ -211,10 +203,6 @@ export function AgentCard({
             {section === 'runtime' ? 'Reload saved settings' : 'Discard changes'}
           </button>
         )}
-        <button disabled={saving} onClick={manageTeam}>
-          <Settings2 size={14} />
-          Manage Team
-        </button>
         {cancel && (
           <button disabled={saving} onClick={cancel}>
             Cancel

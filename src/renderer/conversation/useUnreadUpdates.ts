@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { errorMessage, type WorkspaceSnapshot } from '../../shared/contracts'
 import { workspaceContexts } from '../../shared/personal'
 import {
-  acknowledgeFeed,
+  acknowledgeDisplayed,
   discussionFeeds,
   isConversationAtLatest,
   observeDiscussionFeeds,
@@ -17,7 +17,7 @@ interface Options {
   snapshot: WorkspaceSnapshot | null
   initialReceipts: ReadReceipts
   viewKey: string
-  detailId?: string
+  displayed: ReadonlySet<string>
   visible: boolean
   atLatest: boolean
   messageArea: RefObject<HTMLDivElement | null>
@@ -32,7 +32,7 @@ export function useUnreadUpdates({
   snapshot,
   initialReceipts,
   viewKey,
-  detailId,
+  displayed,
   visible,
   atLatest,
   messageArea,
@@ -78,15 +78,12 @@ export function useUnreadUpdates({
     setReceipts((previous) => {
       let next = observeUnreadFeeds(previous, feeds, baselineProjects)
       next = observeDiscussionFeeds(next, feeds)
-      if (currentDiscussion && opened) next = acknowledgeFeed(next, currentDiscussion)
+      if (currentDiscussion && opened)
+        next = acknowledgeDisplayed(next, currentDiscussion, displayed)
       if (!current || !reading) return next
       for (const feed of feeds)
-        if (
-          feed.projectId === current.projectId &&
-          feed.discussionId === current.discussionId &&
-          (!detailId || detailId === feed.memberId)
-        )
-          next = acknowledgeFeed(next, feed)
+        if (feed.projectId === current.projectId && feed.discussionId === current.discussionId)
+          next = acknowledgeDisplayed(next, feed, displayed)
       return next
     })
     if (snapshot)
@@ -97,7 +94,7 @@ export function useUnreadUpdates({
     snapshot?.projects,
     snapshot?.personal,
     viewKey,
-    detailId,
+    displayed,
     visible,
     atLatest,
     focused,
@@ -128,22 +125,22 @@ export function useUnreadUpdates({
   )
   const byDiscussion: Record<string, boolean> = {}
   const byAgent: Record<string, number> = {}
-  const discussionId = feeds.find((feed) => feed.key === viewKey)?.discussionId
+  const currentFeed = feeds.find((feed) => feed.key === viewKey)
+  const discussionId = currentFeed?.discussionId
+  const unreadIds = new Set<string>()
   for (const feed of discussions) {
     if (feed.projectId === snapshot?.activeProjectId)
       byDiscussion[feed.discussionId] = (counts[feed.key] ?? 0) > 0
   }
   for (const feed of feeds) {
-    if (feed.projectId !== snapshot?.activeProjectId) continue
-    const count = counts[feed.key] ?? 0
-    if (feed.discussionId === discussionId) byAgent[feed.memberId] = count
+    if (feed.projectId !== currentFeed?.projectId || feed.discussionId !== discussionId) continue
+    byAgent[feed.memberId] = counts[feed.key] ?? 0
+    for (const [id, version] of Object.entries(feed.entries))
+      if (receipts[feed.key]?.[id] !== version) unreadIds.add(id)
   }
   return {
-    current: !snapshot?.activeProjectId
-      ? (counts[viewKey] ?? 0)
-      : detailId
-        ? (byAgent[detailId] ?? 0)
-        : Object.values(byAgent).reduce((sum, n) => sum + n, 0),
+    current: [...unreadIds].filter((id) => displayed.has(id)).length,
+    unreadIds,
     byDiscussion,
     byAgent,
   }

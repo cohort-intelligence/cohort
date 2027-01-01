@@ -429,7 +429,11 @@ The Workbench owns the auxiliary pane; its Git Diffs tool replaces the former
 Changes page. The discussion header opens the Project Team roster. Member edits
 use a native side sheet over the mounted workspace or Repository Settings.
 Discussion drafts and direct chat history are shared across recipient changes;
-delegated runs remain accessible in member history.
+delegated runs are scoped by parent, member, phase and result evidence or a
+unique execution in the call window. Reading positions are scoped to the main
+timeline, individual call or full member history. Receipt updates merge only
+entries present in the displayed scope. Reply references are resolved locally
+and sent as quoted text, not as permission to read another Agent's session.
 The retired Evidence UI and its unscoped file/diff bridge endpoints are removed;
 Files and Git Diffs use scoped Workbench operations. The
 [diff line renderer](../src/renderer/evidence/DiffLines.tsx) and unified-diff

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { memberFixture, projectFixture } from '../../support/renderer'
+import { memberFixture, projectFixture, executionFixture } from '../../support/renderer'
+import { callExecution } from '../../../src/renderer/conversation/agent-calls'
 import type { Activity, Message, Project, TeamMember } from '../../../src/shared/contracts'
 import {
   agentMessagePreview,
@@ -37,6 +38,33 @@ function timeline(
 }
 
 describe('conversation response visibility', () => {
+  it('resolves repeated calls by evidence and never guesses between ambiguous runs', () => {
+    const activity: Activity = {
+      id: 'call',
+      projectId: 'project',
+      discussionId: 'discussion',
+      runId: 'parent',
+      memberId: 'coordinator',
+      label: 'app/call_agent',
+      toolArguments: JSON.stringify({ memberId: 'reviewer' }),
+      detail: '',
+      createdAt: 1,
+      status: 'complete',
+    }
+    const runs = ['first', 'second'].map((id) => ({
+      ...executionFixture(),
+      id,
+      memberId: 'reviewer',
+      phase: 'delegation' as const,
+      parentRunId: 'parent',
+      startedAt: 2,
+      messageIds: [id + '-answer'],
+    }))
+    expect(callExecution(activity, 'reviewer', runs)).toBeUndefined()
+    activity.toolResult = JSON.stringify({ memberId: 'reviewer', evidenceIds: ['second-answer'] })
+    expect(callExecution(activity, 'reviewer', runs)?.id).toBe('second')
+    expect(callExecution({ ...activity, runId: 'other' }, 'reviewer', runs)).toBeUndefined()
+  })
   it.each([undefined, 'text', 'reasoning'] as const)(
     'omits empty completed responses with kind %s',
     (kind) => {

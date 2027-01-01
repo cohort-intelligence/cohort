@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect } from 'react'
 import { effectiveModel, effectivePluginIds, effectiveProvider } from '../../shared/agent-settings'
 import { createAgentCardDraft } from '../../shared/agent-drafts'
 import { providerLabel, providerRuntime } from '../../shared/provider-runtime'
@@ -7,15 +7,14 @@ import { useProviderProfiles } from '../providers/ProviderContext'
 import { resolveProvider } from '../providers/provider-settings'
 import { AgentCard, type AgentCardProps } from './AgentCard'
 
-interface Props extends Omit<AgentCardProps, 'draft' | 'changeDraft' | 'section'> {
+interface Props extends Omit<AgentCardProps, 'section'> {
   suspended: boolean
   close(): void
   reply?(): void
-  remove?(): void
 }
 
-export function MemberSheet({ close, reply, remove, suspended, ...props }: Props) {
-  const { project, member, run } = props
+export function MemberSheet({ close, reply, suspended, ...props }: Props) {
+  const { project, member } = props
   const dialog = useNativeDialog()
   useLayoutEffect(() => {
     const element = dialog.current
@@ -23,7 +22,7 @@ export function MemberSheet({ close, reply, remove, suspended, ...props }: Props
     if (suspended && element.open) element.close()
     else if (!suspended && !element.open) element.showModal()
   }, [dialog, suspended])
-  const [draft, changeDraft] = useState(() => createAgentCardDraft(project.team, member))
+  const { draft, changeDraft } = props
   const profiles = useProviderProfiles()
   const profile = draft.value.member
   const reference = effectiveProvider(project.team, profile)
@@ -60,8 +59,6 @@ export function MemberSheet({ close, reply, remove, suspended, ...props }: Props
       </header>
       <AgentCard
         {...props}
-        draft={draft}
-        changeDraft={changeDraft}
         summary={
           <>
             <p>
@@ -83,8 +80,10 @@ export function MemberSheet({ close, reply, remove, suspended, ...props }: Props
             ))}
           </>
         }
-        cancel={() => dialog.current?.requestClose()}
-        remove={!run ? remove : undefined}
+        cancel={() => {
+          changeDraft(() => createAgentCardDraft(project.team, member))
+          dialog.current?.requestClose()
+        }}
       />
     </dialog>
   )

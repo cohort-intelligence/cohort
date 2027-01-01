@@ -1,6 +1,41 @@
-import type { Activity } from '../../shared/contracts'
+import type { Activity, Execution } from '../../shared/contracts'
 import { HOST_TOOL } from '../../shared/host-tool-names'
 import { parseToolPreview } from './tool-activity'
+
+export function callExecution(
+  activity: Activity,
+  memberId: string,
+  executions: readonly Execution[],
+) {
+  const call = parseAgentCallActivity(activity)
+  if (!call || !activity.runId || !call.memberIds.includes(memberId)) return undefined
+  const candidates = executions.filter(
+    (e) =>
+      e.projectId === activity.projectId &&
+      e.discussionId === activity.discussionId &&
+      e.memberId === memberId &&
+      e.parentRunId === activity.runId &&
+      e.phase === (call.kind === 'meeting' ? 'meeting' : 'delegation'),
+  )
+  const result = parseToolPreview(activity.toolResult)
+  const results = Array.isArray(result?.conclusions) ? result.conclusions : [result]
+  for (const item of results) {
+    if (!item || item.memberId !== memberId || !Array.isArray(item.evidenceIds)) continue
+    const evidence = new Set(item.evidenceIds)
+    const match = candidates.find(
+      (e) =>
+        (e.inputMessageId && evidence.has(e.inputMessageId)) ||
+        e.messageIds.some((id) => evidence.has(id)),
+    )
+    if (match) return match
+  }
+  const within = candidates.filter(
+    (e) =>
+      e.startedAt >= activity.createdAt &&
+      (activity.completedAt === undefined || e.startedAt <= activity.completedAt),
+  )
+  return within.length === 1 ? within[0] : undefined
+}
 
 export interface ParsedAgentCall {
   kind: 'call' | 'meeting'

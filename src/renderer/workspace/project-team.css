@@ -162,9 +162,49 @@ dialog.team-drawer .agent-create-header {
 .member-sheet .agent-card-actions {
   justify-content: flex-end;
 }
-.member-sheet .agent-card-actions .danger {
-  margin-inline-end: auto;
-  color: var(--error-text);
+.discussion-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+}
+.discussion-notice button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.reply-quote {
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.reply-quote details {
+  min-width: 0;
+  flex: 1;
+}
+.reply-quote summary {
+  cursor: pointer;
+}
+.reply-quote p {
+  max-height: 16vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.quote-last {
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.stop-targets {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-height: 15vh;
+  overflow: auto;
 }
 .member-sheet .team-disclosure {
   margin-block: 12px;

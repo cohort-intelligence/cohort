@@ -59,6 +59,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'assignment',
+      runId: 'implementation-run',
       role: 'user',
       memberId: 'coordinator',
       recipientId: 'implementer',
@@ -138,7 +139,25 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
       sequence: 6,
     },
   ]
+  discussion.messages.push({
+    ...discussion.messages[3]!,
+    id: 'previous-output',
+    runId: 'previous-implementation',
+    content: 'Old assignment output',
+    createdAt: 0,
+  })
   state.executions = [
+    {
+      ...executionFixture(),
+      projectId: source.id,
+      discussionId: discussion.id,
+      memberId: 'implementer',
+      id: 'previous-implementation',
+      phase: 'delegation',
+      parentRunId: 'run-coord',
+      startedAt: 0,
+      messageIds: ['previous-output'],
+    },
     ...['implementer', 'reviewer'].map((memberId, j) => ({
       ...executionFixture(),
       projectId: source.id,
@@ -146,7 +165,10 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
       memberId,
       id: j ? 'review-run' : 'implementation-run',
       phase: 'delegation' as const,
-      parentRunId: 'run',
+      parentRunId: 'run-coord',
+      inputMessageId: j ? null : 'assignment',
+      startedAt: j ? 5 : 3,
+      messageIds: [j ? 'review' : 'implementation'],
     })),
     {
       ...executionFixture(),
@@ -218,7 +240,14 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await expect(fixture.locator('.conversation .timeline-time')).toHaveCount(0)
     await captureStep(fixture, '01-coordinator-isolated-light.png')
 
-    // Clicking the subagent call card jumps directly to Implementer's conversation.
+    const scroll = fixture.locator('.conversation-scroll')
+    await fixture.locator('.conversation').evaluate((el) => {
+      el.style.paddingBottom = '1200px'
+    })
+    await scroll.evaluate((el) => {
+      el.scrollTop = 54
+    })
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(54)
     await callImplementer.click()
     await expect(fixture.getByRole('button', { name: /Back to discussion/ })).toContainText(
       'Implementer',
@@ -243,8 +272,15 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await fixture.keyboard.press('Escape')
     await expect(assignment.locator('.timeline-time')).toHaveCount(0)
 
+    await expect(fixture.locator('.conversation')).not.toContainText('Old assignment output')
+    await fixture.getByRole('button', { name: 'All member history' }).click()
+    await expect(fixture.locator('.conversation')).toContainText('Old assignment output')
     // Each delegation opens its own member history without retargeting the draft.
     await fixture.getByRole('button', { name: /Back to discussion/ }).click()
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(54)
+    await fixture.locator('.conversation').evaluate((el) => {
+      el.style.paddingBottom = ''
+    })
     await callReviewer.click()
     await expect(fixture.locator('.conversation .message')).toHaveCount(1)
     await expect(fixture.locator('[data-timeline-id="review"]')).toHaveJSProperty(
@@ -308,6 +344,33 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
       .getByRole('button', { name: discussion.title, exact: true })
       .click()
     await expect(fixture.locator('.conversation .message')).toHaveCount(3)
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('parallel responses stop only the named member, never a delegated run', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const { id: discussionId, projectId } = state.discussions[0]!
+  state.agentRuns = ['reviewer', 'coordinator', 'implementer'].map((memberId) => ({
+    discussionId,
+    projectId,
+    memberId,
+    runId: `run-${memberId}`,
+    phase: memberId === 'implementer' ? 'delegation' : 'discussion',
+    owner: memberId === 'implementer' ? 'coordinator' : 'user',
+  }))
+  const fixture = await fixtureWindow(state)
+  try {
+    await expect(fixture.locator('.stop-targets button')).toHaveCount(2)
+    await expect(fixture.getByRole('button', { name: 'Stop Reviewer' })).toBeVisible()
+    await captureStep(fixture, '03-stop-targets.png')
+    await fixture.getByRole('button', { name: 'Stop Coordinator' }).click()
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual({
+      type: 'stop-discussion',
+      discussionId,
+      memberId: 'coordinator',
+    })
   } finally {
     await fixture.close()
   }

@@ -5,7 +5,7 @@ import { AgentOptions } from './AgentOptions'
 import { AgentRuntimeSettings } from './AgentRuntimeSettings'
 import './agent-settings.css'
 
-type Props = Omit<AgentCardProps, 'section' | 'manageTeam'>
+type Props = Omit<AgentCardProps, 'section'>
 
 const settingsTabs = [
   { id: 'model', label: 'Model' },

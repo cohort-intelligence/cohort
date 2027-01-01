@@ -5,6 +5,7 @@ import type {
   Discussion,
   Project,
   TeamMember,
+  Message,
   WorkspaceCommand,
 } from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
@@ -29,6 +30,9 @@ interface Props {
   run: AgentRun | undefined
   runs?: AgentRun[]
   selectRecipient?(id: string): void
+  previousReply?: Message
+  quote?: Message
+  changeQuote?(message?: Message): void
   authenticated: boolean
   requiresCopilot?: boolean
   disconnectedAccount?: string
@@ -58,6 +62,9 @@ function ConversationComposer({
   member,
   run,
   selectRecipient,
+  previousReply,
+  quote,
+  changeQuote,
   runs = [],
   authenticated,
   requiresCopilot = true,
@@ -131,15 +138,17 @@ function ConversationComposer({
     run?.owner === AGENT_RUN_OWNER.user &&
     run.phase === AGENT_RUN_PHASE.discussion &&
     run.discussionId === discussion.id
-  const response = canFollowUp
-    ? run
-    : runs.find(
-        (item) =>
-          item.projectId === project.id &&
-          item.discussionId === discussion.id &&
-          item.owner === AGENT_RUN_OWNER.user &&
-          item.phase === AGENT_RUN_PHASE.discussion,
-      )
+  const responses = (runs.length ? runs : run ? [run] : []).filter(
+    (item) =>
+      item.projectId === project.id &&
+      item.discussionId === discussion.id &&
+      item.owner === AGENT_RUN_OWNER.user &&
+      item.phase === AGENT_RUN_PHASE.discussion,
+  )
+  const memberName = (id: string | null) =>
+    project.team.members.find((m) => m.id === id)?.name ?? 'Agent'
+  const stop = (id: string) =>
+    void command({ type: COMMAND.stopDiscussion, discussionId: discussion.id, memberId: id })
   const hasContent = Boolean(draft.trim() || images.length || links.length)
   const ready = Boolean(
     member && hasContent && (!run || canFollowUp) && !pending && !importing && !imageGuidance,
@@ -369,6 +378,50 @@ function ConversationComposer({
             Preparing images…
           </p>
         )}
+        {!personal &&
+          (responses.length > 1 || responses[0]?.memberId !== member?.id) &&
+          responses.length > 0 && (
+            <div className="discussion-notice stop-targets">
+              {responses.map((r) => (
+                <button key={r.memberId} type="button" onClick={() => stop(r.memberId)}>
+                  <Square size={11} />
+                  Stop {memberName(r.memberId)}
+                </button>
+              ))}
+            </div>
+          )}
+        {quote ? (
+          <div className="discussion-notice reply-quote">
+            <details>
+              <summary className="truncate">
+                Quoting {memberName(quote.memberId)}: {quote.content}
+              </summary>
+              <p>{quote.content}</p>
+            </details>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Remove quote"
+              disabled={pending}
+              onClick={() => changeQuote?.()}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          previousReply &&
+          previousReply.memberId !== member?.id &&
+          showRecipient && (
+            <button
+              type="button"
+              className="text-link quote-last"
+              disabled={pending}
+              onClick={() => changeQuote?.(previousReply)}
+            >
+              Quote last reply from {memberName(previousReply.memberId)}
+            </button>
+          )
+        )}
         <span id="composer-send-guidance" className="sr-only">
           {sendGuidance}
         </span>
@@ -506,17 +559,12 @@ function ConversationComposer({
             {permissionControl}
           </div>
           <div className="composer-actions">
-            {response ? (
+            {responses.length === 1 && (personal || responses[0]?.memberId === member?.id) ? (
               <button
                 className="send-button stop"
                 aria-label="Stop response"
-                onClick={() =>
-                  void command({
-                    type: COMMAND.stopDiscussion,
-                    discussionId: discussion.id,
-                    memberId: response.memberId,
-                  })
-                }
+                title={`Stop ${member?.name}`}
+                onClick={() => stop(responses[0]!.memberId)}
               >
                 <Square size={15} fill="currentColor" />
               </button>

@@ -18,8 +18,7 @@ interface Options {
     'open' | 'show' | 'close' | 'changeCategory'
   >
   snapshotRef: RefObject<WorkspaceSnapshot | null>
-  selectAgent(memberId: string): void
-  selectConversationAgent(memberId: string): void
+  onAdded(memberId: string): void
 }
 
 export function useAgentCreationFlow({
@@ -27,8 +26,7 @@ export function useAgentCreationFlow({
   personal,
   settings,
   snapshotRef,
-  selectAgent,
-  selectConversationAgent,
+  onAdded,
 }: Options) {
   const [agentProjectId, setAgentProjectId] = useState<string>()
   const [agentDraft, setAgentDraft] = useState<AgentDraft>()
@@ -108,8 +106,7 @@ export function useAgentCreationFlow({
     if (!agentProjectId) return
     setCreatedAgent({ projectId: agentProjectId, memberId })
     if (snapshotRef.current?.activeProjectId !== agentProjectId) return
-    if (settings.open) selectAgent(memberId)
-    else selectConversationAgent(memberId)
+    if (!settings.open) onAdded(memberId)
   }
 
   return {

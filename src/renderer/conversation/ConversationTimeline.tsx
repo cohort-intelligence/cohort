@@ -29,9 +29,10 @@ interface Props {
   activities: Activity[]
   toolCatalog?: readonly ToolCatalogEntry[]
   openExternal(href: string): void
-  openAgent?(memberId: string): void
+  unreadCall?(activity: Activity, id: string): boolean
+  openAgent?(memberId: string, call?: Activity): void
   profile?(id: string): void
-  reply?(id: string): void
+  reply?(id: string, message?: Message): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   pluginCard?(activity: Activity): ReactNode
@@ -47,6 +48,7 @@ export function renderConversationTimeline({
   toolCatalog,
   openExternal,
   openAgent,
+  unreadCall,
   profile,
   reply,
   saveTemplate,
@@ -160,8 +162,9 @@ export function renderConversationTimeline({
             key={entry.item.id}
             activity={entry.item}
             call={agentCall}
+            unreadCall={unreadCall}
             members={project.team.members}
-            openAgent={openAgent}
+            openAgent={openAgent ? (id) => openAgent(id, entry.item) : undefined}
           />
         )
       return (
