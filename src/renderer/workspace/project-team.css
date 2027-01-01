@@ -200,12 +200,6 @@ dialog.team-drawer .agent-create-header {
   margin-bottom: 5px;
   font-size: 12px;
 }
-.stop-targets {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  max-height: 15vh;
-  overflow: auto;
-}
 .member-sheet .team-disclosure {
   margin-block: 12px;
 }

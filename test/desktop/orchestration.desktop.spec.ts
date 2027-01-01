@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { checkFixture, executionFixture } from '../support/renderer'
+import { feedbackApproval } from '../support/feedback'
 import { setAppearance } from '../support/settings'
 import { openWorkspaceTool } from '../support/workbench'
 import {
@@ -452,6 +453,59 @@ test('main discussion shows only the Coordinator recovery answer after a failed 
   }
 })
 
+test('a different responder can be stopped beside disabled Send without changing the draft recipient', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Set up the cohort Agent Team'
+  state.projects[0]!.team.members.find((m) => m.id === 'reviewer')!.name = 'Desktop UI'
+  const target = {
+    projectId: topic.projectId,
+    discussionId: topic.id,
+    memberId: 'reviewer',
+    runId: 'desktop-ui',
+  }
+  state.agentRuns = [{ ...target, phase: 'discussion', owner: 'user' }]
+  state.approvals = [
+    feedbackApproval('clarify', {
+      ...target,
+      kind: 'question',
+      allowFreeform: true,
+      title: '还有什么问题？请描述一下具体情况。',
+      detail: 'Which part of the interface should change?',
+    }),
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const actions = fixture.locator('.composer-actions')
+    const stop = actions.getByRole('button', { name: 'Stop Desktop UI' })
+    const send = actions.getByRole('button', { name: 'Send message' })
+    await expect(send).toBeDisabled()
+    await expect(stop).toBeEnabled()
+    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Coordinator')
+    await expect(stop).toBeInViewport()
+    await captureStep(fixture, '01-stop-light.png')
+    await setAppearance(fixture, 'dark')
+    await fixture.setViewportSize({ width: 840, height: 720 })
+    await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('Review the layout.')
+    await expect(send).toBeEnabled()
+    await expect(stop).toBeInViewport()
+    await captureStep(fixture, '02-stop-dark.png')
+    await stop.click()
+    const commands = await fixture.evaluate(
+      () => Reflect.get(window.cohort, 'commands')() as { type: string }[],
+    )
+    expect(commands.filter((c) => c.type === 'send' || c.type === 'stop-discussion')).toEqual([
+      { type: 'stop-discussion', discussionId: topic.id, memberId: 'reviewer' },
+    ])
+    await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
+      'Review the layout.',
+    )
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('parallel responses stop only the named member, never a delegated run', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const { id: discussionId, projectId } = state.discussions[0]!
@@ -465,7 +519,13 @@ test('parallel responses stop only the named member, never a delegated run', asy
   }))
   const fixture = await fixtureWindow(state)
   try {
+    const trigger = fixture.getByRole('button', { name: 'Choose response to stop (2)' })
+    await trigger.press('Enter')
     await expect(fixture.locator('.stop-targets button')).toHaveCount(2)
+    await fixture.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
+    await trigger.click()
     await expect(fixture.getByRole('button', { name: 'Stop Reviewer' })).toBeVisible()
     await captureStep(fixture, '03-stop-targets.png')
     await fixture.getByRole('button', { name: 'Stop Coordinator' }).click()

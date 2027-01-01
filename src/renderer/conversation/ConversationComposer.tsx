@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowUp, ChevronRight, FileDiff, Link2, Plug, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronRight, FileDiff, Link2, Plug, Square, X } from 'lucide-react'
+import { Popover } from '../components/Popover'
 import type {
   AgentRun,
   Discussion,
@@ -147,6 +148,9 @@ function ConversationComposer({
   )
   const memberName = (id: string | null) =>
     project.team.members.find((m) => m.id === id)?.name ?? 'Agent'
+  const single = responses.length === 1 ? responses[0] : undefined
+  const stopName =
+    single && !personal && single.memberId !== member?.id ? memberName(single.memberId) : undefined
   const stop = (id: string) =>
     void command({ type: COMMAND.stopDiscussion, discussionId: discussion.id, memberId: id })
   const hasContent = Boolean(draft.trim() || images.length || links.length)
@@ -378,18 +382,6 @@ function ConversationComposer({
             Preparing images…
           </p>
         )}
-        {!personal &&
-          (responses.length > 1 || responses[0]?.memberId !== member?.id) &&
-          responses.length > 0 && (
-            <div className="discussion-notice stop-targets">
-              {responses.map((r) => (
-                <button key={r.memberId} type="button" onClick={() => stop(r.memberId)}>
-                  <Square size={11} />
-                  Stop {memberName(r.memberId)}
-                </button>
-              ))}
-            </div>
-          )}
         {quote ? (
           <div className="discussion-notice reply-quote">
             <details>
@@ -558,30 +550,69 @@ function ConversationComposer({
             )}
             {permissionControl}
           </div>
-          <div className="composer-actions">
-            {responses.length === 1 && (personal || responses[0]?.memberId === member?.id) ? (
+          <div className="composer-actions" data-split={responses.length > 0 || undefined}>
+            {single ? (
               <button
-                className="send-button stop"
-                aria-label="Stop response"
-                title={`Stop ${member?.name}`}
-                onClick={() => stop(responses[0]!.memberId)}
+                type="button"
+                className="composer-stop"
+                aria-label={stopName ? `Stop ${stopName}` : 'Stop response'}
+                title={`Stop ${memberName(single.memberId)}`}
+                onClick={() => stop(single.memberId)}
               >
-                <Square size={15} fill="currentColor" />
+                <Square size={11} fill="currentColor" aria-hidden="true" />
+                {stopName && <span className="truncate">{stopName}</span>}
               </button>
-            ) : null}
-            {
-              <button
-                className="send-button"
-                type="submit"
-                form={formId}
-                aria-label="Send message"
-                aria-describedby={messageDescription}
-                title={sendGuidance}
-                disabled={!canSubmit}
-              >
-                <ArrowUp size={18} />
-              </button>
-            }
+            ) : (
+              responses.length > 1 && (
+                <Popover
+                  label="Stop a response"
+                  className="stop-targets"
+                  triggerProps={{
+                    className: 'composer-stop',
+                    'aria-label': `Choose response to stop (${responses.length})`,
+                    title: 'Choose a response to stop',
+                  }}
+                  trigger={
+                    <>
+                      <Square size={11} fill="currentColor" aria-hidden="true" />
+                      {responses.length}
+                      <ChevronDown size={12} aria-hidden="true" />
+                    </>
+                  }
+                >
+                  {({ close }) => (
+                    <>
+                      <span className="eyebrow">Stop a response</span>
+                      {responses.map(({ memberId }) => (
+                        <button
+                          key={memberId}
+                          type="button"
+                          title={`Stop ${memberName(memberId)}`}
+                          onClick={() => {
+                            close()
+                            stop(memberId)
+                          }}
+                        >
+                          <Square size={10} fill="currentColor" aria-hidden="true" />
+                          <span className="truncate">Stop {memberName(memberId)}</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </Popover>
+              )
+            )}
+            <button
+              className="send-button"
+              type="submit"
+              form={formId}
+              aria-label="Send message"
+              aria-describedby={messageDescription}
+              title={sendGuidance}
+              disabled={!canSubmit}
+            >
+              <ArrowUp size={18} />
+            </button>
           </div>
         </div>
       </div>

@@ -150,10 +150,11 @@ Describe your goal in a discussion to the **Coordinator**:
   discussion in the sidebar restores the main timeline and reading position.
   If a member fails and the Coordinator provides automatic recovery advice,
   the answer appears in the main timeline. Internal consultations stay separate.
-  Unread activity in another view stays unread. When multiple members respond,
-  use the named Stop button for the response you want to interrupt. **View running
-  discussion** opens the discussion without addressing the running Agent. In the
-  current discussion, your recipient, draft and reply quote stay unchanged.
+  Unread activity in another view stays unread. The square beside **Send** stops
+  a single response and names the member if it differs from the recipient.
+  When several members respond, click the response count to choose whom to stop.
+  **View running discussion** opens the discussion without addressing the running
+  Agent. In the current discussion, your recipient, draft and reply quote stay unchanged.
 - Click the **Project Team** initials or a message author to inspect a member.
   The side panel shows the Provider, derived Harness, model, instructions and
   assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
