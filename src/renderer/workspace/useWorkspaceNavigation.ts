@@ -35,7 +35,7 @@ export function useWorkspaceNavigation(
     }
   }, [])
 
-  const selectDiscussion = (id: string, memberId?: string): void => {
+  const selectDiscussion = (id: string): void => {
     const latest = snapshotRef.current
     const target = latest?.discussions.find((item) => item.id === id)
     if (!latest || !target) return
@@ -49,11 +49,9 @@ export function useWorkspaceNavigation(
           owner,
           current.projects[owner.id],
           id,
-          memberId ??
-            (current.projects[owner.id]?.discussionId === id
-              ? current.projects[owner.id]?.memberId
-              : null) ??
-            owner.team.coordinatorId,
+          current.projects[owner.id]?.discussionId === id
+            ? (current.projects[owner.id]?.memberId ?? owner.team.coordinatorId)
+            : owner.team.coordinatorId,
         ),
       },
     }))

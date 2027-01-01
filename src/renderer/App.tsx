@@ -351,6 +351,7 @@ export function App({
     focus.afterDiscussionCreated()
   }
   const revealWorkContext: typeof openWorkContext = (origin) => {
+    setDetail(undefined)
     setProjectHomeOpen(false)
     if (workbenchFullscreen) workbench.hide()
     return openWorkContext(origin)

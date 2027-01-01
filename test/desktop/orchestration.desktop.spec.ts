@@ -349,6 +349,55 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
   }
 })
 
+test('viewing running work preserves the recipient and quote of a pending reply', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.messages = [
+    {
+      id: 'review',
+      role: 'assistant',
+      memberId: 'reviewer',
+      content: 'Reuse the request ID.',
+      createdAt: 1,
+      status: 'complete',
+    },
+  ]
+  state.agentRuns = [
+    {
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      memberId: 'coordinator',
+      runId: 'active',
+      owner: 'user',
+      phase: 'discussion',
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await fixture.getByRole('button', { name: 'Reply to Reviewer' }).click()
+    const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    await composer.fill('Why?')
+    await fixture.getByRole('button', { name: 'View running discussion' }).click()
+    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Reviewer')
+    await expect(composer).toHaveValue('Why?')
+    await expect(fixture.locator('.reply-quote')).toContainText('Reuse the request ID.')
+    await captureStep(fixture, '01-running-work-reply.png')
+    await composer.press('Enter')
+    await expect
+      .poll(() => fixture.evaluate(() => Reflect.get(window.cohort, 'commands')()))
+      .toContainEqual(
+        expect.objectContaining({
+          type: 'send',
+          discussionId: topic.id,
+          memberId: 'reviewer',
+          content: expect.stringContaining('> Reuse the request ID.\n\nWhy?'),
+        }),
+      )
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('parallel responses stop only the named member, never a delegated run', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const { id: discussionId, projectId } = state.discussions[0]!

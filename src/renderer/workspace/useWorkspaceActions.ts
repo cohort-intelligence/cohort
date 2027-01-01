@@ -418,7 +418,7 @@ export function useWorkspaceActions({
       ))
     )
       return
-    selectDiscussion(origin.discussionId, origin.memberId)
+    selectDiscussion(origin.discussionId)
   }
   return {
     saveTeam,

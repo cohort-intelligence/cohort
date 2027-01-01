@@ -148,7 +148,9 @@ Describe your goal in a discussion to the **Coordinator**:
   to inspect that call, or select **All member history** for the member's entire
   history in this discussion. **Back to discussion** restores the reading position.
   Unread activity in another view stays unread. When multiple members respond,
-  use the named Stop button for the response you want to interrupt.
+  use the named Stop button for the response you want to interrupt. **View running
+  discussion** opens the discussion without addressing the running Agent. In the
+  current discussion, your recipient, draft and reply quote stay unchanged.
 - Click the **Project Team** initials or a message author to inspect a member.
   The side panel shows the Provider, derived Harness, model, instructions and
   assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
