@@ -511,6 +511,7 @@ export function App({
             void createDiscussion()
           }}
           selectDiscussion={(id) => {
+            setDetail(undefined)
             settings.close()
             if (workbenchFullscreen) workbench.hide()
             selectDiscussion(id)

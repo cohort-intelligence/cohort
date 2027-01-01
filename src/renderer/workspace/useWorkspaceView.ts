@@ -51,12 +51,17 @@ export function useWorkspaceView(
     call && detailId ? callExecution(call, detailId, snapshot?.executions ?? []) : undefined
   const internal = useMemo(
     () =>
-      new Set(
+      new Map(
         snapshot?.executions
-          .filter((e) => e.discussionId === discussion?.id && e.phase !== 'discussion')
-          .map((e) => e.id),
+          .filter(
+            (e) =>
+              e.projectId === project?.id &&
+              e.discussionId === discussion?.id &&
+              e.phase !== 'discussion',
+          )
+          .map((e) => [e.id, e]),
       ),
-    [snapshot?.executions, discussion?.id],
+    [snapshot?.executions, project?.id, discussion?.id],
   )
   const messages = useMemo(() => {
     if (!discussion) return []
@@ -70,12 +75,18 @@ export function useWorkspaceView(
       )
     }
     if (project && isPersonal(project)) return discussion.messages
-    return discussion.messages.filter(
-      (m) =>
-        !(m.runId && internal.has(m.runId)) &&
-        m.inputSource !== 'coordinator' &&
-        !(m.role === 'user' && m.memberId),
-    )
+    return discussion.messages.filter((m) => {
+      const run = m.runId ? internal.get(m.runId) : undefined
+      if (!run) return m.inputSource !== 'coordinator' && !(m.role === 'user' && m.memberId)
+      // Only automatic failure recovery addresses the user; nested advice belongs to its caller.
+      return (
+        run.phase === 'recovery' &&
+        run.parentRunId === null &&
+        run.memberId === project?.team.coordinatorId &&
+        m.role === 'assistant' &&
+        (!m.kind || m.kind === 'text')
+      )
+    })
   }, [discussion, internal, detailId, project, execution, detail?.callId])
   const viewKey =
     project && discussion

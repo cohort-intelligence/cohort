@@ -275,8 +275,12 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await expect(fixture.locator('.conversation')).not.toContainText('Old assignment output')
     await fixture.getByRole('button', { name: 'All member history' }).click()
     await expect(fixture.locator('.conversation')).toContainText('Old assignment output')
-    // Each delegation opens its own member history without retargeting the draft.
-    await fixture.getByRole('button', { name: /Back to discussion/ }).click()
+    const currentTopic = fixture.getByRole('button', { name: discussion.title, exact: true })
+    const draft = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    await draft.fill('Keep my draft')
+    await currentTopic.click()
+    await expect(fixture.getByRole('button', { name: /Back to discussion/ })).toHaveCount(0)
+    await expect(draft).toHaveValue('Keep my draft')
     await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(54)
     await fixture.locator('.conversation').evaluate((el) => {
       el.style.paddingBottom = ''
@@ -289,8 +293,8 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     )
     await expect(fixture.locator('.conversation')).not.toContainText('Updated feature.ts')
 
-    // Return to Coordinator and verify Dark theme capture + Workbench tools.
-    await fixture.getByRole('button', { name: /Back to discussion/ }).click()
+    await currentTopic.click()
+    await expect(draft).toHaveValue('Keep my draft')
     await expect(fixture.locator('.conversation .message')).toHaveCount(3)
     if (captureDir) {
       await setAppearance(fixture, 'dark')
@@ -393,6 +397,56 @@ test('viewing running work preserves the recipient and quote of a pending reply'
           content: expect.stringContaining('> Reuse the request ID.\n\nWhy?'),
         }),
       )
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('main discussion shows only the Coordinator recovery answer after a failed turn', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.error = 'Reviewer failed'
+  const recovery = {
+    ...executionFixture(),
+    projectId: topic.projectId,
+    discussionId: topic.id,
+    phase: 'recovery' as const,
+    id: 'automatic',
+    memberId: 'coordinator',
+    parentRunId: null,
+  }
+  state.executions = [
+    recovery,
+    { ...recovery, id: 'consult', parentRunId: 'requester' },
+    { ...recovery, id: 'peer', memberId: 'reviewer', parentRunId: 'requester' },
+  ]
+  const answer = {
+    role: 'assistant' as const,
+    memberId: 'coordinator',
+    runId: 'automatic',
+    status: 'complete' as const,
+    createdAt: 2,
+  }
+  topic.messages = [
+    { ...answer, id: 'prompt', role: 'user', memberId: null, content: 'Internal recovery prompt' },
+    { ...answer, id: 'reason', kind: 'reasoning', content: 'Internal recovery reasoning' },
+    { ...answer, id: 'internal', runId: 'consult', content: 'Internal escalation' },
+    {
+      ...answer,
+      id: 'peer-output',
+      runId: 'peer',
+      memberId: 'reviewer',
+      content: 'Internal peer advice',
+    },
+    { ...answer, id: 'guidance', content: 'Reconnect the provider and retry.' },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    const timeline = fixture.locator('.conversation')
+    await expect(timeline).toContainText('Reviewer failed')
+    await expect(timeline).toContainText('Reconnect the provider and retry.')
+    await expect(timeline).not.toContainText('Internal')
+    await captureStep(fixture, '04-recovery.png')
   } finally {
     await fixture.close()
   }

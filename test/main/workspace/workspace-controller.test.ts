@@ -179,7 +179,13 @@ describe('autonomous discussion-driven teams', () => {
     expect(f.controller.snapshot().discussions[0]!.error).toBeNull()
     expect(f.controller.snapshot().executions).toMatchObject([
       { memberId: 'implementer', readOnly: false, status: 'complete' },
-      { memberId: 'coordinator', phase: 'recovery', readOnly: true, status: 'complete' },
+      {
+        memberId: 'coordinator',
+        phase: 'recovery',
+        parentRunId: f.controller.snapshot().executions[0]!.id,
+        readOnly: true,
+        status: 'complete',
+      },
     ])
     expect(f.controller.snapshot().approvals).toEqual([])
   })

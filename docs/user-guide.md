@@ -146,7 +146,10 @@ Describe your goal in a discussion to the **Coordinator**:
 - The sidebar tracks discussions, unread updates and work in progress. Direct
   replies from different members share one timeline. Open a delegation card
   to inspect that call, or select **All member history** for the member's entire
-  history in this discussion. **Back to discussion** restores the reading position.
+  history in this discussion. **Back to discussion** or clicking the current
+  discussion in the sidebar restores the main timeline and reading position.
+  If a member fails and the Coordinator provides automatic recovery advice,
+  the answer appears in the main timeline. Internal consultations stay separate.
   Unread activity in another view stays unread. When multiple members respond,
   use the named Stop button for the response you want to interrupt. **View running
   discussion** opens the discussion without addressing the running Agent. In the

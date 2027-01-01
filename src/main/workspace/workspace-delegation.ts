@@ -221,7 +221,12 @@ export class WorkspaceDelegation {
     }
   }
 
-  async coordinate(operation: Operation, member: TeamMember, report: string): Promise<string> {
+  async coordinate(
+    operation: Operation,
+    member: TeamMember,
+    report: string,
+    parentRunId?: string,
+  ): Promise<string> {
     this.host.checkStopped(operation)
     const project = this.host.project(operation.projectId)
     const coordinator = this.services.teamSettings.coordinator(project)
@@ -257,6 +262,7 @@ export class WorkspaceDelegation {
         'Explain concrete next steps and remaining limitations. Respect tool denials; do not claim the goal is complete.',
       messages: discussion.messages,
       purpose: AGENT_RUN_PHASE.recovery,
+      parentRunId,
     })
     if (!response.trim()) throw new Error('The Coordinator returned no recovery guidance.')
     return response
@@ -365,7 +371,8 @@ export class WorkspaceDelegation {
               operations.releaseAgent(operation, memberId)
           }
         },
-        coordinate: (...args) => this.coordinate(...args),
+        coordinate: (operation, member, report) =>
+          this.coordinate(operation, member, report, runId),
       },
     )
   }
