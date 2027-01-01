@@ -6,6 +6,7 @@ import { teamSchema, type Plugin } from '../../src/shared/contracts'
 import type { ProviderProfile } from '../../src/shared/model-provider'
 import { effectivePluginIds } from '../../src/shared/agent-settings'
 import {
+  openAgentCreation,
   openAgentSettings,
   openSettings,
   openTeamSettings,
@@ -109,7 +110,7 @@ test('New Agent bulk actions preserve hidden selections and skip unavailable cap
   openFeedback,
 }) => {
   const page = await openFeedback(bulkCapabilityState())
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const picker = page.getByRole('dialog').getByRole('group', { name: 'Skills and MCP' })
   const button = (name: string) => picker.getByRole('button', { name, exact: true })
   const search = picker.getByRole('searchbox')

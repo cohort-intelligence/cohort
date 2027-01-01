@@ -5,6 +5,7 @@ import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { test } from '../support/feedback-test'
 import {
+  openAgentCreation,
   openAgentSettings,
   openSettings,
   setAppearance,
@@ -150,7 +151,7 @@ for (const { theme, width } of [
     const message = page.getByRole('textbox', { name: 'Message', exact: true })
     await message.fill('Retain the conversation draft')
     await message.evaluate((element) => element.setAttribute('data-import-retained', 'yes'))
-    await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+    await openAgentCreation(page)
     const create = page.getByRole('dialog', { name: 'New Agent', exact: true })
     await create
       .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -476,7 +477,7 @@ test('contextual imports update Team and New Agent drafts without submitting oth
     savedTeam,
   )
   await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const create = page.getByRole('dialog', { name: 'New Agent', exact: true })
   const name = create.getByRole('textbox', { name: 'Name (required)', exact: true })
   await name.fill('MCP specialist')

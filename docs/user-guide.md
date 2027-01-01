@@ -131,9 +131,9 @@ Describe your goal in a discussion to the **Coordinator**:
 
 ### Creating and switching Agents
 
-- Click **+** beside **Project Team** in the discussion header (or **New Agent** in
-  **Settings > Repository > Agent Team**) to add an Agent directly with its own
-  name, instructions, runtime, and Skills/MCP selections.
+- Open **Project Team** in the discussion header and click **+** (Add team member),
+  or use **New Agent** in **Settings > Repository > Agent Team**, to add an Agent
+  with its own name, instructions, runtime, and Skills/MCP selections.
 - In **Skills and MCP**, search by name and filter by type. **Select all**
   skips disabled and unassignable items. With filters active, **Select all
   matching** and **Clear matching** affect only the results, keeping hidden
@@ -187,9 +187,9 @@ Describe your goal in a discussion to the **Coordinator**:
   an editable copy of the member's current settings, not the original draft.
   Review the name, instructions and selected Skills/MCP references. Remove
   project-specific text and secrets, and describe **When to use** the template.
-- In another project, click **+** in Project Team or **New Agent** in Team
-  settings. Search the library or choose **Create blank agent**. With an empty
-  library, the blank editor opens directly.
+- In another project, click **+** inside the **Project Team** menu or use
+  **New Agent** in Team settings. Search the library or choose **Create blank
+  agent**. With an empty library, the blank editor opens directly.
 - **Use template** opens an editable copy, not a live link. Missing, disabled,
   conflicting or failed capabilities are listed before continuing without them.
   Review the selections and runtime before clicking **Create Agent**. Templates

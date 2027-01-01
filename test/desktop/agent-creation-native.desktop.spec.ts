@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { SettingsStore } from '../../src/main/storage/settings-store'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
-import { openSettings } from '../support/settings'
+import { openAgentCreation, openSettings } from '../support/settings'
 import {
   data,
   initialStatus,
@@ -15,7 +15,7 @@ setupWorkspaceSuite()
 test('quick UI creation uses the native bridge and persists a single independent Agent without starting work', async () => {
   await page.bringToFront()
   const before = await page.evaluate(() => window.cohort.bootstrap())
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   await dialog
     .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -106,7 +106,7 @@ test('equivalent MCP mappings remain assignable after reload while genuinely dif
     { projectId: project.id, team },
   )
   await page.reload()
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   const capability = dialog.getByRole('checkbox', { name: 'Use Native order service', exact: true })
   await expect(capability).toBeEnabled()
@@ -146,7 +146,7 @@ test('equivalent MCP mappings remain assignable after reload while genuinely dif
     { projectId: project.id, team: changedTeam },
   )
   await page.reload()
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   await expect(capability).toBeDisabled()
   await expect(dialog.getByText(/Team and library definitions differ/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()

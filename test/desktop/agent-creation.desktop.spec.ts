@@ -1,8 +1,14 @@
-import { chooseRecipient, openRoster } from '../support/settings'
 import { expect } from '@playwright/test'
 import { test } from '../support/feedback-test'
 import { feedbackState } from '../support/feedback'
-import { openAgentSettings, openSettings, setAppearance } from '../support/settings'
+import {
+  chooseRecipient,
+  openAgentCreation,
+  openAgentSettings,
+  openRoster,
+  openSettings,
+  setAppearance,
+} from '../support/settings'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
 import { defaultToolSettings } from '../../src/shared/tool-settings'
 
@@ -177,7 +183,7 @@ test('quick creation preserves failed drafts, prevents duplicate submissions and
   const message = page.getByRole('textbox', { name: 'Message', exact: true })
   await message.fill('Retain the Coordinator conversation draft.')
   await message.evaluate((element) => element.setAttribute('data-retained', 'yes'))
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   const name = dialog.getByRole('textbox', { name: 'Name (required)', exact: true })
   const instructions = dialog.getByRole('textbox', { name: 'Instructions (required)', exact: true })
@@ -331,7 +337,7 @@ test('Provider setup can be opened and returned from without losing the new Agen
   openFeedback,
 }) => {
   const page = await openFeedback(creationState())
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   await dialog
     .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -362,18 +368,42 @@ test('Provider setup can be opened and returned from without losing the new Agen
   ).toHaveLength(2)
 })
 
-test('creation remains usable in narrow light/dark windows and closes directly without a discard warning', async ({
+test('chat header keeps the roster and Tools without a standalone New Agent button', async ({
   openFeedback,
 }, testInfo) => {
-  const page = await openFeedback(creationState())
+  const state = creationState()
+  const members = state.projects[0]!.team.members
+  members.push(
+    { ...members[1]!, id: 'designer', name: 'Designer' },
+    { ...members[1]!, id: 'developer', name: 'Developer' },
+  )
+  const page = await openFeedback(state)
+  const header = page.locator('.workspace-header .header-actions')
+  const trigger = header.getByRole('button', { name: 'Project Team (4)', exact: true })
   for (const [theme, width] of [
+    ['light', 1320],
     ['light', 900],
     ['dark', 540],
   ] as const) {
     await page.setViewportSize({ width, height: 620 })
     await setAppearance(page, theme)
-    const trigger = page.getByRole('button', { name: 'New Agent', exact: true })
-    await trigger.click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await expect(
+      header.getByRole('button', { name: 'New Agent', exact: true, includeHidden: true }),
+    ).toHaveCount(0)
+    await expect(trigger).toBeVisible()
+    await expect(header.getByRole('button', { name: 'Workspace tools', exact: true })).toBeVisible()
+    if (width === 1320) await expect(trigger.getByText('+1', { exact: true })).toBeVisible()
+    const capture = (step: string) =>
+      page.screenshot({ path: testInfo.outputPath(`${step}-${theme}-${width}.png`), scale: 'css' })
+    await capture('01-chat-header')
+    await trigger.press('Enter')
+    const roster = page.getByRole('dialog', { name: 'Project Team', exact: true })
+    const add = roster.getByRole('button', { name: 'Add team member', exact: true })
+    await expect(add).toBeVisible()
+    await capture('02-team-roster')
+    await add.press('Enter')
+    await expect(roster).toBeHidden()
     const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
     await expect(dialog.locator('header').getByRole('button')).toHaveCount(0)
     await dialog
@@ -401,9 +431,7 @@ test('creation remains usable in narrow light/dark windows and closes directly w
     await dialog.locator('.agent-create-body').evaluate((element) => {
       element.scrollTop = 0
     })
-    await page.screenshot({
-      path: testInfo.outputPath(`quick-agent-${theme}.png`),
-    })
+    await capture('03-new-agent')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(trigger).toBeFocused()

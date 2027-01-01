@@ -8,6 +8,11 @@ export async function openRoster(page: Page) {
   return roster
 }
 
+export async function openAgentCreation(page: Page): Promise<void> {
+  const roster = await openRoster(page)
+  await roster.getByRole('button', { name: 'Add team member', exact: true }).click()
+}
+
 export async function chooseRecipient(page: Page, name: string) {
   const roster = await openRoster(page)
   await roster.getByRole('button', { name: `Ask ${name}`, exact: true }).click()
