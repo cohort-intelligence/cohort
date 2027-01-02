@@ -6,6 +6,7 @@ directories:
 files:
   - out/**/*
   - resources/branding/**/*
+  - resources/agents/builtin/*.yaml
   - package.json
   - LICENSE
   - NOTICE

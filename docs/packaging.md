@@ -31,7 +31,8 @@ Each run executes the same serialized pipeline:
 2. Regenerates [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) and builds
    the production bundles (`npm run build`).
 3. Packages Electron, the UI, [LICENSE](../LICENSE), [NOTICE](../NOTICE),
-   notices, and runtime dependencies (`asar: false`).
+   notices, [starter Agent templates](../resources/agents/builtin/), and runtime dependencies
+   (`asar: false`).
 4. Copies the unpacked app outside the checkout and runs an offline smoke test
    (project file evidence, Copilot startup/auth discovery, bundled Claude/Codex
    CLI versions, PTY terminal I/O, npm availability, discussion persistence

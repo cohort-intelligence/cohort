@@ -9,7 +9,7 @@ import {
   type RepositorySettings,
 } from '../../shared/settings'
 import { defaultTeam } from '../../shared/team'
-import { starterAgentTemplates } from './starter-agent-templates'
+import { starterAgentTemplates } from '../starter-agent-templates'
 import { storedGlobalSettingsSchema, storedRepositorySettingsSchema } from './team-migration'
 import { globalSettingsPath, StoragePaths } from './paths'
 import {
@@ -84,7 +84,7 @@ export class SettingsStore {
     return this.serialize(this.globalPath, async () => {
       const saved = await this.read(this.globalPath, storedGlobalSettingsSchema)
       if (saved) return saved
-      const settings = { ...defaultGlobalSettings(), agentTemplates: starterAgentTemplates() }
+      const settings = { ...defaultGlobalSettings(), agentTemplates: await starterAgentTemplates() }
       await this.write(this.globalPath, globalSettingsSchema, settings)
       return settings
     })
