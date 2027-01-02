@@ -109,7 +109,7 @@ export function CreateAgentDialog({
   return (
     <dialog
       ref={dialog}
-      className="modal agent-create-dialog"
+      className="modal agent-create-dialog team-drawer"
       hidden={suspended}
       aria-labelledby={`${id}-title`}
       closedby={busy ? 'none' : 'closerequest'}

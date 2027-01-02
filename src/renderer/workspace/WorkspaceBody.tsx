@@ -1,7 +1,10 @@
 import { FolderOpen } from 'lucide-react'
+import { callExecution } from '../conversation/agent-calls'
 import type { ReactNode } from 'react'
 import type {
   Project,
+  Activity,
+  Message,
   TeamMember,
   WorkspaceCommand,
   WorkspaceSnapshot,
@@ -43,7 +46,7 @@ interface Options {
   navigation: ReturnType<typeof useWorkspaceNavigation>
   conversation: ReturnType<typeof useConversationLayout>
   workbench: Workbench
-  unread: Pick<ReturnType<typeof useUnreadUpdates>, 'current'>
+  unread: Pick<ReturnType<typeof useUnreadUpdates>, 'current' | 'unreadIds'>
   actions: Pick<
     ReturnType<typeof useWorkspaceActions>,
     | 'answers'
@@ -53,6 +56,8 @@ interface Options {
     | 'openProject'
     | 'respond'
     | 'send'
+    | 'changeQuote'
+    | 'quotedMessage'
     | 'pendingMessage'
     | 'sendingHere'
     | 'saveTeam'
@@ -72,13 +77,15 @@ interface Options {
   bindAgentDraft: ReturnType<typeof useAgentDraftCache>
   workspacePicker?(branch: string | null | undefined): ReactNode
   openExternal(href: string): void
-  openAgent(memberId: string): void
+  openAgent(memberId: string, call?: Activity): void
+  reply(id: string, message?: Message): void
+  closeDetail(): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   runWorkspaceCommand(command: WorkspaceCommand): Promise<void>
   openWorkspacePicker(): void
   showModelConnections(): void
-  agentPanel?: { id: string; selectedTab: string }
+  agentPanel?: { id: string; profile(id: string): void }
   routeEvidence(view: WorkbenchTarget | null): void
   pluginPanel: ReturnType<typeof useConversationPluginPanel>
   updateSnapshot(snapshot: WorkspaceSnapshot): void
@@ -99,6 +106,8 @@ export function renderWorkspaceBody({
   workspacePicker,
   openExternal,
   openAgent,
+  reply,
+  closeDetail,
   saveTemplate,
   configureAgent,
   runWorkspaceCommand,
@@ -190,8 +199,8 @@ export function renderWorkspaceBody({
       <div
         className="work-area"
         id={agentPanel?.id}
-        role={agentPanel ? 'tabpanel' : undefined}
-        aria-labelledby={agentPanel?.selectedTab}
+        role={agentPanel ? 'region' : undefined}
+        aria-label={agentPanel ? 'Discussion' : undefined}
       >
         {instantHome ? (
           <PersonalHome
@@ -229,6 +238,23 @@ export function renderWorkspaceBody({
           />
         ) : (
           <div className="conversation-history">
+            {view.detailId && (
+              <div className="discussion-notice">
+                <button type="button" className="text-link" onClick={closeDetail}>
+                  ← Back to discussion · Viewing{' '}
+                  {project.team.members.find((m) => m.id === view.detailId)?.name}
+                </button>
+                {view.scopedCall && (
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => openAgent(view.detailId!)}
+                  >
+                    All member history
+                  </button>
+                )}
+              </div>
+            )}
             <ConversationImages.Provider value={workbench.conversationImages}>
               {renderConversationMessages({
                 project,
@@ -237,6 +263,19 @@ export function renderWorkspaceBody({
                 messages,
                 pendingMessage,
                 activities,
+                emptyDetail: view.scopedCall && !messages.length && !activities.length,
+                unreadCall: (activity, id) => {
+                  if (!unread.unreadIds.size) return false
+                  const run = callExecution(activity, id, snapshot.executions)
+                  return Boolean(
+                    run &&
+                    (unread.unreadIds.has(`message:${run.inputMessageId}`) ||
+                      run.messageIds.some((key) => unread.unreadIds.has(`message:${key}`)) ||
+                      snapshot.activities.some(
+                        (a) => a.runId === run.id && unread.unreadIds.has(`activity:${a.id}`),
+                      )),
+                  )
+                },
                 toolCatalog: snapshot.toolCatalog,
                 pluginCard: (activity) => (
                   <ConversationPluginCard
@@ -272,10 +311,12 @@ export function renderWorkspaceBody({
                 ),
                 messageArea,
                 rememberScroll: (position) => {
-                  if (trackScroll()) rememberScroll(viewKey, position)
+                  if (trackScroll()) rememberScroll(view.scrollKey, position)
                 },
                 openExternal,
                 openAgent,
+                profile: agentPanel?.profile,
+                reply: agentPanel && !discussion.archived ? reply : undefined,
                 saveTemplate,
                 configureAgent,
                 changeDraft: discussion.archived
@@ -312,6 +353,11 @@ export function renderWorkspaceBody({
             discussion,
             member,
             run,
+            selectRecipient: reply,
+            quote: actions.quotedMessage,
+            changeQuote: actions.changeQuote,
+            previousReply: !personal && !view.detailId ? view.lastReply : undefined,
+            runs: snapshot.agentRuns,
             authenticated: personal ? personalConnected : snapshot.connection.authenticated,
             requiresCopilot: personal || !usesCustomProvider,
             disconnectedAccount: view.disconnectedAccount,
@@ -349,7 +395,10 @@ export function renderWorkspaceBody({
             sending: sendingHere,
             composer,
             changeDraft: (content) => changeDraft(viewKey, content),
-            send,
+            send: (override) => {
+              if (view.detailId) closeDetail()
+              return send(override)
+            },
             createDiscussion,
             command,
             setEvidence: routeEvidence,

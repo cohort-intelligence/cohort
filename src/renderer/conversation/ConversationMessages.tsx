@@ -16,10 +16,14 @@ interface Props {
   pendingMessage?: Message
   activities: Activity[]
   toolCatalog?: readonly ToolCatalogEntry[]
+  emptyDetail?: boolean
+  unreadCall?(activity: Activity, id: string): boolean
   messageArea: RefObject<HTMLDivElement | null>
   rememberScroll(position: number): void
   openExternal(href: string): void
-  openAgent(memberId: string): void
+  openAgent(memberId: string, call?: Activity): void
+  profile?(id: string): void
+  reply?(id: string, message?: Message): void
   saveTemplate?(member: TeamMember): void
   configureAgent?(memberId: string, source?: HTMLElement): void
   changeDraft?(content: string): void
@@ -37,9 +41,13 @@ export function renderConversationMessages({
   activities,
   toolCatalog,
   messageArea,
+  emptyDetail,
+  unreadCall,
   rememberScroll,
   openExternal,
   openAgent,
+  profile,
+  reply,
   saveTemplate,
   configureAgent,
   changeDraft,
@@ -66,32 +74,45 @@ export function renderConversationMessages({
       onScroll={(event) => rememberScroll(event.currentTarget.scrollTop)}
     >
       <div className="conversation">
-        {messages.length === 0 && !pendingMessage && activities.length === 0 && (
-          <section className="conversation-empty">
-            <h1>{heading}</h1>
-            {personal && <p>There are no messages in this chat.</p>}
-            {showTeamSetup && changeDraft && (
-              <button
-                type="button"
-                className="conversation-team-pill"
-                aria-label="Set up Agent Team for workspace: fill message draft"
-                onClick={() => changeDraft(TEAM_SETUP_PROMPT)}
-              >
-                <Users size={13} aria-hidden="true" />
-                <span>Set up Agent Team for workspace</span>
-                <ArrowRight size={12} className="conversation-team-pill-arrow" aria-hidden="true" />
-              </button>
-            )}
-            {!personal && members.length > 1 && (
-              <p className="conversation-team-ready">
-                {members.map((item) => item.name).join(' · ')}
-              </p>
-            )}
-          </section>
+        {emptyDetail ? (
+          <p className="muted" role="status">
+            No output linked to this call. Open all member history for more context.
+          </p>
+        ) : (
+          messages.length === 0 &&
+          !pendingMessage &&
+          activities.length === 0 && (
+            <section className="conversation-empty">
+              <h1>{heading}</h1>
+              {personal && <p>There are no messages in this chat.</p>}
+              {showTeamSetup && changeDraft && (
+                <button
+                  type="button"
+                  className="conversation-team-pill"
+                  aria-label="Set up Agent Team for workspace: fill message draft"
+                  onClick={() => changeDraft(TEAM_SETUP_PROMPT)}
+                >
+                  <Users size={13} aria-hidden="true" />
+                  <span>Set up Agent Team for workspace</span>
+                  <ArrowRight
+                    size={12}
+                    className="conversation-team-pill-arrow"
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+              {!personal && members.length > 1 && (
+                <p className="conversation-team-ready">
+                  {members.map((item) => item.name).join(' · ')}
+                </p>
+              )}
+            </section>
+          )
         )}
         {renderConversationTimeline({
           project,
           discussionId: discussion.id,
+          unreadCall,
           member,
           messages,
           pendingMessage,
@@ -99,6 +120,8 @@ export function renderConversationMessages({
           toolCatalog,
           openExternal,
           openAgent,
+          profile,
+          reply,
           saveTemplate,
           configureAgent,
           pluginCard,

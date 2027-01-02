@@ -35,7 +35,7 @@ export function useWorkspaceNavigation(
     }
   }, [])
 
-  const selectDiscussion = (id: string, memberId?: string): void => {
+  const selectDiscussion = (id: string): void => {
     const latest = snapshotRef.current
     const target = latest?.discussions.find((item) => item.id === id)
     if (!latest || !target) return
@@ -49,24 +49,38 @@ export function useWorkspaceNavigation(
           owner,
           current.projects[owner.id],
           id,
-          memberId ?? current.projects[owner.id]?.memberId ?? null,
+          current.projects[owner.id]?.discussionId === id
+            ? (current.projects[owner.id]?.memberId ?? owner.team.coordinatorId)
+            : owner.team.coordinatorId,
         ),
       },
     }))
   }
-  const selectAgent = (memberId: string): void => {
+  const selectAgent = (
+    memberId: string,
+    expected?: { discussionId: string; recipientId: string },
+  ): void => {
     if (!project) return
-    setUI((current) => ({
-      ...current,
-      projects: {
-        ...current.projects,
-        [project.id]: {
-          ...current.projects[project.id],
-          discussionId: current.projects[project.id]?.discussionId ?? null,
-          memberId,
+    setUI((current) => {
+      const selection = current.projects[project.id]
+      if (
+        expected &&
+        (selection?.discussionId !== expected.discussionId ||
+          selection.memberId !== expected.recipientId)
+      )
+        return current
+      return {
+        ...current,
+        projects: {
+          ...current.projects,
+          [project.id]: {
+            ...current.projects[project.id],
+            discussionId: current.projects[project.id]?.discussionId ?? null,
+            memberId,
+          },
         },
-      },
-    }))
+      }
+    })
   }
   const clearDiscussionSelection = (projectId: string): void => {
     setUI((current) => ({

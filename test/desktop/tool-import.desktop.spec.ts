@@ -1,9 +1,11 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { test } from '../support/feedback-test'
 import {
+  openAgentCreation,
   openAgentSettings,
   openSettings,
   setAppearance,
@@ -149,7 +151,7 @@ for (const { theme, width } of [
     const message = page.getByRole('textbox', { name: 'Message', exact: true })
     await message.fill('Retain the conversation draft')
     await message.evaluate((element) => element.setAttribute('data-import-retained', 'yes'))
-    await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+    await openAgentCreation(page)
     const create = page.getByRole('dialog', { name: 'New Agent', exact: true })
     await create
       .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -230,7 +232,7 @@ for (const { theme, width } of [
     )
     expect(saved.projects[0]!.team.defaults).toEqual(project.team.defaults)
     expect(saved.agentRuns).toEqual([])
-    await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await chooseRecipient(page, 'Coordinator')
     await expect(message).toHaveValue('Retain the conversation draft')
     await expect(stat(started)).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -245,7 +247,7 @@ test('contextual import retries only failed assignment and restores the original
   const added = await addHandoffReviewer(page, project.id)
   const memberId = added.projects[0]!.team.members[1]!.id
   await setAppearance(page, 'dark')
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   await openAgentSettings(page, 'Reviewer', 'Skills')
   const menu = page.getByRole('dialog', { name: 'Agent settings', exact: true })
   await menu.getByRole('button', { name: 'Add Skill', exact: true }).click()
@@ -475,7 +477,7 @@ test('contextual imports update Team and New Agent drafts without submitting oth
     savedTeam,
   )
   await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const create = page.getByRole('dialog', { name: 'New Agent', exact: true })
   const name = create.getByRole('textbox', { name: 'Name (required)', exact: true })
   await name.fill('MCP specialist')

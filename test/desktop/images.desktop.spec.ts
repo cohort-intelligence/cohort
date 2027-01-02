@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { mkdir, open, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -345,9 +346,9 @@ test('composer links are validated, scoped, retained on failure and opened only 
     await links.getByRole('button', { name: `Remove link ${extra}`, exact: true }).click()
     await expect(links).not.toContainText(extra)
 
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
-    await expect(links).toHaveCount(0)
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await chooseRecipient(fixture, 'Reviewer')
+    await expect(links).toContainText(reference)
+    await chooseRecipient(fixture, 'Coordinator')
     await expect(links).toContainText(reference)
     await expect(message).toHaveValue('')
     await expect(send).toBeEnabled()
@@ -444,7 +445,7 @@ test('UX image attachments support native multiselect, previews and image-only s
   }
 })
 
-test('UX image input accepts paste and drop and isolates late imports and recipient drafts', async () => {
+test('UX image input shares late imports across recipients but isolates discussions', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const chosen = fixtureImage('a', 'chosen.png')
   const fixture = await fixtureWindow(state, [], undefined, {
@@ -481,14 +482,14 @@ test('UX image input accepts paste and drop and isolates late imports and recipi
     }, chosen.attachment)
     await chooseComposerAttachment(fixture, 'Images')
     await expect(fixture.locator('.composer').getByRole('status')).toContainText('Preparing images')
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
-    await expect(draftImages).toHaveCount(0)
+    await chooseRecipient(fixture, 'Reviewer')
+    await expect(draftImages).toHaveCount(2)
     await fixture.evaluate(() => Reflect.get(window.cohort, 'setChooseBlocked')(false))
-    await expect(draftImages).toHaveCount(0)
-    await transferImage(fixture, 'paste', 'reviewer.png')
-    await expect(draftImages).toHaveCount(1)
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
     await expect(draftImages).toHaveCount(3)
+    await transferImage(fixture, 'paste', 'reviewer.png')
+    await expect(draftImages).toHaveCount(4)
+    await chooseRecipient(fixture, 'Coordinator')
+    await expect(draftImages).toHaveCount(4)
     await fixture
       .getByRole('navigation', { name: 'Project discussions' })
       .getByRole('button', { name: 'Running UX topic', exact: true })
@@ -498,12 +499,12 @@ test('UX image input accepts paste and drop and isolates late imports and recipi
       .getByRole('navigation', { name: 'Project discussions' })
       .getByRole('button', { name: 'Current UX topic', exact: true })
       .click()
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
-    await expect(draftImages).toHaveCount(3)
+    await chooseRecipient(fixture, 'Coordinator')
+    await expect(draftImages).toHaveCount(4)
     await fixture.reload()
-    await expect(draftImages).toHaveCount(3)
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
-    await expect(draftImages).toHaveCount(1)
+    await expect(draftImages).toHaveCount(4)
+    await chooseRecipient(fixture, 'Reviewer')
+    await expect(draftImages).toHaveCount(4)
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
   } finally {
     await fixture.close()

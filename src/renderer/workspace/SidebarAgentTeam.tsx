@@ -1,4 +1,4 @@
-import { Bot, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react'
+import { AtSign, Bot, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AgentRun, Approval, Discussion, Project, TeamMember } from '../../shared/contracts'
 import { agentMessages } from '../../shared/tabs'
@@ -16,6 +16,7 @@ export interface AgentTeamNavigation {
   unreadByAgent?: Record<string, number>
   createBlocked: boolean
   selectAgent(id: string): void
+  showHistory(id: string): void
   createAgent(): void
   manageTeam(): void
   configureAgent(memberId: string, source?: HTMLElement): void
@@ -56,6 +57,7 @@ export function SidebarAgentTeam({
   hidden,
   unreadByAgent = {},
   selectAgent,
+  showHistory,
   createAgent,
   manageTeam,
   configureAgent,
@@ -161,8 +163,8 @@ export function SidebarAgentTeam({
           <button
             type="button"
             className="icon-button"
-            aria-label="Manage Project Team"
-            title="Manage Project Team"
+            aria-label="Team settings"
+            title="Team settings"
             disabled={blocked}
             onClick={manageTeam}
           >
@@ -171,7 +173,7 @@ export function SidebarAgentTeam({
           <button
             type="button"
             className="icon-button"
-            aria-label="New Agent"
+            aria-label="Add team member"
             aria-haspopup="dialog"
             title={
               atLimit
@@ -190,7 +192,7 @@ export function SidebarAgentTeam({
         role="tablist"
         aria-labelledby={headingId}
         aria-orientation="vertical"
-        onKeyDown={navigateTabs}
+        onKeyDown={(event) => navigateTabs(event, false)}
       >
         {project.team.members.map((item) => {
           const isEditing = editing?.memberId === item.id
@@ -279,7 +281,7 @@ export function SidebarAgentTeam({
                 aria-describedby={description || undefined}
                 tabIndex={selected ? 0 : -1}
                 title={`${item.name} / ${label}`}
-                onClick={() => selectAgent(item.id)}
+                onClick={() => configureAgent(item.id)}
                 onContextMenu={(event) => menu.openFromContextMenu(event, item)}
                 onKeyDown={(event) => {
                   if (isMenuOpen && event.key === 'ArrowDown') {
@@ -305,6 +307,16 @@ export function SidebarAgentTeam({
                     {label}
                   </span>
                 )}
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                disabled={!discussion || discussion.archived}
+                aria-label={`Ask ${item.name}`}
+                title={`Ask ${item.name}`}
+                onClick={() => selectAgent(item.id)}
+              >
+                <AtSign size={15} />
               </button>
               <button
                 type="button"
@@ -364,6 +376,19 @@ export function SidebarAgentTeam({
             >
               Duplicate Agent
             </button>
+            {discussion && (
+              <button
+                type="button"
+                role="menuitem"
+                onPointerMove={(event) => focusWithoutRing(event.currentTarget)}
+                onClick={() => {
+                  menu.closeMenu(false)
+                  showHistory(target.id)
+                }}
+              >
+                All member history
+              </button>
+            )}
             {target.id !== project.team.coordinatorId && (
               <>
                 <button

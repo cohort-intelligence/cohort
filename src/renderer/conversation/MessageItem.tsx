@@ -19,6 +19,9 @@ interface Props {
   message: Message
   sending?: boolean
   author: string
+  profile?(id: string): void
+  reply?(id: string, message?: Message): void
+  recipient?: string
   avatar: string
   hideMeta?: boolean
   continuation?: boolean
@@ -32,6 +35,9 @@ export const MessageItem = memo(function MessageItem({
   message,
   sending = false,
   author,
+  profile,
+  reply,
+  recipient,
   avatar,
   hideMeta = false,
   continuation = false,
@@ -220,18 +226,57 @@ export const MessageItem = memo(function MessageItem({
       aria-label={continuation || hideMeta ? author : undefined}
       onContextMenu={onArticleContextMenu}
     >
+      {continuation &&
+        profile &&
+        reply &&
+        message.memberId &&
+        !streaming &&
+        message.content.trim() && (
+          <button
+            type="button"
+            className="text-link member-reply"
+            aria-label={`Reply to ${author}`}
+            onClick={() => reply(message.memberId!, message)}
+          >
+            Reply
+          </button>
+        )}
       {(showAuthor || status || showArticleTime) && (
         <div className="message-meta">
-          {showAuthor && (
-            <>
-              <span className={`avatar ${message.role}`}>{avatar}</span>
-              <strong>{author}</strong>
-            </>
-          )}
+          {showAuthor &&
+            (profile && message.memberId ? (
+              <>
+                <button
+                  type="button"
+                  className="member-byline"
+                  aria-label={`View ${author} profile`}
+                  onClick={() => profile(message.memberId!)}
+                >
+                  <span className={`avatar ${message.role}`}>{avatar}</span>
+                  <strong>{author}</strong>
+                </button>
+                {reply && !streaming && message.content.trim() && (
+                  <button
+                    type="button"
+                    className="text-link member-reply"
+                    aria-label={`Reply to ${author}`}
+                    onClick={() => reply(message.memberId!, message)}
+                  >
+                    Reply
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <span className={`avatar ${message.role}`}>{avatar}</span>
+                <strong>{author}</strong>
+              </>
+            ))}
           {status && <span className="message-status">{status}</span>}
           {showArticleTime && <TimelineTime createdAt={message.createdAt} />}
         </div>
       )}
+      {recipient && <span className="message-skill-pill">@{recipient}</span>}
       {message.skillInvocation && (
         <div className="message-skill-pill" aria-label={`Skill ${message.skillInvocation.name}`}>
           <span>/{message.skillInvocation.name}</span>

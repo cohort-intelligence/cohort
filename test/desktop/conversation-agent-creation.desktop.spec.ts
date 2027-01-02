@@ -1,3 +1,4 @@
+import { chooseRecipient, openRoster } from '../support/settings'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
@@ -149,7 +150,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     }
     const capture = (name: string) =>
       page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
-    const coordinator = page.getByRole('tab', { name: 'Coordinator', exact: true })
+    const coordinator = page.locator('.composer-message').getByText('Send to Coordinator')
     const reviewer = {
       name: 'PR Reviewer',
       prompt:
@@ -166,8 +167,8 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     ).toBeVisible()
     await expect(receipt.getByRole('heading', { name: 'Instructions', exact: true })).toBeHidden()
     await idle()
-    await expect(coordinator).toHaveAttribute('aria-selected', 'true')
-    await expect(reviewerTab).toHaveAttribute('aria-selected', 'false')
+    await expect(coordinator).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Project Team (2)' })).toBeVisible()
     const beforeOpen = await snapshot()
     expect(beforeOpen.approvals).toEqual([])
     expect(beforeOpen.settings!.global.agentTemplates).toEqual([])
@@ -176,12 +177,12 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
 
     await composer.fill('Draft to keep in the Coordinator chat.')
     await receipt.getByRole('button', { name: `Open Agent: ${reviewer.name}` }).press('Enter')
-    await expect(reviewerTab).toHaveAttribute('aria-selected', 'true')
-    await expect(composer).toHaveValue('')
+    await expect(page.locator('.composer-recipient')).toHaveText('@PR Reviewer')
+    await expect(composer).toHaveValue('Draft to keep in the Coordinator chat.')
     await expect(composer).toBeFocused()
     expect((await snapshot()).executions).toEqual(beforeOpen.executions)
     await capture('02-agent-opened.png')
-    await coordinator.click()
+    await chooseRecipient(page, 'Coordinator')
     await expect(composer).toHaveValue('Draft to keep in the Coordinator chat.')
 
     const releaseAgent = {
@@ -222,7 +223,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     await page.keyboard.press('Escape')
     await expect(page.locator('.settings-page')).toBeHidden()
     await expect(configure).toBeFocused()
-    await expect(coordinator).toHaveAttribute('aria-selected', 'true')
+    await expect(coordinator).toBeVisible()
 
     await page.reload()
     await expect(configuredReceipt).toBeVisible()
@@ -295,7 +296,9 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
       { templateId: saved.id, revision: saved.revision },
       'Add my PR Reviewer again from the library.',
     )
+    await openRoster(page)
     await expect(reviewerTab).toBeVisible()
+    await page.keyboard.press('Escape')
     await idle()
     const reused = await snapshot()
     expect(reused.settings!.global.agentTemplates).toEqual(
@@ -672,8 +675,7 @@ test('Coordinator discovers connected Providers and creates a cross-Provider Age
     await capture('03-cross-provider-details-light-narrow.png')
 
     await receipt.getByRole('button', { name: 'Open Agent: Cross-Model Reviewer' }).click()
-    const reviewerTab = page.getByRole('tab', { name: 'Cross-Model Reviewer', exact: true })
-    await expect(reviewerTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('.composer-recipient')).toHaveText('@Cross-Model Reviewer')
     await expect(
       page.getByRole('button', { name: 'Configure model for Cross-Model Reviewer' }),
     ).toContainText('Review Model V1')
@@ -847,7 +849,7 @@ test('Coordinator creates a multi-Agent Team batch in one Confirm setup approval
     await page.getByRole('button', { name: 'Confirm setup', exact: true }).click()
     for (const name of ['Frontend Implementer', 'Backend Implementer', 'Cross-Model Reviewer']) {
       await expect(page.getByRole('region', { name, exact: true })).toBeVisible()
-      await expect(page.getByRole('tab', { name, exact: true })).toBeVisible()
+      await expect((await openRoster(page)).getByRole('tab', { name, exact: true })).toBeVisible()
     }
     await expect
       .poll(async () => (await snapshot()).discussions.find(({ id }) => id === discussionId))
@@ -1091,15 +1093,23 @@ test('Coordinator manages Agent Team CRUD conversationally with Manual confirmat
     const afterCreate = (await snapshot()).projects.find(({ id }) => id === setup.projectId)!.team
     builderId = afterCreate.members.find(({ name }) => name === 'UI Builder')!.id
     reviewerId = afterCreate.members.find(({ name }) => name === 'Docs Reviewer')!.id
-    await expect(page.getByRole('tab', { name: 'UI Builder', exact: true })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Docs Reviewer', exact: true })).toBeVisible()
-    await expect(page.locator('.composer-recipient')).toHaveText('To: Coordinator')
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'UI Builder', exact: true }),
+    ).toBeVisible()
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'Docs Reviewer', exact: true }),
+    ).toBeVisible()
+    await expect(page.locator('.composer-recipient')).toHaveCount(0)
 
     // 2. Update member -> renders compact Agent updated receipt card
     await send('update', 'Rename UI Builder to Design Engineer.')
     await waitIdle(2)
-    await expect(page.getByRole('tab', { name: 'Design Engineer', exact: true })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'UI Builder', exact: true })).toHaveCount(0)
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'Design Engineer', exact: true }),
+    ).toBeVisible()
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'UI Builder', exact: true }),
+    ).toHaveCount(0)
     const updatedCard = page.getByRole('region', { name: 'Design Engineer', exact: true })
     await expect(updatedCard.getByText('Agent updated', { exact: true })).toBeVisible()
     await expect(
@@ -1120,7 +1130,9 @@ test('Coordinator manages Agent Team CRUD conversationally with Manual confirmat
 
     await page.getByRole('button', { name: 'Confirm removal', exact: true }).click()
     await waitIdle(3)
-    await expect(page.getByRole('tab', { name: 'Design Engineer', exact: true })).toHaveCount(0)
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'Design Engineer', exact: true }),
+    ).toHaveCount(0)
     await expect(
       page
         .getByRole('region', { name: 'UI Builder', exact: true })
@@ -1142,7 +1154,9 @@ test('Coordinator manages Agent Team CRUD conversationally with Manual confirmat
     await setAppearance(page, 'light')
     await send('remove-allow-all', 'Remove Docs Reviewer as well.')
     await waitIdle(4)
-    await expect(page.getByRole('tab', { name: 'Docs Reviewer', exact: true })).toHaveCount(0)
+    await expect(
+      (await openRoster(page)).getByRole('tab', { name: 'Docs Reviewer', exact: true }),
+    ).toHaveCount(0)
     await expect(
       page
         .getByRole('region', { name: 'Docs Reviewer', exact: true })

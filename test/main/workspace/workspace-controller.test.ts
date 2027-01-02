@@ -49,6 +49,97 @@ describe('autonomous discussion-driven teams', () => {
     expect(f.controller.snapshot().checks).toEqual([])
   })
 
+  it('lets a writable member consult one read-only peer without recursive calls', async () => {
+    const f = await fixture()
+    const question = 'What does the diff show?'
+    f.harness.behavior = async (context, prompt, tools, callbacks) => {
+      if (context.member.id === 'implementer') {
+        for (const memberId of ['implementer', 'coordinator', 'unknown'])
+          await expect(invoke(tools, 'ask_peer', { memberId, question })).rejects.toThrow(
+            /teammate/,
+          )
+        const ask = () => invoke(tools, 'ask_peer', { memberId: 'reviewer', question })
+        expect(await ask()).toEqual({
+          status: 'answered',
+          memberId: 'reviewer',
+          guidance: 'No changes.',
+        })
+        await expect(ask()).rejects.toThrow(/Only one/)
+      } else {
+        expect(prompt).toContain(question)
+        expect(context).toMatchObject({ readOnly: true, coordination: true, history: [] })
+        expect(tools.map((tool) => tool.name)).toEqual(['project_diff'])
+        await invoke(tools, 'project_diff', {})
+      }
+      callbacks.event({ type: 'message', id: 'answer', content: 'No changes.' })
+    }
+    await f.controller.command({
+      type: 'send',
+      discussionId: f.discussionId,
+      memberId: 'implementer',
+      content: 'Check the diff.',
+    })
+    await idle(f.controller)
+    const state = f.controller.snapshot()
+    expect(state.executions).toMatchObject([
+      { memberId: 'implementer', status: 'complete' },
+      {
+        memberId: 'reviewer',
+        parentRunId: state.executions[0]!.id,
+        status: 'complete',
+        readOnly: true,
+      },
+    ])
+    expect(state.agentRuns).toEqual([])
+  })
+
+  it('returns busy without waiting for, interrupting or queuing another delegated run', async () => {
+    const f = await fixture()
+    const entered = deferred()
+    const release = deferred()
+    let result: unknown
+    f.harness.behavior = async (context, _prompt, tools, callbacks) => {
+      if (context.member.id === 'coordinator') {
+        const delegate = (memberId: string) =>
+          invoke(tools, 'call_agent', { memberId, instruction: 'Inspect.', readOnly: true })
+        const active = delegate('reviewer')
+        await entered.promise
+        try {
+          await delegate('implementer')
+        } finally {
+          release.resolve()
+          await active
+        }
+      } else if (context.member.id === 'reviewer') {
+        entered.resolve()
+        await release.promise
+      } else {
+        expect(tools.find((tool) => tool.name === 'ask_peer')?.description).toContain(
+          '"id":"reviewer","name":"Fixture reviewer","busy":true',
+        )
+        result = await invoke(tools, 'ask_peer', {
+          memberId: 'reviewer',
+          question: 'Any findings?',
+        })
+      }
+      callbacks.event({ type: 'message', id: 'answer', content: 'Done.' })
+    }
+    await f.controller.command({
+      type: 'send',
+      discussionId: f.discussionId,
+      content: 'Inspect in parallel.',
+    })
+    await idle(f.controller)
+    expect(result).toEqual({ status: 'busy', memberId: 'reviewer' })
+    expect(f.harness.calls).toHaveLength(3)
+    expect(f.harness.aborts).toEqual([])
+    expect(f.controller.snapshot().executions.map((run) => run.status)).toEqual([
+      'complete',
+      'complete',
+      'complete',
+    ])
+  })
+
   it('lets a writable standalone member obtain read-only Coordinator inspection without deadlocking', async () => {
     const f = await fixture()
     f.harness.behavior = async (context, _prompt, tools, callbacks) => {
@@ -88,7 +179,13 @@ describe('autonomous discussion-driven teams', () => {
     expect(f.controller.snapshot().discussions[0]!.error).toBeNull()
     expect(f.controller.snapshot().executions).toMatchObject([
       { memberId: 'implementer', readOnly: false, status: 'complete' },
-      { memberId: 'coordinator', phase: 'recovery', readOnly: true, status: 'complete' },
+      {
+        memberId: 'coordinator',
+        phase: 'recovery',
+        parentRunId: f.controller.snapshot().executions[0]!.id,
+        readOnly: true,
+        status: 'complete',
+      },
     ])
     expect(f.controller.snapshot().approvals).toEqual([])
   })

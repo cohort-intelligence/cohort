@@ -70,6 +70,7 @@ interface WorkspaceActionsProps {
   >
   navigation: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
+    | 'selectAgent'
     | 'selectDiscussion'
     | 'clearDiscussionSelection'
     | 'clearDiscussionData'
@@ -120,6 +121,21 @@ export function useWorkspaceActions({
     clearSentLinks,
   } = navigation
   const [answers, setAnswers] = useState<Record<string, ApprovalDraft>>({})
+  const [quotes, setQuotes] = useState<Record<string, { messageId: string; recipientId: string }>>(
+    {},
+  )
+  const quote = quotes[viewKey]
+  const quotedMessage =
+    quote && quote.recipientId === member?.id
+      ? discussion?.messages.find((m) => m.id === quote.messageId)
+      : undefined
+  const changeQuote = (message?: Message, recipientId = member?.id) =>
+    setQuotes((previous) => {
+      const next = { ...previous }
+      if (message && recipientId) next[viewKey] = { messageId: message.id, recipientId }
+      else delete next[viewKey]
+      return next
+    })
   const [submission, setSubmission] = useState<{ viewKey: string; message: Message }>()
   const submittedHere = submission?.viewKey === viewKey ? submission.message : undefined
   // The committed message can arrive in a broadcast before the command resolves.
@@ -252,9 +268,20 @@ export function useWorkspaceActions({
     await runPending(sending, undefined, async () => {
       const id = discussion.id
       const originalDraft = draft
-      const content = links.length
-        ? [bodyText.trim(), ...links.map((link) => `<${link}>`)].filter(Boolean).join('\n\n')
-        : bodyText.trim()
+      const author =
+        project?.team.members.find((m) => m.id === quotedMessage?.memberId)?.name ?? 'Agent'
+      const reference = quotedMessage
+        ? `Quoted reply from ${author} (context only):\n${quotedMessage.content.replace(/^/gm, '> ')}`
+        : ''
+      const content = [reference, bodyText.trim(), ...links.map((link) => `<${link}>`)]
+        .filter(Boolean)
+        .join('\n\n')
+      if (reference && content.length > DISCUSSION_LIMITS.content) {
+        report(
+          'The quoted reply and message exceed the message limit. Remove the quote or shorten the draft.',
+        )
+        return
+      }
       const submissionId = crypto.randomUUID()
       setSubmission({
         viewKey,
@@ -287,9 +314,21 @@ export function useWorkspaceActions({
             .find((item) => item.id === id)
             ?.messages.some((item) => userInputId(item) === submissionId)
         ) {
+          if (quote)
+            setQuotes((previous) => {
+              if (previous[viewKey] !== quote) return previous
+              const next = { ...previous }
+              delete next[viewKey]
+              return next
+            })
           clearSentDraft(viewKey, originalDraft)
           clearSentImages(viewKey, images)
           clearSentLinks(viewKey, links)
+          if (project && !isPersonal(project) && member.id !== project.team.coordinatorId)
+            navigation.selectAgent(project.team.coordinatorId, {
+              discussionId: id,
+              recipientId: member.id,
+            })
         }
       } finally {
         setSubmission(undefined)
@@ -379,13 +418,15 @@ export function useWorkspaceActions({
       ))
     )
       return
-    selectDiscussion(origin.discussionId, origin.memberId)
+    selectDiscussion(origin.discussionId)
   }
   return {
     saveTeam,
     createDiscussion,
     startInstant,
     send,
+    quotedMessage,
+    changeQuote,
     pendingMessage,
     sendingHere: Boolean(submittedHere),
     submitModal,

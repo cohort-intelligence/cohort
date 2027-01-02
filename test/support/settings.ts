@@ -1,5 +1,24 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
+export async function openRoster(page: Page) {
+  const roster = page.getByRole('dialog', { name: 'Project Team', exact: true })
+  if (!(await roster.isVisible()))
+    await page.getByRole('button', { name: /^Project Team \(/ }).click()
+  await expect(roster).toBeVisible()
+  return roster
+}
+
+export async function openAgentCreation(page: Page): Promise<void> {
+  const roster = await openRoster(page)
+  await roster.getByRole('button', { name: 'Add team member', exact: true }).click()
+}
+
+export async function chooseRecipient(page: Page, name: string) {
+  const roster = await openRoster(page)
+  await roster.getByRole('button', { name: `Ask ${name}`, exact: true }).click()
+  await expect(page.locator('.composer-message')).toContainText(`Send to ${name}`)
+}
+
 export async function openAgentSettings(
   page: Page,
   member: string,

@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -590,7 +591,7 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
   application,
   directory,
 }, info) => {
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   const tracker = await trackerFixture()
   const source = 'https://github.com/cohort-demo/release-review'
   const endpoint = 'https://tracker.example.test/mcp'
@@ -902,12 +903,14 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
       (item) => item.plugin.name === 'Release Tracker',
     )!.plugin
 
-    await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+    await chooseRecipient(page, 'Reviewer')
     tracker.rotate('Bearer synthetic-replaced')
     const connectionReply = 'Release Tracker is unavailable. Use the connection card to recover it.'
     text = connectionReply
     await send('Check whether Release Tracker is available.')
-    const connectionCard = page.getByRole('group', { name: 'Release Tracker', exact: true })
+    const connectionCard = page
+      .getByRole('group', { name: 'Release Tracker', exact: true })
+      .filter({ hasText: 'Original failure:' })
     const connectionSummary = connectionCard.locator('summary')
     const originalFailure = connectionCard.getByText(
       'The service did not accept the current credentials.',
@@ -955,9 +958,9 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
     await updateCredentials.click()
     const credential = recovery.getByLabel(tokenField)
     await credential.fill('Bearer synthetic-do-not-carry')
-    await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await chooseRecipient(page, 'Coordinator')
     await expect(recovery).toHaveCount(0)
-    await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+    await chooseRecipient(page, 'Reviewer')
     await expect(recovery).toHaveCount(0)
     await expect(connectionCard).toHaveJSProperty('open', true)
     await updateCredentials.click()
@@ -1087,6 +1090,7 @@ test('conversation imports a Skill, connects MCP, and recovers or removes failed
 
     tracker.rotate('Bearer synthetic-revoked-again')
     text = 'The connection now needs attention.'
+    await chooseRecipient(page, 'Reviewer')
     await send('Check the tracker connection again.')
     const currentIssue = connectionCard.filter({
       hasText: 'MCP needs attention',

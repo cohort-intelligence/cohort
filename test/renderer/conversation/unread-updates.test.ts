@@ -5,6 +5,7 @@ import { conversationKey } from '../../../src/shared/tabs'
 import { personalProject } from '../../../src/shared/personal'
 import {
   acknowledgeFeed,
+  acknowledgeDisplayed,
   acknowledgeVisibleFeed,
   activityFingerprint,
   discussionFeeds,
@@ -49,6 +50,20 @@ const feed: UnreadFeed = {
 }
 
 describe('conversation read receipts', () => {
+  it('acknowledges only displayed entries and keeps prior receipts when switching scopes', () => {
+    const combined = { ...feed, entries: { direct: 'v2', internal: 'new', old: 'saved' } }
+    const main = acknowledgeDisplayed(
+      { [feed.key]: { old: 'saved', internal: 'previous' } },
+      combined,
+      new Set(['direct']),
+    )
+    expect(unreadCounts(main, [combined])[feed.key]).toBe(1)
+    const detail = acknowledgeDisplayed(main, combined, new Set(['internal']))
+    expect(unreadCounts(detail, [combined])[feed.key]).toBe(0)
+    expect(
+      unreadCounts(acknowledgeDisplayed({}, combined, new Set(['internal'])), [combined])[feed.key],
+    ).toBe(2)
+  })
   it('notices a recheck or removal on an existing MCP issue card', () => {
     const issue: NonNullable<Activity['mcpIssue']> = {
       pluginId: 'tracker',

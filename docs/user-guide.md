@@ -115,6 +115,15 @@ Describe your goal in a discussion to the **Coordinator**:
   - `team_meeting` — gathers focused perspectives without editing files.
   - `call_agent` — delegates concrete implementation, investigation, or
     cross-model review.
+- A member responding directly or working on a delegation can use `ask_peer`
+  for one read-only consultation per invocation. The tool lists other non-Coordinator
+  members and their availability at the start of the run. It checks again on each
+  request: a teammate busy anywhere in the project returns `busy` immediately,
+  without interruption or queuing. Only after a first `busy` response may the
+  requester try one different qualified teammate. There is no automatic rerouting.
+  If nobody suitable is available, the requester should flag missing evidence,
+  continue independent work and report blockers to the Coordinator. Helpers and
+  meeting participants cannot start further consultations.
 - Members edit the selected workspace directly; there is no hidden Task
   pipeline or mandatory patch-apply gate. Same-directory writable invocations
   are serialized, while separate directories can run independently.
@@ -122,9 +131,9 @@ Describe your goal in a discussion to the **Coordinator**:
 
 ### Creating and switching Agents
 
-- Click **+** in the sidebar's **Project Team** (or **New Agent** in
-  **Settings > Repository > Agent Team**) to add an Agent directly with its own
-  name, instructions, runtime, and Skills/MCP selections.
+- Open **Project Team** in the discussion header and click **+** (Add team member),
+  or use **New Agent** in **Settings > Repository > Agent Team**, to add an Agent
+  with its own name, instructions, runtime, and Skills/MCP selections.
 - In **Skills and MCP**, search by name and filter by type. **Select all**
   skips disabled and unassignable items. With filters active, **Select all
   matching** and **Clear matching** affect only the results, keeping hidden
@@ -134,9 +143,38 @@ Describe your goal in a discussion to the **Coordinator**:
 - Initial runtime values are copied once; each Agent's runtime and capability
   selections are saved independently rather than dynamically inherited from Team
   defaults.
-- Select any member in **Project Team** to talk to it directly inside the
-  current discussion. When a project has multiple Agents, **To:** in the
-  composer identifies the active recipient.
+- The sidebar tracks discussions, unread updates and work in progress. Direct
+  replies from different members share one timeline. Open a delegation card
+  to inspect that call, or select **All member history** for the member's entire
+  history in this discussion. **Back to discussion** or clicking the current
+  discussion in the sidebar restores the main timeline and reading position.
+  If a member fails and the Coordinator provides automatic recovery advice,
+  the answer appears in the main timeline. Internal consultations stay separate.
+  Unread activity in another view stays unread.
+  **View running discussion** opens the discussion without addressing the running
+  Agent. In the current discussion, your recipient, draft and reply quote stay unchanged.
+- A dot on a **Project Team** initial marks a pending approval or question.
+  Open **Project Team** to see who is working, or click a message author to
+  inspect that member.
+  The side panel shows the Provider, derived Harness, model, instructions and
+  assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
+  update the member across the project. Running members are read-only. **@ Ask**
+  and Escape keep unsaved edits in memory; **Cancel** discards them. Use the
+  roster menu to remove members and **Team settings** for shared configuration.
+  Creating or duplicating a member does not redirect the current draft. Choose
+  **Ask** in the creation notice to address the new member.
+- Messages go to the Coordinator by default. In a multi-Agent Team, type `@`
+  and part of a member name or instruction. Use ↑ or ↓ and Enter or Tab to
+  complete a name without sending, or Esc to dismiss the suggestions.
+  A non-default recipient appears as an `@Name` tag, not part of the message
+  text. Select another member to replace it, or click **×** or press Backspace
+  at the start of the message to return to the Coordinator.
+  **Reply** quotes the selected text response. When addressing another member,
+  **Quote last reply** optionally includes the previous answer. Expand the preview
+  or remove it before sending. Only quoted text is copied, not original attachments.
+  Selection preserves the discussion draft and attachments. After an accepted
+  message the recipient returns to the Coordinator. This does not merge Agents'
+  private model sessions or grant new tool permissions.
 - Right-click an Agent (or discussion) or use its hover **...** menu to
   configure, rename, duplicate, archive, or delete it. Deleting a discussion
   permanently removes its saved session folder (history, attachments, tool
@@ -154,9 +192,9 @@ Describe your goal in a discussion to the **Coordinator**:
   an editable copy of the member's current settings, not the original draft.
   Review the name, instructions and selected Skills/MCP references. Remove
   project-specific text and secrets, and describe **When to use** the template.
-- In another project, click **+** in Project Team or **New Agent** in Team
-  settings. Search the library or choose **Create blank agent**. With an empty
-  library, the blank editor opens directly.
+- In another project, click **+** inside the **Project Team** menu or use
+  **New Agent** in Team settings. Search the library or choose **Create blank
+  agent**. With an empty library, the blank editor opens directly.
 - **Use template** opens an editable copy, not a live link. Missing, disabled,
   conflicting or failed capabilities are listed before continuing without them.
   Review the selections and runtime before clicking **Create Agent**. Templates
@@ -173,8 +211,12 @@ Describe your goal in a discussion to the **Coordinator**:
   Longer drafts scroll inside the box. Shortening or clearing the draft shrinks it.
 - Press **Enter** or click **Send** to submit. While the Agent is busy, new
   instructions queue until the next conversation boundary (**Sending…** →
-  **Queued**). **Stop response** cancels the active run and its children
-  without rolling back completed edits.
+  **Queued**).
+- In Instant discussions and single-Agent Teams, **Stop response** stops the
+  response immediately. In a multi-Agent Team, open **Stop** beside **Send**
+  and choose a responding Agent, even if only one is replying. The `@Name` tag
+  affects the next message, not which response stops. Stopping a response cancels its
+  child runs without rolling back completed edits.
 - Click the model indicator in the composer to open the anchored Agent popover
   (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
   selections in this popover save immediately for the active Agent.

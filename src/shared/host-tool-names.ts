@@ -19,6 +19,7 @@ export const HOST_TOOL = {
   updateAgent: 'update_agent',
   removeAgent: 'remove_agent',
   proposePluginSetup: 'propose_plugin_setup',
+  askPeer: 'ask_peer',
   escalateToCoordinator: 'escalate_to_coordinator',
   callAgent: 'call_agent',
   teamMeeting: 'team_meeting',

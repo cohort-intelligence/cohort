@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowUp, ChevronRight, FileDiff, Link2, Plug, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronRight, FileDiff, Link2, Plug, Square, X } from 'lucide-react'
+import { Popover } from '../components/Popover'
 import type {
   AgentRun,
   Discussion,
   Project,
   TeamMember,
+  Message,
   WorkspaceCommand,
 } from '../../shared/contracts'
 import { COMMAND } from '../../shared/command-types'
@@ -20,12 +22,18 @@ import { SlashCommandMenu } from './SlashCommandMenu'
 import { useSlashCommands, type SendOverride } from './useSlashCommands'
 import { runPhaseLabel } from '../workspace/runtime-feedback'
 import { isPersonal } from '../../shared/personal'
+import { useRecipients } from './useRecipients'
 
 interface Props {
   project: Project
   discussion: Discussion
   member: TeamMember | undefined
   run: AgentRun | undefined
+  runs?: AgentRun[]
+  selectRecipient?(id: string): void
+  previousReply?: Message
+  quote?: Message
+  changeQuote?(message?: Message): void
   authenticated: boolean
   requiresCopilot?: boolean
   disconnectedAccount?: string
@@ -54,6 +62,11 @@ function ConversationComposer({
   discussion,
   member,
   run,
+  selectRecipient,
+  previousReply,
+  quote,
+  changeQuote,
+  runs = [],
   authenticated,
   requiresCopilot = true,
   disconnectedAccount,
@@ -77,10 +90,24 @@ function ConversationComposer({
   connectProvider,
 }: Props) {
   const personal = isPersonal(project)
-  const showRecipient = !personal && (project.team.members.length > 1 || !member)
+  const multiAgent = !personal && project.team.members.length > 1
+  const canMention = multiAgent || (!personal && !member)
+  const recipient = canMention && member?.id !== project.team.coordinatorId ? member : undefined
+  const clearRecipient = () => {
+    selectRecipient?.(project.team.coordinatorId)
+    composer.current?.focus({ preventScroll: true })
+  }
+  const recipients = useRecipients(
+    project,
+    runs,
+    composer,
+    draft,
+    changeDraft,
+    canMention && !pending ? selectRecipient : undefined,
+  )
   const formId = useId()
   const recipientId = `${formId}-recipient`
-  const messageDescription = showRecipient
+  const messageDescription = canMention
     ? `${recipientId} composer-send-guidance`
     : 'composer-send-guidance'
   const toolbarRef = useRef<HTMLDivElement | null>(null)
@@ -117,6 +144,18 @@ function ConversationComposer({
     run?.owner === AGENT_RUN_OWNER.user &&
     run.phase === AGENT_RUN_PHASE.discussion &&
     run.discussionId === discussion.id
+  const responses = (runs.length ? runs : run ? [run] : []).filter(
+    (item) =>
+      item.projectId === project.id &&
+      item.discussionId === discussion.id &&
+      item.owner === AGENT_RUN_OWNER.user &&
+      item.phase === AGENT_RUN_PHASE.discussion,
+  )
+  const memberName = (id: string | null) =>
+    project.team.members.find((m) => m.id === id)?.name ?? 'Agent'
+  const directResponse = !multiAgent && responses.length === 1 ? responses[0] : undefined
+  const stop = (id: string) =>
+    void command({ type: COMMAND.stopDiscussion, discussionId: discussion.id, memberId: id })
   const hasContent = Boolean(draft.trim() || images.length || links.length)
   const ready = Boolean(
     member && hasContent && (!run || canFollowUp) && !pending && !importing && !imageGuidance,
@@ -346,6 +385,38 @@ function ConversationComposer({
             Preparing images…
           </p>
         )}
+        {quote ? (
+          <div className="discussion-notice reply-quote">
+            <details>
+              <summary className="truncate">
+                Quoting {memberName(quote.memberId)}: {quote.content}
+              </summary>
+              <p>{quote.content}</p>
+            </details>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Remove quote"
+              disabled={pending}
+              onClick={() => changeQuote?.()}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ) : (
+          previousReply &&
+          previousReply.memberId !== member?.id &&
+          canMention && (
+            <button
+              type="button"
+              className="text-link quote-last"
+              disabled={pending}
+              onClick={() => changeQuote?.(previousReply)}
+            >
+              Quote last reply from {memberName(previousReply.memberId)}
+            </button>
+          )
+        )}
         <span id="composer-send-guidance" className="sr-only">
           {sendGuidance}
         </span>
@@ -378,10 +449,23 @@ function ConversationComposer({
             }
           }}
         >
-          {showRecipient && (
-            <p id={recipientId} className="composer-recipient">
-              To: <strong>{member?.name ?? 'Choose an Agent'}</strong>
-            </p>
+          {canMention && (
+            <span id={recipientId} className="sr-only">
+              {member ? `Send to ${member.name}` : 'Type @ to choose an Agent'}
+            </span>
+          )}
+          {recipient && (
+            <button
+              type="button"
+              className="composer-recipient"
+              aria-label={`Remove @${recipient.name}`}
+              title={`Remove @${recipient.name}`}
+              disabled={pending || !selectRecipient}
+              onClick={clearRecipient}
+            >
+              <span className="truncate">@{recipient.name}</span>
+              <X size={12} aria-hidden="true" />
+            </button>
           )}
           <label className="sr-only" htmlFor={`${formId}-message`}>
             Message
@@ -404,14 +488,26 @@ function ConversationComposer({
                   : authenticated || !requiresCopilot || connectProvider
                     ? personal
                       ? 'Ask anything, or type / for commands...'
-                      : 'Describe a task, bug, or question, or type / for commands...'
+                      : canMention
+                        ? 'Describe a task, @ an Agent, or type / for commands...'
+                        : 'Describe a task, bug, or question, or type / for commands...'
                     : `Write a message, then connect ${personal ? 'a provider' : 'Copilot'} to send`
             }
             value={draft}
             disabled={pending && !sending}
             readOnly={sending}
             rows={2}
-            onChange={(event) => changeDraft(event.target.value)}
+            {...recipients.aria}
+            onBlur={recipients.close}
+            onClick={recipients.close}
+            onChange={(event) => {
+              changeDraft(event.target.value)
+              recipients.update(
+                event.currentTarget,
+                event.nativeEvent instanceof InputEvent &&
+                  event.nativeEvent.inputType === 'insertFromPaste',
+              )
+            }}
             onPaste={(event) => {
               if (sending) return
               const files = Array.from(event.clipboardData.files).filter((file) =>
@@ -423,7 +519,24 @@ function ConversationComposer({
               }
             }}
             onKeyDown={(event) => {
-              if (slash.handleKeyDown(event)) return
+              if (
+                event.nativeEvent.isComposing ||
+                recipients.keyDown(event) ||
+                slash.handleKeyDown(event)
+              )
+                return
+              if (
+                event.key === 'Backspace' &&
+                recipient &&
+                !pending &&
+                event.currentTarget.selectionStart === 0 &&
+                event.currentTarget.selectionEnd === 0
+              ) {
+                event.preventDefault()
+                clearRecipient()
+                return
+              }
+              if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) recipients.close()
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
                 if (canSubmit) event.currentTarget.form?.requestSubmit()
@@ -431,6 +544,7 @@ function ConversationComposer({
             }}
           />
         </form>
+        {recipients.menu}
         <div className="composer-toolbar">
           <div className="composer-options" ref={toolbarRef}>
             <ComposerAttachmentPicker
@@ -465,38 +579,67 @@ function ConversationComposer({
             )}
             {permissionControl}
           </div>
-          <div className="composer-actions">
-            {run &&
-            run.owner === AGENT_RUN_OWNER.user &&
-            run.phase === AGENT_RUN_PHASE.discussion &&
-            run.discussionId === discussion.id ? (
+          <div className="composer-actions" data-split={responses.length > 0 || undefined}>
+            {directResponse ? (
               <button
-                className="send-button stop"
+                type="button"
+                className="composer-stop"
                 aria-label="Stop response"
-                onClick={() =>
-                  void command({
-                    type: COMMAND.stopDiscussion,
-                    discussionId: discussion.id,
-                    memberId: member?.id,
-                  })
-                }
+                title="Stop response"
+                onClick={() => stop(directResponse.memberId)}
               >
-                <Square size={15} fill="currentColor" />
+                <Square size={11} fill="currentColor" aria-hidden="true" />
               </button>
-            ) : null}
-            {
-              <button
-                className="send-button"
-                type="submit"
-                form={formId}
-                aria-label="Send message"
-                aria-describedby={messageDescription}
-                title={sendGuidance}
-                disabled={!canSubmit}
-              >
-                <ArrowUp size={18} />
-              </button>
-            }
+            ) : (
+              responses.length > 0 && (
+                <Popover
+                  label="Stop a response"
+                  className="stop-targets"
+                  triggerProps={{
+                    className: 'composer-stop',
+                    'aria-label': `Choose response to stop (${responses.length})`,
+                    title: 'Choose a response to stop',
+                  }}
+                  trigger={
+                    <>
+                      <Square size={11} fill="currentColor" aria-hidden="true" />
+                      <ChevronDown size={12} aria-hidden="true" />
+                    </>
+                  }
+                >
+                  {({ close }) => (
+                    <>
+                      <span className="eyebrow">Stop a response</span>
+                      {responses.map(({ memberId }) => (
+                        <button
+                          key={memberId}
+                          type="button"
+                          title={`Stop ${memberName(memberId)}`}
+                          onClick={() => {
+                            close()
+                            stop(memberId)
+                          }}
+                        >
+                          <Square size={10} fill="currentColor" aria-hidden="true" />
+                          <span className="truncate">Stop {memberName(memberId)}</span>
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </Popover>
+              )
+            )}
+            <button
+              className="send-button"
+              type="submit"
+              form={formId}
+              aria-label="Send message"
+              aria-describedby={messageDescription}
+              title={sendGuidance}
+              disabled={!canSubmit}
+            >
+              <ArrowUp size={18} />
+            </button>
           </div>
         </div>
       </div>

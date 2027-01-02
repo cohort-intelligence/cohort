@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, type Locator } from '@playwright/test'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -492,7 +493,7 @@ test('real desktop manages the library separately from Agent selection and check
   const originalTools = structuredClone(team.tools)
   await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
   await page.getByRole('button', { name: 'New discussion', exact: true }).first().click()
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   const options = await openAgentSettings(page, 'Reviewer', 'Skills')
   const skillSelection = options.getByRole('checkbox', { name: 'Use desktop-skill', exact: true })
   const searchSkills = options.getByRole('searchbox', { name: 'Search Skills', exact: true })
@@ -531,7 +532,7 @@ test('real desktop manages the library separately from Agent selection and check
   await expect(skillSelection).toBeEnabled()
   await page.keyboard.press('Escape')
   await setAppearance(page, 'light')
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await openAgentSettings(page, 'Coordinator', 'Tools')
   await page.screenshot({ path: testInfo.outputPath('chat-tools-options.png') })
   await options.getByRole('button', { name: 'Add tools', exact: true }).click()

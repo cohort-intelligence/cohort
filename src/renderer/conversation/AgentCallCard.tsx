@@ -10,6 +10,7 @@ interface Props {
   call: ParsedAgentCall
   members: readonly TeamMember[]
   openAgent?(memberId: string): void
+  unreadCall?(activity: Activity, id: string): boolean
 }
 
 const statusIcons = {
@@ -19,7 +20,7 @@ const statusIcons = {
   denied: CircleSlash,
 }
 
-export function AgentCallCard({ activity, call, members, openAgent }: Props) {
+export function AgentCallCard({ activity, call, members, openAgent, unreadCall }: Props) {
   const running = activity.status === ACTIVITY_STATUS.running
   const failed = activity.status === ACTIVITY_STATUS.failed
   const denied = activity.status === ACTIVITY_STATUS.denied
@@ -59,7 +60,7 @@ export function AgentCallCard({ activity, call, members, openAgent }: Props) {
         {showTime && <TimelineTime createdAt={activity.createdAt} />}
         {canOpen ? (
           <span className="agent-call-open" aria-hidden="true">
-            Open
+            {target && unreadCall?.(activity, target.id) ? 'Unread' : 'Open'}
             <ArrowRight size={13} />
           </span>
         ) : target && !target.member ? (
@@ -129,7 +130,10 @@ export function AgentCallCard({ activity, call, members, openAgent }: Props) {
                 aria-label={`Open ${member.name} conversation`}
                 onClick={() => openAgent(member.id)}
               >
-                <span>{member.name}</span>
+                <span>
+                  {member.name}
+                  {unreadCall?.(activity, id) && ' · Unread'}
+                </span>
                 <ArrowRight size={12} aria-hidden="true" />
               </button>
             ) : (

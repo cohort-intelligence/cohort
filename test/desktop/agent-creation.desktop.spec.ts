@@ -1,7 +1,14 @@
 import { expect } from '@playwright/test'
 import { test } from '../support/feedback-test'
 import { feedbackState } from '../support/feedback'
-import { openAgentSettings, openSettings, setAppearance } from '../support/settings'
+import {
+  chooseRecipient,
+  openAgentCreation,
+  openAgentSettings,
+  openRoster,
+  openSettings,
+  setAppearance,
+} from '../support/settings'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
 import { defaultToolSettings } from '../../src/shared/tool-settings'
 
@@ -54,6 +61,120 @@ function creationState() {
   return state
 }
 
+test('discussion roster edits a member and addresses one message without losing context', async ({
+  openFeedback,
+}, info) => {
+  const state = creationState()
+  state.discussions[0]!.messages = [
+    {
+      id: 'hello',
+      role: 'assistant',
+      memberId: 'coordinator',
+      content: 'I checked the retry policy.',
+      status: 'complete',
+      createdAt: 1,
+    },
+    {
+      id: 'advice',
+      role: 'assistant',
+      memberId: 'reviewer',
+      content: 'Reuse the request ID.',
+      status: 'complete',
+      createdAt: 2,
+    },
+  ]
+  const page = await openFeedback(state)
+  const capture = async (name: string) => {
+    await page.screenshot({ path: info.outputPath(name + '.png') })
+  }
+  await page.setViewportSize({ width: 1320, height: 840 })
+  await setAppearance(page, 'light')
+  const box = page.getByRole('textbox', { name: 'Message', exact: true })
+  await box.fill('Please verify ')
+  await expect(page.locator('.sidebar .agent-item')).toHaveCount(0)
+  await page.getByRole('button', { name: /^Project Team \(/ }).click()
+  await expect(page.getByRole('tab', { name: 'Reviewer' })).toBeVisible()
+  await capture('01-team')
+  await page.getByRole('tab', { name: 'Reviewer' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Member details: Reviewer' })
+  await expect(sheet).toContainText('Harness:')
+  await sheet
+    .getByRole('textbox', { name: 'Instructions', exact: true })
+    .fill('Review retry handling and point out missing tests.', { timeout: 5000 })
+  await capture('02-edit')
+  await sheet.getByText('Skills & MCP · Add from library').click()
+  await sheet.getByRole('checkbox', { name: 'Use Regression skill' }).check()
+  await sheet.getByRole('checkbox', { name: 'Use Issue tracker' }).check()
+  await capture('03-library')
+  await sheet.getByRole('button', { name: 'Save Agent' }).click()
+  await expect(sheet).toBeHidden()
+  const updated = await page.evaluate(() => window.cohort.bootstrap())
+  expect(updated.projects[0]!.team.members.find((m) => m.id === 'reviewer')).toMatchObject({
+    prompt: 'Review retry handling and point out missing tests.',
+    plugins: expect.arrayContaining(['library-skill', 'library-mcp']),
+  })
+  await expect(box).toHaveValue('Please verify ')
+  await box.press('End')
+  await box.pressSequentially('@rev')
+  await expect(page.getByRole('option', { name: /Reviewer/ })).toBeVisible()
+  await capture('04-mention')
+  await box.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
+  await expect(box).toHaveValue('Please verify @rev')
+  await box.press('Enter')
+  await expect(box).toHaveValue('Please verify ')
+  await expect(page.locator('.composer-recipient')).toHaveText('@Reviewer')
+  await expect(page.locator('.conversation')).toContainText('I checked the retry policy.')
+  await box.press('Enter')
+  await expect(page.locator('.composer-recipient')).toHaveCount(0)
+  expect(await page.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual(
+    expect.objectContaining({ type: 'send', memberId: 'reviewer' }),
+  )
+  await setAppearance(page, 'dark')
+  await page.setViewportSize({ width: 840, height: 720 })
+  await page.getByRole('button', { name: 'Reply to Reviewer' }).click()
+  await expect(page.locator('.composer-recipient')).toHaveText('@Reviewer')
+  await page.getByRole('button', { name: 'View Reviewer profile' }).click()
+  await expect(sheet).toContainText('Regression skill')
+  await expect(sheet).toContainText('Issue tracker')
+  await capture('05-member-dark')
+  await expect(sheet.getByRole('button', { name: /Manage Team|Remove Agent/ })).toHaveCount(0)
+  const instructions = sheet.getByRole('textbox', { name: 'Instructions', exact: true })
+  await instructions.fill('Retain this draft while asking.')
+  await sheet.getByRole('button', { name: '@ Ask' }).click()
+  await expect(page.locator('.reply-quote')).toContainText('Reuse the request ID.')
+  await capture('06-quote')
+  await box.fill('Why?')
+  await box.press('Enter')
+  await expect(page.locator('.reply-quote')).toHaveCount(0)
+  expect(await page.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual(
+    expect.objectContaining({
+      memberId: 'reviewer',
+      content: expect.stringContaining('> Reuse the request ID.\n\nWhy?'),
+    }),
+  )
+  await page.getByRole('button', { name: 'Quote last reply from Reviewer' }).click()
+  await expect(page.locator('.reply-quote')).toContainText('Reuse the request ID.')
+  await page.getByRole('button', { name: 'Remove quote' }).click()
+  await expect(page.locator('.reply-quote')).toHaveCount(0)
+  await page.getByRole('button', { name: 'View Reviewer profile' }).click()
+  await expect(instructions).toHaveValue('Retain this draft while asking.')
+  await sheet.press('Escape')
+  const roster = await openRoster(page)
+  await roster.getByRole('button', { name: 'Agent actions for Reviewer' }).click()
+  await page.getByRole('menuitem', { name: 'Remove Agent' }).click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'View Reviewer profile' }).click()
+  await expect(instructions).toHaveValue('Retain this draft while asking.')
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openRoster(page)
+  await roster.getByRole('button', { name: 'Agent actions for Reviewer' }).click()
+  await page.getByRole('menuitem', { name: 'Remove Agent' }).click()
+  await capture('06-remove')
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Project Team (1)' })).toBeVisible()
+  await expect(page.locator('.conversation')).toContainText('Reuse the request ID.')
+})
+
 test('quick creation preserves failed drafts, prevents duplicate submissions and creates only the selected Agent', async ({
   openFeedback,
 }) => {
@@ -62,7 +183,7 @@ test('quick creation preserves failed drafts, prevents duplicate submissions and
   const message = page.getByRole('textbox', { name: 'Message', exact: true })
   await message.fill('Retain the Coordinator conversation draft.')
   await message.evaluate((element) => element.setAttribute('data-retained', 'yes'))
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   const name = dialog.getByRole('textbox', { name: 'Name (required)', exact: true })
   const instructions = dialog.getByRole('textbox', { name: 'Instructions (required)', exact: true })
@@ -114,10 +235,10 @@ test('quick creation preserves failed drafts, prevents duplicate submissions and
   await expect(page.getByRole('tab', { name: 'QA specialist', exact: true })).toHaveCount(0)
   await page.evaluate(() => Reflect.get(window.cohort, 'setSaveBlocked')(false))
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('tab', { name: 'QA specialist', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(page.locator('.composer-recipient')).toHaveCount(0)
+  await expect(message).toHaveValue('Retain the Coordinator conversation draft.')
+  await page.getByRole('button', { name: 'Ask QA specialist', exact: true }).click()
+  await expect(page.locator('.composer-recipient')).toHaveText('@QA specialist')
   const saved = await page.evaluate(() => window.cohort.bootstrap())
   expect(saved.projects[0]!.team.members.at(-1)).toMatchObject({
     settingsMode: 'explicit',
@@ -135,10 +256,10 @@ test('quick creation preserves failed drafts, prevents duplicate submissions and
   expect(commands).toHaveLength(2)
   expect(commands.every((command: { type: string }) => command.type === 'create-agent')).toBe(true)
   expect(commands[0].agent.id).toBe(commands[1].agent.id)
-  await page.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+  await chooseRecipient(page, 'Coordinator')
   await expect(message).toHaveValue('Retain the Coordinator conversation draft.')
   await page.reload()
-  await expect(page.getByRole('tab', { name: 'QA specialist', exact: true })).toBeVisible()
+  await expect((await openRoster(page)).getByRole('tab', { name: 'QA specialist' })).toBeVisible()
 })
 
 test('Team management uses the same creation flow without submitting or replacing its JSON draft', async ({
@@ -176,10 +297,7 @@ test('Team management uses the same creation flow without submitting or replacin
     expect.objectContaining({ type: 'create-agent' }),
   ])
   await page.getByRole('button', { name: 'Current topic', exact: true }).click()
-  await expect(page.getByRole('tab', { name: 'UI reviewer', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect((await openRoster(page)).getByRole('tab', { name: 'UI reviewer' })).toBeVisible()
 })
 
 test('the MCP menu searches the complete library and assigns only the selected Agent', async ({
@@ -187,11 +305,12 @@ test('the MCP menu searches the complete library and assigns only the selected A
 }) => {
   const state = creationState()
   const page = await openFeedback(state)
-  await page.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+  await chooseRecipient(page, 'Reviewer')
   const settings = await openAgentSettings(page, 'Reviewer', 'Tools')
   const tools = settings.getByRole('tabpanel', { name: 'Tools', exact: true })
   await tools.getByRole('searchbox', { name: 'Search tool services', exact: true }).fill('tracker')
-  await expect(tools.getByText(/selected for Reviewer\.$/)).toBeVisible()
+  await expect(tools.locator('.agent-capability-scope')).toHaveText('0 selected')
+  await expect(page.locator('.composer-recipient')).toHaveText('@Reviewer')
   const tracker = settings.getByRole('checkbox', { name: 'Use Issue tracker', exact: true })
   await expect(tracker).toHaveAccessibleDescription('MCP / Global library / Needs configuration')
   await tracker.check()
@@ -218,7 +337,7 @@ test('Provider setup can be opened and returned from without losing the new Agen
   openFeedback,
 }) => {
   const page = await openFeedback(creationState())
-  await page.getByRole('button', { name: 'New Agent', exact: true }).click()
+  await openAgentCreation(page)
   const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
   await dialog
     .getByRole('textbox', { name: 'Name (required)', exact: true })
@@ -249,18 +368,42 @@ test('Provider setup can be opened and returned from without losing the new Agen
   ).toHaveLength(2)
 })
 
-test('creation remains usable in narrow light/dark windows and closes directly without a discard warning', async ({
+test('chat header keeps the roster and Tools without a standalone New Agent button', async ({
   openFeedback,
 }, testInfo) => {
-  const page = await openFeedback(creationState())
+  const state = creationState()
+  const members = state.projects[0]!.team.members
+  members.push(
+    { ...members[1]!, id: 'designer', name: 'Designer' },
+    { ...members[1]!, id: 'developer', name: 'Developer' },
+  )
+  const page = await openFeedback(state)
+  const header = page.locator('.workspace-header .header-actions')
+  const trigger = header.getByRole('button', { name: 'Project Team (4)', exact: true })
   for (const [theme, width] of [
+    ['light', 1320],
     ['light', 900],
     ['dark', 540],
   ] as const) {
     await page.setViewportSize({ width, height: 620 })
     await setAppearance(page, theme)
-    const trigger = page.getByRole('button', { name: 'New Agent', exact: true })
-    await trigger.click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    await expect(
+      header.getByRole('button', { name: 'New Agent', exact: true, includeHidden: true }),
+    ).toHaveCount(0)
+    await expect(trigger).toBeVisible()
+    await expect(header.getByRole('button', { name: 'Workspace tools', exact: true })).toBeVisible()
+    if (width === 1320) await expect(trigger.getByText('+1', { exact: true })).toBeVisible()
+    const capture = (step: string) =>
+      page.screenshot({ path: testInfo.outputPath(`${step}-${theme}-${width}.png`), scale: 'css' })
+    await capture('01-chat-header')
+    await trigger.press('Enter')
+    const roster = page.getByRole('dialog', { name: 'Project Team', exact: true })
+    const add = roster.getByRole('button', { name: 'Add team member', exact: true })
+    await expect(add).toBeVisible()
+    await capture('02-team-roster')
+    await add.press('Enter')
+    await expect(roster).toBeHidden()
     const dialog = page.getByRole('dialog', { name: 'New Agent', exact: true })
     await expect(dialog.locator('header').getByRole('button')).toHaveCount(0)
     await dialog
@@ -288,9 +431,7 @@ test('creation remains usable in narrow light/dark windows and closes directly w
     await dialog.locator('.agent-create-body').evaluate((element) => {
       element.scrollTop = 0
     })
-    await page.screenshot({
-      path: testInfo.outputPath(`quick-agent-${theme}.png`),
-    })
+    await capture('03-new-agent')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(trigger).toBeFocused()

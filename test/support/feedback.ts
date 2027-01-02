@@ -265,6 +265,10 @@ export async function feedbackWindow(
           if (!snapshot.approvals.some((approval) => approval.id === command.approvalId))
             throw new Error('This approval is no longer pending.');
           snapshot.approvals = snapshot.approvals.filter((approval) => approval.id !== command.approvalId);
+        } else if (command.type === 'send') {
+          const discussion = snapshot.discussions.find(item => item.id === command.discussionId);
+          if (!discussion) throw new Error('Unknown fixture discussion.');
+          discussion.messages.push({ id: command.submissionId, role:'user', memberId:null, recipientId:command.memberId, content: command.content, status:'complete', createdAt:Date.now() });
         } else if (command.type === 'create-agent') {
           if (saveBlocked) await new Promise((resolve) => saveWaiters.push(resolve));
           if (saveError) throw new Error(saveError);

@@ -1,3 +1,4 @@
+import { openRoster } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { resizeWorkbench } from '../support/workbench'
 import {
@@ -108,6 +109,7 @@ test('UX approval summaries preserve answers and require explicit individual res
     await expect(inbox).toContainText('2 approvals need your attention')
     await expect(inbox.locator('.approval-card')).toHaveCount(1)
     await expect(inbox.locator('details[open]')).toHaveCount(0)
+    await openRoster(fixture)
     await expect(fixture.getByRole('tab', { name: 'Coordinator', exact: true })).toContainText(
       'Needs approval',
     )

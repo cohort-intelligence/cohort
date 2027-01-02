@@ -1,0 +1,290 @@
+.project-team-trigger,
+.member-byline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 6px;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.project-team-trigger:hover,
+.project-team-trigger[aria-expanded='true'],
+.member-byline:hover {
+  background: var(--hover);
+}
+.team-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--bg);
+  border-radius: 50%;
+  background: var(--hover);
+  font-size: 11px;
+  font-weight: 600;
+}
+.team-face + .team-face {
+  margin-inline-start: -10px;
+}
+.team-face[data-state='waiting']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  background: var(--warning-text);
+  border-radius: 50%;
+  border: 1px solid var(--bg);
+}
+.project-team-trigger:has(.team-face) > .lucide-users {
+  display: none;
+}
+.popover-panel.project-roster {
+  position-area: block-end span-inline-start;
+  width: min(345px, calc(100vw - 24px));
+  padding: 10px;
+  overflow: auto;
+  max-height: calc(100dvh - 80px);
+}
+.project-roster .sidebar-section {
+  margin: 0 4px 9px;
+}
+.project-roster .agent-item {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 3px;
+}
+.project-roster .agent-item .agent-actions-trigger {
+  position: static;
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.project-roster .agent-item .agent-tab {
+  padding-inline-end: 8px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  min-height: 42px;
+}
+.project-roster .agent-item .agent-tab-state {
+  grid-column: auto;
+}
+.project-roster .agent-tab-editing {
+  grid-column: 1/-1;
+}
+.member-byline {
+  padding: 0 3px;
+  max-width: 75%;
+  overflow-wrap: anywhere;
+}
+.member-reply {
+  font-size: 11px;
+}
+.member-summary {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+.member-summary p {
+  margin: 3px 0;
+}
+dialog.member-sheet,
+dialog.agent-create-dialog.team-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(496px, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--popup-shadow);
+  overflow: hidden;
+}
+dialog.member-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.member-sheet::backdrop,
+dialog.team-drawer::backdrop {
+  background: color-mix(in srgb, var(--modal-scrim) 36%, transparent);
+}
+dialog.team-drawer .agent-create-header {
+  padding-block-start: var(--chrome-height);
+  padding-block-end: 12px;
+}
+.member-sheet .agent-create-header {
+  gap: 12px;
+  padding-block-start: var(--chrome-height);
+  padding-block-end: 12px;
+}
+.member-sheet .agent-create-header button {
+  margin-inline-start: auto;
+  flex: none;
+}
+.member-sheet .agent-card {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--bg);
+}
+.member-sheet .agent-card-header {
+  padding: 12px 20px;
+}
+.member-sheet .agent-card-header h2 {
+  font-size: 17px;
+}
+.member-sheet .agent-run {
+  margin: 0;
+}
+.member-sheet .agent-card-body {
+  flex: 1;
+  overscroll-behavior: contain;
+}
+.member-sheet .agent-card-actions {
+  justify-content: flex-end;
+}
+.discussion-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--border);
+}
+.discussion-notice button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.reply-quote {
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.reply-quote details {
+  min-width: 0;
+  flex: 1;
+}
+.reply-quote summary {
+  cursor: pointer;
+}
+.reply-quote p {
+  max-height: 16vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.quote-last {
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.member-sheet .team-disclosure {
+  margin-block: 12px;
+}
+.member-sheet .agent-card-fields {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.peer-request {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.peer-request > summary {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+}
+.peer-request > summary::before {
+  content: '›';
+  position: absolute;
+}
+.peer-request > summary strong {
+  padding-inline-start: 14px;
+}
+.peer-request > summary span,
+.peer-request > summary small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.peer-request > summary small {
+  grid-column: 1/-1;
+  padding-inline-start: 14px;
+}
+.peer-request[open] > summary small {
+  display: none;
+}
+.peer-request[open] > summary::before {
+  transform: rotate(90deg);
+}
+.peer-request p {
+  white-space: pre-wrap;
+}
+.recipient-menu {
+  position: absolute;
+  inset: auto auto calc(100% + 6px) 0;
+  z-index: 4;
+  width: min(370px, 100%);
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--popup-shadow);
+  color: var(--text);
+}
+.recipient-menu [role='listbox'] {
+  max-height: min(32dvh, 310px);
+  overflow-y: auto;
+  margin-block: 5px;
+}
+.recipient-menu button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 8px;
+  text-align: start;
+  background: transparent;
+  border: 0;
+}
+.recipient-menu small,
+.recipient-menu button span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.recipient-menu button small {
+  grid-column: 1/-1;
+}
+.recipient-menu button:hover,
+.recipient-menu button[aria-selected='true'] {
+  background: var(--hover);
+}
+@media (max-width: 1150px) {
+  .project-team-trigger:has(.team-face) > .lucide-users {
+    display: block;
+  }
+  .project-team-trigger span,
+  .project-team-trigger .lucide-chevron-down {
+    display: none;
+  }
+}

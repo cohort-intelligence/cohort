@@ -56,6 +56,11 @@ export const removeAgentParameters = z
   })
   .strict()
 
+export const peerParameters = z.strictObject({
+  memberId: z.string().min(1).max(160),
+  question: z.string().trim().min(1).max(8_000),
+})
+
 export const escalationParameters = z
   .object({
     problem: z.string().trim().min(1).max(8_000),

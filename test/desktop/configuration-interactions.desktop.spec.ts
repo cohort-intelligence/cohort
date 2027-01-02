@@ -1,3 +1,4 @@
+import { chooseRecipient } from '../support/settings'
 import { expect, test } from '@playwright/test'
 import { openSettings } from '../support/settings'
 import { selectRecentProject } from '../support/project-navigation'
@@ -27,7 +28,7 @@ test('client interactions: Team drafts retain JSON, project ownership and late-s
     await openTeam()
     await name.fill('Retained UX Coordinator draft')
     await fixture.getByRole('button', { name: 'Back to workspace', exact: true }).click()
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+    await chooseRecipient(fixture, 'Reviewer')
     await openTeam()
     await expect(name).toHaveValue('Retained UX Coordinator draft')
     await expect(team).toContainText('Unsaved Team changes')
@@ -36,7 +37,7 @@ test('client interactions: Team drafts retain JSON, project ownership and late-s
     const validConfiguration = await json.inputValue()
     await json.fill(`${validConfiguration} invalid`)
     await fixture.getByRole('button', { name: 'Back to workspace', exact: true }).click()
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await chooseRecipient(fixture, 'Coordinator')
     await openTeam()
     await expect(json).toHaveValue(`${validConfiguration} invalid`)
     await team.getByRole('button', { name: 'Use visual editor', exact: true }).click()

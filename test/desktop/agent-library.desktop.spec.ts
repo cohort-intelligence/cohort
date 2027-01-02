@@ -8,7 +8,7 @@ import {
   page,
   setupWorkspaceSuite,
 } from '../support/workspace-fixture'
-import { setAppearance } from '../support/settings'
+import { openAgentCreation, setAppearance } from '../support/settings'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
 
 setupWorkspaceSuite()
@@ -35,7 +35,7 @@ test('a saved teammate becomes an independent copy in a second project', async (
   )
   await page.reload()
   await setAppearance(page, 'light')
-  await button('New Agent').click()
+  await openAgentCreation(page)
   await dialog.getByLabel('Name (required)').fill('Code Reviewer')
   await dialog.getByRole('checkbox', { name: 'Use Documentation' }).check()
   await dialog
@@ -43,6 +43,7 @@ test('a saved teammate becomes an independent copy in a second project', async (
     .fill('Review changes for regressions. Cite the affected files.')
   await button('Create Agent').click()
   const source = page.getByRole('tab', { name: 'Code Reviewer', exact: true })
+  await page.getByRole('button', { name: /^Project Team \(/ }).click()
   await source.click({ button: 'right' })
   const save = page.getByRole('menuitem', { name: 'Save to Agent Library' })
   await expect(save).toBeVisible()
@@ -79,7 +80,7 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await page.reload()
   await setAppearance(page, 'dark')
   await page.setViewportSize({ width: 960, height: 720 })
-  await button('New Agent').click()
+  await openAgentCreation(page)
   await expect(dialog).toContainText('Issue tracker: Missing from global library')
   await capture('03-pick')
   await button('Manage library').click()
@@ -100,16 +101,18 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await button('Save template').click()
   await expect(dialog).toBeHidden()
   await page.locator('.settings-back').click()
-  await button('New Agent').click()
+  await openAgentCreation(page)
   await dialog.getByRole('searchbox').fill('pull request')
   await button('Skip unavailable and continue').click()
   await expect(dialog.getByLabel('Instructions (required)')).toHaveValue(template.prompt)
   await dialog.getByLabel('Instructions (required)').fill('Review database migrations first.')
   await capture('06-customize')
   await button('Create Agent').click()
+  await button('Project Team (2)').click()
   await expect(source).toBeVisible()
+  await page.keyboard.press('Escape')
   await capture('07-created')
-  await button('New Agent').click()
+  await openAgentCreation(page)
   await button('Manage library').click()
   await button('Duplicate').click()
   await expect(dialog.getByLabel('Name (required)')).toHaveValue('Code Reviewer copy')

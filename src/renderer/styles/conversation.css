@@ -636,16 +636,29 @@
 .composer:focus-within {
   border-color: var(--glass-border-strong);
 }
-.composer-recipient {
-  margin: 0 0 4px;
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.35;
+.composer-message:has(.composer-recipient) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
-.composer-recipient strong {
+.composer-recipient {
+  flex: none;
+  max-width: min(42%, 24ch);
+  min-height: 24px;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  background: var(--hover);
   color: var(--text);
+  font-size: 12px;
   font-weight: 500;
-  overflow-wrap: anywhere;
+}
+.composer-recipient svg {
+  flex: none;
+}
+.composer-message:has(.composer-recipient) textarea {
+  flex: 1;
+  min-width: 0;
 }
 .composer textarea {
   background: transparent;
@@ -708,9 +721,68 @@
   border: none;
   flex-shrink: 0;
 }
-.send-button.stop {
-  color: var(--text);
+.composer-actions[data-split] {
+  gap: 0;
+  border-radius: 9px;
   background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--border);
+  max-inline-size: 100%;
+}
+.composer-actions[data-split] .send-button {
+  width: 32px;
+  height: 30px;
+  border-radius: 0 9px 9px 0;
+}
+.composer-stop {
+  min-width: 30px;
+  height: 30px;
+  gap: 6px;
+  padding: 0 10px;
+  background: transparent;
+  border: none;
+  border-radius: 9px 0 0 9px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.composer-stop svg,
+.stop-targets svg {
+  flex: none;
+}
+.popover-panel.stop-targets {
+  position-area: block-start span-inline-start;
+  inline-size: min(240px, calc(100vw - 24px));
+  padding: 6px;
+  margin-bottom: 6px;
+  overflow: auto;
+}
+.stop-targets .eyebrow {
+  display: block;
+  padding: 6px 9px;
+}
+.stop-targets button {
+  width: 100%;
+  justify-content: flex-start;
+  background: transparent;
+  border: none;
+  font-size: 12px;
+  padding: 8px 9px;
+}
+.composer-stop:is(:hover, :focus-visible):not(:disabled),
+.stop-targets button:hover:not(:disabled) {
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+.composer-stop[aria-haspopup]:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--bright);
+}
+@media (pointer: coarse) {
+  .composer-actions[data-split] :is(.composer-stop, .send-button),
+  .stop-targets button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .send-button[type='submit'] {

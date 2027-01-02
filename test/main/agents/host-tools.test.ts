@@ -90,6 +90,8 @@ function fixture() {
     addAgents: vi.fn<Collaborators['addAgents']>(),
     updateAgent: vi.fn<Collaborators['updateAgent']>(),
     removeAgents: vi.fn<Collaborators['removeAgents']>(),
+    isPeerBusy: vi.fn(() => false),
+    askPeer: vi.fn<Collaborators['askPeer']>(),
     coordinate: vi.fn<Collaborators['coordinate']>(),
   }
   const build = () =>
@@ -183,6 +185,45 @@ describe('host tool ownership boundary', () => {
     f.context.member = lead
     expect(f.build().map((tool) => tool.name)).toContain('call_agent')
   })
+
+  it.each(['answered', 'busy'] as const)(
+    'allows only one alternate after a busy peer, even when the alternate is %s',
+    async (status) => {
+      const f = fixture()
+      f.context.member = { ...f.context.member, id: 'caller' }
+      f.context.project.team.members.push(
+        f.context.member,
+        ...['first', 'second', 'third'].map((id) => ({ ...f.context.member, id, name: id })),
+      )
+      const gate = deferred<{ status: 'busy'; memberId: string }>()
+      const alternate =
+        status === 'busy'
+          ? { status, memberId: 'second' }
+          : { status, memberId: 'second', guidance: 'Verified.' }
+      const consult = vi
+        .mocked(f.collaborators.askPeer)
+        .mockReturnValueOnce(gate.promise)
+        .mockResolvedValueOnce(alternate)
+      const tool = f.build().find((tool) => tool.name === 'ask_peer')!
+      const ask = async (memberId: string) => {
+        const args = { memberId, question: 'Which version?' }
+        return tool.handler!(args, {
+          sessionId: 'session',
+          toolCallId: memberId,
+          toolName: tool.name,
+          arguments: args,
+        })
+      }
+      const first = ask('first')
+      await expect(ask('second')).rejects.toThrow(/Only one/)
+      gate.resolve({ status: 'busy', memberId: 'first' })
+      await expect(first).resolves.toMatchObject({ status: 'busy' })
+      await expect(ask('first')).rejects.toThrow(/different teammate/)
+      await expect(ask('second')).resolves.toEqual(alternate)
+      await expect(ask('third')).rejects.toThrow(/Only one/)
+      expect(consult).toHaveBeenCalledTimes(2)
+    },
+  )
 
   it('registers pending children under the invoking run until the handler settles', async () => {
     const f = fixture()

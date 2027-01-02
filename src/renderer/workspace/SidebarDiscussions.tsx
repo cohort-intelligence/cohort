@@ -1,11 +1,14 @@
 import { Archive, ChevronRight, MessageSquare, MoreHorizontal, Plus } from 'lucide-react'
 import { useRef } from 'react'
-import type { Discussion } from '../../shared/contracts'
+import type { AgentRun, Approval, Discussion } from '../../shared/contracts'
 import { DISCUSSION_LIMITS, DISCUSSION_STATUS } from '../../shared/conversation-values'
 import { focusWithoutRing, useAnchoredContextMenu } from '../components/ContextMenu'
+import { approvalWaitingLabel } from './runtime-feedback'
 
 interface Props {
   personal: boolean
+  runs: AgentRun[] | undefined
+  approvals: Approval[]
   discussions: Discussion[]
   discussionId: string | undefined
   unreadByDiscussion: Record<string, boolean>
@@ -20,8 +23,22 @@ interface Props {
   deleteDiscussion(discussion: Discussion): void
 }
 
+function discussionActivity(item: Discussion, runs: AgentRun[], approvals: Approval[]) {
+  if (item.status === DISCUSSION_STATUS.stopping) return 'Stopping'
+  const matches = (entry: AgentRun | Approval) =>
+    entry.projectId === item.projectId && entry.discussionId === item.id
+  const waiting = approvalWaitingLabel(approvals.filter(matches))
+  if (waiting) return waiting
+  const working = runs.filter(matches).length
+  if (working) return `${working} working`
+  if (item.status === DISCUSSION_STATUS.running) return 'Working'
+  return item.error ? 'Failed' : ''
+}
+
 export function SidebarDiscussions({
   personal,
+  runs = [],
+  approvals,
   discussions,
   discussionId,
   unreadByDiscussion,
@@ -69,6 +86,10 @@ export function SidebarDiscussions({
       >
         {activeDiscussions.map((item) => {
           const isMenuOpen = menu.openMenu?.item.id === item.id
+          const unread = unreadByDiscussion[item.id]
+          const activity = discussionActivity(item, runs, approvals)
+          const status = [activity, unread && 'Unread updates'].filter(Boolean).join(' · ')
+          const statusId = status ? `discussion-status-${encodeURIComponent(item.id)}` : undefined
           return (
             <div className="discussion-item" data-menu-open={isMenuOpen || undefined} key={item.id}>
               <button
@@ -76,11 +97,7 @@ export function SidebarDiscussions({
                 className={`discussion-row ${discussionId === item.id && !settingsOpen ? 'active' : ''}`}
                 aria-current={discussionId === item.id && !settingsOpen ? 'page' : undefined}
                 aria-label={item.title}
-                aria-describedby={
-                  unreadByDiscussion[item.id]
-                    ? `discussion-unread-${encodeURIComponent(item.id)}`
-                    : undefined
-                }
+                aria-describedby={statusId}
                 onClick={() => selectDiscussion(item.id)}
                 onContextMenu={(event) => menu.openFromContextMenu(event, item)}
                 onKeyDown={(event) => {
@@ -91,17 +108,15 @@ export function SidebarDiscussions({
                 }}
               >
                 <MessageSquare size={14} />
-                <span className="truncate">{item.title}</span>
-                {unreadByDiscussion[item.id] && (
-                  <span
-                    id={`discussion-unread-${encodeURIComponent(item.id)}`}
-                    className="unread-dot"
-                    aria-label="Unread updates"
-                  />
-                )}
-                {item.status !== DISCUSSION_STATUS.idle && (
-                  <span className="working-dot" aria-label="Running" />
-                )}
+                <span className="discussion-label">
+                  <span className="truncate">{item.title}</span>
+                  {status && (
+                    <span id={statusId} className="discussion-status">
+                      {status}
+                    </span>
+                  )}
+                </span>
+                {unread && <span className="unread-dot" aria-hidden="true" />}
               </button>
               <button
                 type="button"

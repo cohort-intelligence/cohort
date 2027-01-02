@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { checkFixture, executionFixture } from '../support/renderer'
+import { feedbackApproval } from '../support/feedback'
 import { setAppearance } from '../support/settings'
 import { openWorkspaceTool } from '../support/workbench'
 import {
@@ -59,6 +60,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'assignment',
+      runId: 'implementation-run',
       role: 'user',
       memberId: 'coordinator',
       recipientId: 'implementer',
@@ -70,6 +72,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'implementation',
+      runId: 'implementation-run',
       role: 'assistant',
       memberId: 'implementer',
       recipientId: 'implementer',
@@ -80,6 +83,7 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     },
     {
       id: 'review',
+      runId: 'review-run',
       role: 'assistant',
       memberId: 'reviewer',
       recipientId: 'reviewer',
@@ -136,7 +140,37 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
       sequence: 6,
     },
   ]
+  discussion.messages.push({
+    ...discussion.messages[3]!,
+    id: 'previous-output',
+    runId: 'previous-implementation',
+    content: 'Old assignment output',
+    createdAt: 0,
+  })
   state.executions = [
+    {
+      ...executionFixture(),
+      projectId: source.id,
+      discussionId: discussion.id,
+      memberId: 'implementer',
+      id: 'previous-implementation',
+      phase: 'delegation',
+      parentRunId: 'run-coord',
+      startedAt: 0,
+      messageIds: ['previous-output'],
+    },
+    ...['implementer', 'reviewer'].map((memberId, j) => ({
+      ...executionFixture(),
+      projectId: source.id,
+      discussionId: discussion.id,
+      memberId,
+      id: j ? 'review-run' : 'implementation-run',
+      phase: 'delegation' as const,
+      parentRunId: 'run-coord',
+      inputMessageId: j ? null : 'assignment',
+      startedAt: j ? 5 : 3,
+      messageIds: [j ? 'review' : 'implementation'],
+    })),
     {
       ...executionFixture(),
       projectId: source.id,
@@ -207,11 +241,17 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await expect(fixture.locator('.conversation .timeline-time')).toHaveCount(0)
     await captureStep(fixture, '01-coordinator-isolated-light.png')
 
-    // Clicking the subagent call card jumps directly to Implementer's conversation.
+    const scroll = fixture.locator('.conversation-scroll')
+    await fixture.locator('.conversation').evaluate((el) => {
+      el.style.paddingBottom = '1200px'
+    })
+    await scroll.evaluate((el) => {
+      el.scrollTop = 54
+    })
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(54)
     await callImplementer.click()
-    await expect(fixture.getByRole('tab', { name: 'Implementer', exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    await expect(fixture.getByRole('button', { name: /Back to discussion/ })).toContainText(
+      'Implementer',
     )
     await expect(fixture.locator('.conversation .message')).toHaveCount(2)
     const assignment = fixture.locator('[data-timeline-id="assignment"]')
@@ -233,8 +273,20 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     await fixture.keyboard.press('Escape')
     await expect(assignment.locator('.timeline-time')).toHaveCount(0)
 
-    // Reviewer tab shows only Reviewer's own message.
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
+    await expect(fixture.locator('.conversation')).not.toContainText('Old assignment output')
+    await fixture.getByRole('button', { name: 'All member history' }).click()
+    await expect(fixture.locator('.conversation')).toContainText('Old assignment output')
+    const currentTopic = fixture.getByRole('button', { name: discussion.title, exact: true })
+    const draft = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    await draft.fill('Keep my draft')
+    await currentTopic.click()
+    await expect(fixture.getByRole('button', { name: /Back to discussion/ })).toHaveCount(0)
+    await expect(draft).toHaveValue('Keep my draft')
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(54)
+    await fixture.locator('.conversation').evaluate((el) => {
+      el.style.paddingBottom = ''
+    })
+    await callReviewer.click()
     await expect(fixture.locator('.conversation .message')).toHaveCount(1)
     await expect(fixture.locator('[data-timeline-id="review"]')).toHaveJSProperty(
       'tagName',
@@ -242,8 +294,8 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
     )
     await expect(fixture.locator('.conversation')).not.toContainText('Updated feature.ts')
 
-    // Return to Coordinator and verify Dark theme capture + Workbench tools.
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await currentTopic.click()
+    await expect(draft).toHaveValue('Keep my draft')
     await expect(fixture.locator('.conversation .message')).toHaveCount(3)
     if (captureDir) {
       await setAppearance(fixture, 'dark')
@@ -302,9 +354,230 @@ test('Coordinator isolates its own conversation, shows clickable subagent call c
   }
 })
 
+test('viewing running work preserves the recipient and quote of a pending reply', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.messages = [
+    {
+      id: 'review',
+      role: 'assistant',
+      memberId: 'reviewer',
+      content: 'Reuse the request ID.',
+      createdAt: 1,
+      status: 'complete',
+    },
+  ]
+  state.agentRuns = [
+    {
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      memberId: 'coordinator',
+      runId: 'active',
+      owner: 'user',
+      phase: 'discussion',
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await fixture.getByRole('button', { name: 'Reply to Reviewer' }).click()
+    const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
+    await composer.fill('Why?')
+    await fixture.getByRole('button', { name: 'View running discussion' }).click()
+    await expect(fixture.locator('.composer-recipient')).toHaveText('@Reviewer')
+    await expect(composer).toHaveValue('Why?')
+    await expect(fixture.locator('.reply-quote')).toContainText('Reuse the request ID.')
+    await captureStep(fixture, '01-running-work-reply.png')
+    await composer.press('Enter')
+    await expect
+      .poll(() => fixture.evaluate(() => Reflect.get(window.cohort, 'commands')()))
+      .toContainEqual(
+        expect.objectContaining({
+          type: 'send',
+          discussionId: topic.id,
+          memberId: 'reviewer',
+          content: expect.stringContaining('> Reuse the request ID.\n\nWhy?'),
+        }),
+      )
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('main discussion shows only the Coordinator recovery answer after a failed turn', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.error = 'Reviewer failed'
+  const recovery = {
+    ...executionFixture(),
+    projectId: topic.projectId,
+    discussionId: topic.id,
+    phase: 'recovery' as const,
+    id: 'automatic',
+    memberId: 'coordinator',
+    parentRunId: null,
+  }
+  state.executions = [
+    recovery,
+    { ...recovery, id: 'consult', parentRunId: 'requester' },
+    { ...recovery, id: 'peer', memberId: 'reviewer', parentRunId: 'requester' },
+  ]
+  const answer = {
+    role: 'assistant' as const,
+    memberId: 'coordinator',
+    runId: 'automatic',
+    status: 'complete' as const,
+    createdAt: 2,
+  }
+  topic.messages = [
+    { ...answer, id: 'prompt', role: 'user', memberId: null, content: 'Internal recovery prompt' },
+    { ...answer, id: 'reason', kind: 'reasoning', content: 'Internal recovery reasoning' },
+    { ...answer, id: 'internal', runId: 'consult', content: 'Internal escalation' },
+    {
+      ...answer,
+      id: 'peer-output',
+      runId: 'peer',
+      memberId: 'reviewer',
+      content: 'Internal peer advice',
+    },
+    { ...answer, id: 'guidance', content: 'Reconnect the provider and retry.' },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    const timeline = fixture.locator('.conversation')
+    await expect(timeline).toContainText('Reviewer failed')
+    await expect(timeline).toContainText('Reconnect the provider and retry.')
+    await expect(timeline).not.toContainText('Internal')
+    await captureStep(fixture, '04-recovery.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('team initials flag only requests for attention while the roster shows active work', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const { id: discussionId, projectId } = state.discussions[0]!
+  const target = { projectId, discussionId, memberId: 'coordinator', runId: 'responding' }
+  state.agentRuns = [{ ...target, phase: 'discussion', owner: 'user' }]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const face = fixture.locator('.team-face[title="Coordinator"]')
+    const marker = () => face.evaluate((el) => getComputedStyle(el, '::after').content)
+    await expect.poll(marker).toBe('none')
+    await captureStep(fixture, '01-team-running.png')
+    await fixture.locator('.project-team-trigger').click()
+    await expect(fixture.getByRole('tab', { name: 'Coordinator', exact: true })).toContainText(
+      'Responding',
+    )
+    await captureStep(fixture, '02-team-roster.png')
+    await fixture.keyboard.press('Escape')
+    await setAppearance(fixture, 'dark')
+    const current = await fixture.evaluate(() => window.cohort.bootstrap())
+    current.approvals = [feedbackApproval('clarify', { ...target, kind: 'question' })]
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), current)
+    await expect.poll(marker).toBe('""')
+    await captureStep(fixture, '03-team-waiting.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('a different responder can be stopped beside disabled Send without changing the draft recipient', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.title = 'Set up the cohort Agent Team'
+  state.projects[0]!.team.members.find((m) => m.id === 'reviewer')!.name = 'Desktop UI'
+  const target = {
+    projectId: topic.projectId,
+    discussionId: topic.id,
+    memberId: 'reviewer',
+    runId: 'desktop-ui',
+  }
+  state.agentRuns = [{ ...target, phase: 'discussion', owner: 'user' }]
+  state.approvals = [
+    feedbackApproval('clarify', {
+      ...target,
+      kind: 'question',
+      allowFreeform: true,
+      title: '还有什么问题？请描述一下具体情况。',
+      detail: 'Which part of the interface should change?',
+    }),
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const actions = fixture.locator('.composer-actions')
+    const stop = actions.getByRole('button', { name: 'Choose response to stop (1)' })
+    await expect(stop).toHaveText('')
+    await expect(stop).toHaveAttribute('aria-expanded', 'false')
+    const send = actions.getByRole('button', { name: 'Send message' })
+    await expect(send).toBeDisabled()
+    await expect(stop).toBeEnabled()
+    await expect(fixture.locator('.composer-recipient')).toHaveCount(0)
+    await expect(stop).toBeInViewport()
+    await captureStep(fixture, '01-stop-light.png')
+    await setAppearance(fixture, 'dark')
+    await fixture.setViewportSize({ width: 840, height: 720 })
+    await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('Review the layout.')
+    await expect(send).toBeEnabled()
+    await expect(stop).toBeInViewport()
+    await stop.click()
+    await expect(fixture.locator('.stop-targets button')).toHaveCount(1)
+    const desktopUI = fixture.getByRole('button', { name: 'Stop Desktop UI' })
+    await expect(desktopUI).toBeVisible()
+    await captureStep(fixture, '02-stop-dark.png')
+    await desktopUI.click()
+    const commands = await fixture.evaluate(
+      () => Reflect.get(window.cohort, 'commands')() as { type: string }[],
+    )
+    expect(commands.filter((c) => c.type === 'send' || c.type === 'stop-discussion')).toEqual([
+      { type: 'stop-discussion', discussionId: topic.id, memberId: 'reviewer' },
+    ])
+    await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
+      'Review the layout.',
+    )
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('parallel responses stop only the named member, never a delegated run', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const { id: discussionId, projectId } = state.discussions[0]!
+  state.agentRuns = ['reviewer', 'coordinator', 'implementer'].map((memberId) => ({
+    discussionId,
+    projectId,
+    memberId,
+    runId: `run-${memberId}`,
+    phase: memberId === 'implementer' ? 'delegation' : 'discussion',
+    owner: memberId === 'implementer' ? 'coordinator' : 'user',
+  }))
+  const fixture = await fixtureWindow(state)
+  try {
+    const trigger = fixture.getByRole('button', { name: 'Choose response to stop (2)' })
+    await trigger.press('Enter')
+    await expect(fixture.locator('.stop-targets button')).toHaveCount(2)
+    await fixture.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
+    await trigger.click()
+    await expect(fixture.getByRole('button', { name: 'Stop Reviewer' })).toBeVisible()
+    await captureStep(fixture, '03-stop-targets.png')
+    await fixture.getByRole('button', { name: 'Stop Coordinator' }).click()
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual({
+      type: 'stop-discussion',
+      discussionId,
+      memberId: 'coordinator',
+    })
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('busy Coordinator accepts additional instructions while retaining a separate Stop control', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const source = state.projects[0]!
+  source.team.members = source.team.members.filter((member) => member.id === 'coordinator')
   const discussion = state.discussions[0]!
   discussion.status = 'running'
   discussion.messages = [
@@ -348,7 +621,14 @@ test('busy Coordinator accepts additional instructions while retaining a separat
     })
     await expect(fixture.locator('.conversation')).toContainText('Queued')
     await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('')
-    await expect(fixture.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible()
+    const stop = fixture.getByRole('button', { name: 'Stop response', exact: true })
+    await captureStep(fixture, '04-stop-direct.png')
+    await stop.click()
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual({
+      type: 'stop-discussion',
+      discussionId: discussion.id,
+      memberId: 'coordinator',
+    })
   } finally {
     await fixture.close()
   }
@@ -391,6 +671,47 @@ test('Team tool summaries keep technical IDs in expanded details', async () => {
       'app/add_agent_from_library',
     )
     await captureStep(fixture, '02-team-tool-details-dark.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
+test('peer advice shows a readable action and exposes a busy result in details', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const topic = state.discussions[0]!
+  topic.memberId = 'implementer'
+  topic.title = 'Check the retry policy'
+  topic.messages = []
+  state.activities = [
+    {
+      id: 'peer-help',
+      projectId: topic.projectId,
+      discussionId: topic.id,
+      runId: null,
+      memberId: topic.memberId,
+      kind: 'tool',
+      label: 'app/ask_peer',
+      detail: '',
+      toolArguments: JSON.stringify({ memberId: 'reviewer', question: 'Is retrying safe?' }),
+      toolResult: JSON.stringify({ status: 'busy', memberId: 'reviewer' }),
+      status: 'complete',
+      createdAt: 1,
+    },
+  ]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const request = fixture.locator('.peer-request')
+    await expect(request.locator(':scope > summary')).toContainText('Implementer → Reviewer')
+    await expect(request.locator(':scope > summary')).toContainText('Busy · not queued')
+    await captureStep(fixture, '01-peer-help.png')
+    await request.locator(':scope > summary').click()
+    const row = request.locator('.tool-activity-entry')
+    await expect(row.locator('summary')).toContainText('Ask teammate')
+    await row.locator('summary').click()
+    await expect(row).toContainText('busy')
+    await setAppearance(fixture, 'dark')
+    await captureStep(fixture, '02-peer-busy.png')
   } finally {
     await fixture.close()
   }
@@ -557,6 +878,7 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
     {
       ...state.activities[0]!,
       id: 'other-agent-tool',
+      sequence: 18,
       memberId: 'reviewer',
       label: 'Reviewer inspection',
     },
@@ -579,6 +901,7 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
     'timeline-commentary',
     ...Array.from({ length: 12 }, (_, index) => `timeline-tool-${index}`),
     'timeline-answer',
+    'other-agent-tool',
     'timeline-follow-up',
   ]
   const fixture = await fixtureWindow(state)
@@ -589,8 +912,8 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
         .locator('[data-timeline-id]')
         .evaluateAll((entries) => entries.map((entry) => entry.getAttribute('data-timeline-id')))
     await expect.poll(ids).toEqual(expected)
-    await expect(timeline.locator('.activity-entry')).toHaveCount(12)
-    await expect(timeline).not.toContainText('Reviewer inspection')
+    await expect(timeline.locator('.activity-entry')).toHaveCount(13)
+    await expect(timeline.locator('[data-timeline-id=other-agent-tool]')).toHaveCount(1)
     await expect(timeline).not.toContainText('Unrelated topic tool')
     await expect(timeline).not.toContainText('Unrelated project tool')
     await expect(timeline.locator('time')).toHaveCount(0)
@@ -634,12 +957,9 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
       body: await fixture.screenshot({ path: test.info().outputPath('conversation-timeline.png') }),
       contentType: 'image/png',
     })
-    await fixture.getByRole('tab', { name: 'Reviewer', exact: true }).click()
-    await expect(fixture.locator('[data-timeline-id="other-agent-tool"]')).toBeVisible()
-    await expect(fixture.locator('.conversation .activity-entry')).toHaveCount(1)
-    await expect(fixture.locator('.conversation-empty')).toHaveCount(0)
-    await expect(fixture.getByRole('group', { name: 'Starting prompts' })).toHaveCount(0)
-    await fixture.getByRole('tab', { name: 'Coordinator', exact: true }).click()
+    await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('@rev')
+    await fixture.getByRole('option', { name: /^Reviewer/ }).click()
+    await expect(fixture.locator('.composer-recipient')).toHaveText('@Reviewer')
     await expect.poll(ids).toEqual(expected)
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
   } finally {
