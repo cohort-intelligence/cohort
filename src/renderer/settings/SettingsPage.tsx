@@ -1,5 +1,15 @@
-import { ArrowLeft, Info, KeyRound, Monitor, Puzzle, Users } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  FileText,
+  Info,
+  KeyRound,
+  Monitor,
+  Puzzle,
+  RefreshCw,
+  Users,
+} from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNativeDialog } from '../components/useNativeDialog'
 import type { Project } from '../../shared/contracts'
 import { SURFACE_TRANSPARENCY } from '../../shared/settings'
 import { navigateTabs } from '../components/navigateTabs'
@@ -36,6 +46,52 @@ interface Props {
   backLabel?: string
 }
 
+function SettingsPathDialog({
+  path,
+  label,
+  close,
+}: {
+  path: string
+  label: string
+  close(): void
+}) {
+  const dialog = useNativeDialog()
+  const title = useId()
+  const [status, setStatus] = useState('')
+  async function copy() {
+    try {
+      await window.cohort.copy(path)
+      setStatus('Path copied')
+    } catch {
+      setStatus('Copy failed. Select the path and copy it manually.')
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="modal agent-create-dialog"
+      aria-labelledby={title}
+      onClose={close}
+    >
+      <header className="agent-create-header">
+        <h2 id={title}>{label} path</h2>
+      </header>
+      <div className="agent-create-body">
+        <code className="settings-full-path">{path}</code>
+        <div role="status">{status}</div>
+      </div>
+      <footer className="agent-create-footer">
+        <div className="actions">
+          <button onClick={() => dialog.current?.close()}>Close</button>
+          <button className="primary" onClick={() => void copy()}>
+            Copy path
+          </button>
+        </div>
+      </footer>
+    </dialog>
+  )
+}
+
 export function SettingsPage({
   navigation,
   appearance,
@@ -65,6 +121,9 @@ export function SettingsPage({
   const id = useId()
   const { scope, category } = navigation
   const global = !project || scope === 'global'
+  const path = global ? globalPath : project.settingsPath
+  const label = global ? 'Global settings' : 'Repository settings'
+  const [showPath, setShowPath] = useState(false)
   const aboutTitle = updateAvailable
     ? updateVersion
       ? `About — Update available (v${updateVersion.replace(/^v/i, '')})`
@@ -133,7 +192,33 @@ export function SettingsPage({
             </button>
           )}
         </div>
+        <div className="settings-storage">
+          {path && (
+            <button
+              className="icon-button"
+              title={path}
+              aria-label={`Show ${label} path`}
+              aria-haspopup="dialog"
+              onClick={() => setShowPath(true)}
+            >
+              <FileText size={15} aria-hidden="true" />
+              <code>{path.split(/[\\/]/).at(-1)}</code>
+            </button>
+          )}
+          <button
+            className="icon-button"
+            title={`Reload ${label}`}
+            aria-label={`Reload ${label}`}
+            disabled={busy || reloadPending}
+            onClick={global ? reloadGlobal : reloadRepository}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+          </button>
+        </div>
       </header>
+      {showPath && path && navigation.open && (
+        <SettingsPathDialog path={path} label={label} close={() => setShowPath(false)} />
+      )}
       {errorBanner && <div className="settings-errors">{errorBanner}</div>}
       <div
         id={`${id}-global-panel`}
@@ -220,13 +305,6 @@ export function SettingsPage({
               scrollPositions.current.set(scrollKey, event.currentTarget.scrollTop)
           }}
         >
-          <div className="settings-storage">
-            <span className="muted">Global settings</span>
-            <code>{globalPath ?? 'Application user data'}</code>
-            <button disabled={busy || reloadPending} onClick={reloadGlobal}>
-              Reload Global settings
-            </button>
-          </div>
           {globalError && (
             <p className="error" role="alert">
               {globalError}
@@ -407,15 +485,6 @@ export function SettingsPage({
                 scrollPositions.current.set(scrollKey, event.currentTarget.scrollTop)
             }}
           >
-            <div className="settings-storage">
-              <span className="muted">Repository settings</span>
-              <code>
-                {project.settingsPath ?? 'Repository configuration in application user data'}
-              </code>
-              <button disabled={busy || reloadPending} onClick={reloadRepository}>
-                Reload Repository settings
-              </button>
-            </div>
             {project.settingsError && (
               <p className="error" role="alert">
                 {project.settingsError}
