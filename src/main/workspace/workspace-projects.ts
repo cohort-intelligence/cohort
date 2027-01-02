@@ -266,14 +266,18 @@ export class WorkspaceProjects {
                   'Agent template changed or was deleted. Reload settings before trying again.',
                 )
               if (command.type === COMMAND.deleteAgentTemplate) agentTemplates.splice(index, 1)
-              else
+              else {
+                const { builtinId: _origin, ...template } = command.template
+                const builtinId = agentTemplates[index]?.builtinId
                 agentTemplates[index < 0 ? agentTemplates.length : index] = {
-                  ...command.template,
-                  plugins: command.template.plugins.filter(
+                  ...template,
+                  ...(builtinId && { builtinId }),
+                  plugins: template.plugins.filter(
                     ({ id }) => !settings.removedPlugins?.some((entry) => entry.id === id),
                   ),
                   revision: revision + 1,
                 }
+              }
               return { ...settings, agentTemplates }
             }
             case COMMAND.saveAppearance:

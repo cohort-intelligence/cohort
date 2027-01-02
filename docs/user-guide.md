@@ -207,30 +207,13 @@ Describe your goal in a discussion to the **Coordinator**:
   history. Runtime and tool defaults come from the destination project.
 - **Settings > Global > Agent Library** lets you create, edit, duplicate and
   delete templates. Changes do not update existing teammates.
-  When cohort first creates global settings, it adds editable templates from
-  the [bundled Agent definitions](../resources/agents/builtin/).
+  On first setup or the first upgrade to this version, cohort adds six editable
+  templates if your library is empty. This includes libraries cleared before
+  the upgrade. If you already have templates, cohort leaves them as they are.
   Choose one when adding a teammate or select **Create blank agent**. Templates
   can reference Skills and MCP servers but do not install them or choose a model.
-  Upgrades leave your library alone,
-  even if you edited or deleted every template or never had any.
-
-### Optional frontend demo
-
-In **Settings > Global > Agent Library**, open **Frontend demo**. Review the
-sources and choose either or both capabilities. Select a template for each or
-choose **Library only**, then click **Add selected**. Matching library entries
-are reused. If setup stops partway through, saved items remain available on retry.
-
-- **frontend-design** downloads [Anthropic’s Skill](https://github.com/anthropics/skills/tree/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design)
-  for UI design guidance. Import requires access to public GitHub.
-- **Playwright MCP** saves a local server definition. Install Node.js 20+ with
-  `npx` and Chrome, then use **Start and check** in **Skills & MCP**. Starting
-  the server can download and run `@playwright/mcp@0.0.88` with your OS permissions.
-  The browser uses an isolated profile, not a security sandbox. Use test data.
-
-Create new teammates from the updated templates. Existing teammates and tool
-permissions do not change. Try asking the Team to improve a local web form and
-verify keyboard navigation and validation messages in Chrome.
+  After this one-time setup, restarting or upgrading won’t bring back deleted
+  templates, even if you clear the entire library.
 
 ### Message composer and slash commands
 

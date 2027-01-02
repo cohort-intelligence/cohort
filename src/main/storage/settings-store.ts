@@ -83,8 +83,14 @@ export class SettingsStore {
   initializeGlobal(): Promise<GlobalSettings> {
     return this.serialize(this.globalPath, async () => {
       const saved = await this.read(this.globalPath, storedGlobalSettingsSchema)
-      if (saved) return saved
-      const settings = { ...defaultGlobalSettings(), agentTemplates: await starterAgentTemplates() }
+      if (saved?.agentLibraryInitialized) return saved
+      const settings: GlobalSettings = {
+        ...(saved ?? defaultGlobalSettings()),
+        agentLibraryInitialized: true,
+        agentTemplates: saved?.agentTemplates.length
+          ? saved.agentTemplates
+          : await starterAgentTemplates(),
+      }
       await this.write(this.globalPath, globalSettingsSchema, settings)
       return settings
     })
