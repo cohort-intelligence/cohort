@@ -25,6 +25,7 @@ async function controller(directory?: string) {
 describe('Settings through WorkspaceController', () => {
   it('persists Agent templates without a project and rejects stale saves and deletes', async () => {
     const { instance, directory } = await controller()
+    const starters = instance.snapshot().settings!.global.agentTemplates
     const reference = { id: 'issues', name: 'Issues', type: 'mcp' as const }
     const plugin = mcpPluginSchema.parse({
       ...reference,
@@ -42,11 +43,14 @@ describe('Settings through WorkspaceController', () => {
       plugins: [reference],
     }
     const created = await instance.command({ type: 'save-agent-template', template })
-    expect(created.settings!.global.agentTemplates).toEqual([{ ...template, revision: 1 }])
+    expect(created.settings!.global.agentTemplates).toEqual([
+      ...starters,
+      { ...template, revision: 1 },
+    ])
     await instance.command({ type: 'remove-library-plugin', id: reference.id })
     await instance.shutdown()
     const restored = (await controller(directory)).instance
-    const first = restored.snapshot().settings!.global.agentTemplates[0]!
+    const first = restored.snapshot().settings!.global.agentTemplates.at(-1)!
     expect(first).toEqual({ ...template, plugins: [], revision: 2 })
     const save = (template: AgentTemplate) =>
       restored.command({ type: 'save-agent-template', template })
@@ -57,13 +61,14 @@ describe('Settings through WorkspaceController', () => {
     await expect(save(first)).rejects.toThrow(/template changed/)
     await expect(remove(1)).rejects.toThrow(/template changed/)
     expect(restored.snapshot().settings!.global.agentTemplates).toEqual([
+      ...starters,
       { ...edited, revision: 3 },
     ])
     await remove(3)
     await expect(save(edited)).rejects.toThrow(/template changed/)
     expect(
       (await restored.command({ type: 'reload-settings' })).settings!.global.agentTemplates,
-    ).toEqual([])
+    ).toEqual(starters)
   })
 
   it('persists application settings and project Teams independently across restarts', async () => {

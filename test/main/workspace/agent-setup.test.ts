@@ -198,7 +198,7 @@ describe('UI quick Agent creation', () => {
       f.controller.command({ type: 'create-agent', projectId: f.projectId, agent }),
     ).rejects.toThrow(/already exists/)
     const saved = f.controller.team(f.projectId)
-    for (let count = saved.members.length; count < 8; count++)
+    for (let count = saved.members.length; count < 20; count++)
       await f.controller.command({
         type: 'create-agent',
         projectId: f.projectId,
@@ -206,8 +206,8 @@ describe('UI quick Agent creation', () => {
       })
     await expect(
       f.controller.command({ type: 'create-agent', projectId: f.projectId, agent: userAgent() }),
-    ).rejects.toThrow(/at most 8/)
-    expect(f.controller.team(f.projectId).members).toHaveLength(8)
+    ).rejects.toThrow(/at most 20/)
+    expect(f.controller.team(f.projectId).members).toHaveLength(20)
   })
 
   it('retains the saved Team on disk failure and rejects stale creation plans, allowing an explicit retry', async () => {
@@ -680,6 +680,7 @@ describe('Coordinator Agent capability setup', () => {
     async (outcome) => {
       const f = await libraryFixture()
       const original = f.controller.team(f.projectId)
+      const templates = f.controller.snapshot().settings!.global.agentTemplates
       if (outcome === 'mode-write-failed')
         vi.spyOn(ToolGrantStore.prototype, 'setMode').mockRejectedValueOnce(
           new Error('Mode write refused'),
@@ -716,7 +717,7 @@ describe('Coordinator Agent capability setup', () => {
         })
       await idle(f.controller)
       expect(f.controller.team(f.projectId)).toEqual(original)
-      expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual([])
+      expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual(templates)
       expect((await new SettingsStore(f.directory).repository(f.projectId)).team).toEqual(original)
       expect(f.controller.snapshot().approvals).toEqual([])
       expect(
@@ -967,6 +968,7 @@ describe('Coordinator Agent capability setup', () => {
 
   it('retains failed writes as failures and can retry without a half-created member', async () => {
     const f = await fixture(false)
+    const templates = f.controller.snapshot().settings!.global.agentTemplates
     const save = vi
       .spyOn(SettingsStore.prototype, 'saveRepository')
       .mockRejectedValueOnce(new Error('Repository write refused'))
@@ -997,7 +999,7 @@ describe('Coordinator Agent capability setup', () => {
       content: 'Create an analyst.',
     })
     await idle(f.controller)
-    expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual([])
+    expect(f.controller.snapshot().settings!.global.agentTemplates).toEqual(templates)
     expect(save).toHaveBeenCalledTimes(2)
     const team = f.controller.team(f.projectId)
     const member = team.members[1]!

@@ -20,7 +20,7 @@ members:
       review with propose_agent_template. The user must save it explicitly.
       Update an idle teammate with update_agent, or
       remove requested idle teammates with remove_agent without replacing the
-      whole Team. The team has at most eight agents including you; do not fill
+      whole Team. The team has at most 20 agents including you; do not fill
       all slots automatically. Use team_meeting to discuss approaches and
       call_agent to delegate actual work or focused independent review in the
       selected workspace. Continue after member results, resolve blockers, and

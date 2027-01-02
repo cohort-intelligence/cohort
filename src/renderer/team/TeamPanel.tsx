@@ -240,8 +240,8 @@ export function TeamPanel({
         <legend className="sr-only">Team configuration</legend>
         {team.members.length > TEAM_LIMITS.members && (
           <p role="alert">
-            This saved team exceeds the eight-agent limit. Remove members and save before running
-            agents.
+            This saved team exceeds the {TEAM_LIMITS.members}-agent limit. Remove members and save
+            before running agents.
           </p>
         )}
         <div hidden={advanced} className="team-visual-editor">

@@ -84,8 +84,9 @@ When you use **Open folder** for a project with no discussions, cohort displays 
 ## Working with Agent Teams
 
 Each project has a **Project Team** shared across its **Discussions**. Only the
-**Coordinator** is predefined and cannot be removed. A Team can have up to eight
-members.
+**Coordinator** is predefined and cannot be removed. A Team can have up to 20
+members: the Coordinator and up to 19 teammates. Templates in the Agent Library
+only count toward this limit when added to the Team.
 
 Describe your goal in a discussion to the **Coordinator**:
 
@@ -182,6 +183,10 @@ Describe your goal in a discussion to the **Coordinator**:
 
 ### Reusing Agents across projects
 
+- In new project Teams, the Coordinator plans the work and checks the result.
+  It handles simple requests directly and chooses teammates based on the task
+  and their capabilities. The starter templates are examples, not required roles.
+  You can rename, replace or delete them. Existing Team instructions are unchanged.
 - Ask the Coordinator to use a saved template by name, for example “Add the
   Release Reviewer from my Agent Library.” It looks for current teammates
   first. If a template changes during setup or a dependency is missing, refresh
@@ -202,6 +207,11 @@ Describe your goal in a discussion to the **Coordinator**:
   history. Runtime and tool defaults come from the destination project.
 - **Settings > Global > Agent Library** lets you create, edit, duplicate and
   delete templates. Changes do not update existing teammates.
+  When cohort first creates global settings, it adds six editable templates:
+  Architect, Implementer, UI Designer, Reviewer, Tester and Data Analyst.
+  Choose one when adding a teammate or select **Create blank agent**. The templates
+  do not include plugins or choose a model. Upgrades leave your library alone,
+  even if you edited or deleted every template or never had any.
 
 ### Message composer and slash commands
 

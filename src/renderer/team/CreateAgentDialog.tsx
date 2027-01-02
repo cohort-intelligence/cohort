@@ -226,7 +226,8 @@ export function CreateAgentDialog({
             )}
             {(blocked || limitReached) && (
               <p className="warning" role="alert">
-                {blocked ?? 'A Team can contain at most 8 Agents, including its Coordinator.'}
+                {blocked ??
+                  `A Team can contain at most ${TEAM_LIMITS.members} Agents, including its Coordinator.`}
               </p>
             )}
           </div>

@@ -125,9 +125,9 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
       .getByRole('button', { name: 'New discussion', exact: true })
       .click()
     const snapshot = () => page.evaluate(() => window.cohort.bootstrap())
-    const discussionId = (await snapshot()).discussions.find(
-      (item) => item.projectId === projectId,
-    )!.id
+    const initial = await snapshot()
+    const starters = initial.settings!.global.agentTemplates
+    const discussionId = initial.discussions.find((item) => item.projectId === projectId)!.id
     await page.evaluate(
       (discussionId) =>
         window.cohort.command({
@@ -171,7 +171,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     await expect(page.getByRole('button', { name: 'Project Team (2)' })).toBeVisible()
     const beforeOpen = await snapshot()
     expect(beforeOpen.approvals).toEqual([])
-    expect(beforeOpen.settings!.global.agentTemplates).toEqual([])
+    expect(beforeOpen.settings!.global.agentTemplates).toEqual(starters)
     expect(beforeOpen.executions.map(({ memberId }) => memberId)).toEqual(['coordinator'])
     await capture('01-agent-created-dark.png')
 
@@ -261,13 +261,13 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     const preview = page.getByRole('dialog', { name: 'Save to Agent Library' })
     await expect(preview.getByLabel('Instructions (required)')).toHaveValue(reviewer.prompt)
     await preview.getByRole('button', { name: 'Cancel' }).click()
-    expect((await snapshot()).settings!.global.agentTemplates).toEqual([])
+    expect((await snapshot()).settings!.global.agentTemplates).toEqual(starters)
     await review.click()
     await preview.getByLabel('When to use').fill('Check changes before merging.')
     await capture('05-template-preview.png')
     await preview.getByRole('button', { name: 'Save template' }).click()
     await expect(preview).toBeHidden()
-    const saved = (await snapshot()).settings!.global.agentTemplates[0]!
+    const saved = (await snapshot()).settings!.global.agentTemplates.at(-1)!
     expect(saved).toMatchObject({ ...reviewer, description: 'Check changes before merging.' })
     await page.evaluate(
       ({ project, reviewerId }) =>

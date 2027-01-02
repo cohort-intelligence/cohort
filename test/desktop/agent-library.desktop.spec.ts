@@ -8,7 +8,7 @@ import {
   page,
   setupWorkspaceSuite,
 } from '../support/workspace-fixture'
-import { openAgentCreation, setAppearance } from '../support/settings'
+import { openAgentPicker, setAppearance } from '../support/settings'
 import { mcpPluginSchema } from '../../src/shared/plugin-library'
 
 setupWorkspaceSuite()
@@ -35,7 +35,15 @@ test('a saved teammate becomes an independent copy in a second project', async (
   )
   await page.reload()
   await setAppearance(page, 'light')
-  await openAgentCreation(page)
+  const starters = (await page.evaluate(() => window.cohort.bootstrap())).settings!.global
+    .agentTemplates
+  await openAgentPicker(page)
+  await capture('00-starters')
+  await dialog.getByRole('searchbox').fill('Reviewer')
+  await button('Use template').click()
+  await expect(dialog.getByLabel('Instructions (required)')).toHaveValue(
+    starters.find((template) => template.name === 'Reviewer')!.prompt,
+  )
   await dialog.getByLabel('Name (required)').fill('Code Reviewer')
   await dialog.getByRole('checkbox', { name: 'Use Documentation' }).check()
   await dialog
@@ -55,7 +63,7 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await expect(dialog).toBeHidden()
   const before = await page.evaluate(() => window.cohort.bootstrap())
   const original = before.projects[0]!
-  const template = before.settings!.global.agentTemplates[0]!
+  const template = before.settings!.global.agentTemplates.at(-1)!
   expect(template.name).toBe('Code Reviewer')
   await page.evaluate(
     (template) =>
@@ -80,13 +88,14 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await page.reload()
   await setAppearance(page, 'dark')
   await page.setViewportSize({ width: 960, height: 720 })
-  await openAgentCreation(page)
+  await openAgentPicker(page)
   await expect(dialog).toContainText('Issue tracker: Missing from global library')
   await capture('03-pick')
   await button('Manage library').click()
   await expect(button('New template')).toBeVisible()
   await capture('04-manage')
-  await button('Edit').click()
+  const custom = page.locator('.template-row').filter({ hasText: 'Code Reviewer' })
+  await custom.getByRole('button', { name: 'Edit' }).click()
   await expect(dialog.getByLabel('When to use')).toHaveValue(template.description)
   await capture('05-edit')
   await dialog.getByRole('searchbox').fill('Documentation')
@@ -101,7 +110,7 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await button('Save template').click()
   await expect(dialog).toBeHidden()
   await page.locator('.settings-back').click()
-  await openAgentCreation(page)
+  await openAgentPicker(page)
   await dialog.getByRole('searchbox').fill('pull request')
   await button('Skip unavailable and continue').click()
   await expect(dialog.getByLabel('Instructions (required)')).toHaveValue(template.prompt)
@@ -112,18 +121,18 @@ test('a saved teammate becomes an independent copy in a second project', async (
   await expect(source).toBeVisible()
   await page.keyboard.press('Escape')
   await capture('07-created')
-  await openAgentCreation(page)
+  await openAgentPicker(page)
   await button('Manage library').click()
-  await button('Duplicate').click()
+  await custom.getByRole('button', { name: 'Duplicate' }).click()
   await expect(dialog.getByLabel('Name (required)')).toHaveValue('Code Reviewer copy')
   await dialog.press('Escape')
   await expect(dialog).toBeHidden()
-  await button('Delete').click()
+  await custom.getByRole('button', { name: 'Delete' }).click()
   await capture('08-delete')
   await button('Delete template').click()
-  await expect(button('Delete')).toBeHidden()
+  await expect(custom).toBeHidden()
   const after = await page.evaluate(() => window.cohort.bootstrap())
-  expect(after.settings!.global.agentTemplates).toEqual([])
+  expect(after.settings!.global.agentTemplates).toEqual(starters)
   expect(after.projects.find((item) => item.id === original.id)?.team).toEqual(original.team)
   const copy = after.projects.find((item) => item.id !== original.id)!.team.members.at(-1)!
   expect(copy).toMatchObject({

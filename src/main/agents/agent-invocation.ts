@@ -8,6 +8,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import {
   errorMessage,
+  MAX_TEAM_MEMBERS,
   type AgentRun,
   type CodeState,
   type Discussion,
@@ -371,7 +372,7 @@ export class AgentInvocation {
           'Reuse existing teammates first. Search list_agent_capabilities for Agent Library templates. Use add_agent_from_library with templateId and revision for existing templates. If none fit, use create_agent for project-only teammates. Neither writes to the library. Only if the user asks to save a teammate, call propose_agent_template with its memberId to offer an editable preview; the user must save it. Use update_agent to change a requested idle teammate and remove_agent to remove requested idle teammates. ' +
           'When asked to import Skills or connect HTTPS MCP services, use propose_plugin_setup. Group a Skill collection by source and multiple services by target, using separate Skill and MCP cards. It only creates a review card; never say resources were added or ask for a secret in chat. ' +
           'These tools add one Agent or a batch of Agents (pass agents together when creating multiple teammates so setup is confirmed once), not a complete Team replacement. Use returned Provider references and catalogue model IDs; assigning a Provider or capabilities beyond the Coordinator asks the user and does not grant Tool execution permissions. Report readiness separately from saved configuration. ' +
-          'Use call_agent for execution or focused review and team_meeting for discussion. Continue after their results and give the user a final outcome grounded in evidence. Do not fill all eight slots automatically.'
+          `Use call_agent for execution or focused review and team_meeting for discussion. Continue after their results and give the user a final outcome grounded in evidence. The current Team limit is ${MAX_TEAM_MEMBERS} Agents including you. Do not fill all slots automatically.`
       : ''
   }
 

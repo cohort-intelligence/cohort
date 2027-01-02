@@ -19,7 +19,8 @@ describe('YAML Settings persistence', () => {
     const data = join(directory, 'application')
     await mkdir(root)
     const store = new SettingsStore(data)
-    expect(await store.initializeGlobal()).toEqual({
+    const settings = await store.initializeGlobal()
+    expect(settings).toEqual({
       version: 1,
       appearance: 'system',
       reduceTransparency: false,
@@ -28,8 +29,22 @@ describe('YAML Settings persistence', () => {
       terminalFontFamily: null,
       providers: [],
       plugins: [],
-      agentTemplates: [],
+      agentTemplates: expect.any(Array),
     })
+    expect(settings.agentTemplates.map((template) => template.name)).toEqual([
+      'Architect',
+      'Implementer',
+      'UI Designer',
+      'Reviewer',
+      'Tester',
+      'Data Analyst',
+    ])
+    for (const template of settings.agentTemplates) {
+      expect(template.plugins).toEqual([])
+      expect(template.description.trim()).not.toBe('')
+      expect(template.prompt.trim()).not.toBe('')
+    }
+    expect(await new SettingsStore(data).initializeGlobal()).toEqual(settings)
     expect(await store.repository('repository')).toEqual({ version: 1, team: defaultTeam() })
     expect(store.globalPath).toBe(join(data, SETTINGS_FILENAME))
     const teamPath = join(data, 'repositories', 'repository', 'team.yaml')
@@ -37,6 +52,23 @@ describe('YAML Settings persistence', () => {
     expect(parse(await readFile(store.globalPath, 'utf8')).appearance).toBe('system')
     expect(parse(await readFile(teamPath, 'utf8')).team).toEqual(defaultTeam())
     expect(await readdir(root)).toEqual([])
+  })
+
+  it('never seeds existing settings or restores edited or deleted starter templates', async () => {
+    const directory = await temporaryDirectory()
+    const store = new SettingsStore(directory)
+    const { agentTemplates } = await store.initializeGlobal()
+    const edited = { ...agentTemplates[0]!, prompt: 'My custom instructions.', revision: 2 }
+    for (const library of [[edited], []]) {
+      await store.updateGlobal((settings) => ({ ...settings, agentTemplates: library }))
+      expect((await new SettingsStore(directory).initializeGlobal()).agentTemplates).toEqual(
+        library,
+      )
+    }
+    const legacy = 'version: 1\nappearance: dark\n'
+    await writeFile(store.globalPath, legacy)
+    expect((await store.initializeGlobal()).agentTemplates).toEqual([])
+    expect(await readFile(store.globalPath, 'utf8')).toBe(legacy)
   })
 
   it('serializes global updates without losing Providers or appearance preferences', async () => {
