@@ -9,6 +9,14 @@ export async function openRoster(page: Page) {
 }
 
 export async function openAgentCreation(page: Page): Promise<void> {
+  await openAgentPicker(page)
+  const blank = page.getByRole('button', { name: 'Create blank agent', exact: true })
+  const editor = page.getByRole('dialog', { name: 'New Agent', exact: true })
+  await expect(blank.or(editor)).toBeVisible()
+  if (await blank.isVisible()) await blank.click()
+}
+
+export async function openAgentPicker(page: Page): Promise<void> {
   const roster = await openRoster(page)
   await roster.getByRole('button', { name: 'Add team member', exact: true }).click()
 }

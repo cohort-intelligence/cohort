@@ -95,7 +95,7 @@ export const teamSchema = z
       )
       .min(1)
       .max(MAX_TEAM_MEMBERS, {
-        message: 'A team can contain at most 8 agents, including its coordinator.',
+        message: `A team can contain at most ${MAX_TEAM_MEMBERS} agents, including its coordinator.`,
       }),
     plugins: z.array(pluginSchema),
     tools: toolSettingsSchema.optional(),

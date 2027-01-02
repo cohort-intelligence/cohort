@@ -54,7 +54,7 @@ describe('Coordinator-led teams', () => {
     )
   })
 
-  it('enforces eight total members and exactly one coordinator', () => {
+  it('allows 20 total members including exactly one coordinator', () => {
     const team = defaultTeam()
     for (let index = 1; index < MAX_TEAM_MEMBERS; index++) {
       team.members.push({
@@ -65,13 +65,13 @@ describe('Coordinator-led teams', () => {
         plugins: [],
       })
     }
-    expect(teamSchema.parse(team).members).toHaveLength(8)
+    expect(teamSchema.parse(team).members).toHaveLength(20)
     expect(() =>
       teamSchema.parse({
         ...team,
-        members: [...team.members, { ...team.members[1]!, id: 'ninth' }],
+        members: [...team.members, { ...team.members[1]!, id: 'overflow' }],
       }),
-    ).toThrow(/at most 8/)
+    ).toThrow(/at most 20/)
     expect(() => teamSchema.parse({ ...team, members: team.members.slice(1) })).toThrow(
       /exactly one coordinator/,
     )
@@ -114,7 +114,7 @@ describe('Coordinator-led teams', () => {
 
   it('rejects oversized teams in both configuration and persisted projects', () => {
     const team = defaultTeam()
-    for (let index = 1; index < 12; index++) {
+    for (let index = 1; index <= MAX_TEAM_MEMBERS; index++) {
       team.members.push({
         id: `specialist-${index}`,
         name: `Specialist ${index}`,
@@ -123,10 +123,10 @@ describe('Coordinator-led teams', () => {
         plugins: [],
       })
     }
-    expect(() => projectSchema.shape.team.parse(team)).toThrow(/at most 8/)
-    expect(() => teamSchema.parse(team)).toThrow(/at most 8/)
+    expect(() => projectSchema.shape.team.parse(team)).toThrow(/at most 20/)
+    expect(() => teamSchema.parse(team)).toThrow(/at most 20/)
     expect(() => commandSchema.parse({ type: 'save-team', projectId: 'project', team })).toThrow(
-      /at most 8/,
+      /at most 20/,
     )
   })
 

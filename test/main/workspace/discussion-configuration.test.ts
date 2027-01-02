@@ -129,10 +129,10 @@ describe('WorkspaceController discussions and configuration', () => {
       expect(f.controller.snapshot().discussions[0]!.error).toMatch(/Stopped/)
     })
 
-    it('refuses Coordinator replacement and a ninth member while preserving valid additions', async () => {
+    it('refuses Coordinator replacement and a 21st member while preserving valid additions', async () => {
       const f = await fixture(false)
       const helpers = await Promise.all(
-        Array.from({ length: 7 }, (_, index) =>
+        Array.from({ length: 19 }, (_, index) =>
           saveTemplate(f.controller, `Helper ${index}`, 'Investigate a focused question.'),
         ),
       )
@@ -144,17 +144,16 @@ describe('WorkspaceController discussions and configuration', () => {
             changes: { prompt: 'Replace coordinator instructions.' },
           }),
         ).rejects.toThrow(/cannot replace its own/)
-        for (let index = 0; index < 7; index++)
-          await invoke(tools, 'add_agent_from_library', {
-            reason: 'Add a focused teammate.',
-            agent: helpers[index],
-          })
+        await invoke(tools, 'add_agent_from_library', {
+          reason: 'Add the remaining teammates in one batch.',
+          agents: helpers,
+        })
         await expect(
           invoke(tools, 'create_agent', {
-            reason: 'Nine agents.',
-            agent: { name: 'Ninth', prompt: 'Investigate a focused question.' },
+            reason: 'Exceed the team limit.',
+            agent: { name: 'Extra', prompt: 'Investigate a focused question.' },
           }),
-        ).rejects.toThrow(/at most 8/)
+        ).rejects.toThrow(/at most 20/)
         callbacks.event({
           type: 'message',
           id: 'result',
@@ -164,7 +163,7 @@ describe('WorkspaceController discussions and configuration', () => {
       await f.controller.command({ type: 'send', discussionId: f.discussionId, content: 'Plan.' })
       await idle(f.controller)
       expect(f.controller.snapshot().approvals).toEqual([])
-      expect(f.controller.team(f.projectId).members).toHaveLength(8)
+      expect(f.controller.team(f.projectId).members).toHaveLength(20)
       expect(f.controller.team(f.projectId).members[0]!.prompt).toBe(
         defaultTeam().members[0]!.prompt,
       )

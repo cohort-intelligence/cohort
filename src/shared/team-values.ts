@@ -12,7 +12,7 @@ export const PLUGIN_TYPE = { skill: 'skill', mcp: 'mcp' } as const
 export const MCP_TRANSPORT = { stdio: 'stdio', http: 'http' } as const
 
 export const TEAM_LIMITS = {
-  members: 8,
+  members: 20,
   memberName: 80,
   pluginName: 80,
   prompt: 16_000,
