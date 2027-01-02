@@ -39,11 +39,13 @@ test('a saved teammate becomes an independent copy in a second project', async (
     .agentTemplates
   await openAgentPicker(page)
   await capture('00-starters')
-  await dialog.getByRole('searchbox').fill('Reviewer')
-  await button('Use template').click()
-  await expect(dialog.getByLabel('Instructions (required)')).toHaveValue(
-    starters.find((template) => template.name === 'Reviewer')!.prompt,
-  )
+  const starter = starters.find((template) => !template.plugins.length)!
+  await dialog
+    .locator('.template-row')
+    .filter({ has: page.getByText(starter.name, { exact: true }) })
+    .getByRole('button', { name: 'Use template' })
+    .click()
+  await expect(dialog.getByLabel('Instructions (required)')).toHaveValue(starter.prompt)
   await dialog.getByLabel('Name (required)').fill('Code Reviewer')
   await dialog.getByRole('checkbox', { name: 'Use Documentation' }).check()
   await dialog

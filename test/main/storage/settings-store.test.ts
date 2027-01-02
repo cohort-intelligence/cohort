@@ -9,6 +9,7 @@ import { personalTeam } from '../../../src/shared/personal'
 import { storedTeamSchema } from '../../../src/main/storage/team-migration'
 import { SETTINGS_FILENAME } from '../../../src/shared/brand'
 import { SettingsStore, settingsHash } from '../../../src/main/storage/settings-store'
+import { starterAgentTemplates } from '../../../src/main/starter-agent-templates'
 import { StoragePaths, toolProjectId, toolSessionId } from '../../../src/main/storage/paths'
 import { inspectProject } from '../../../src/main/projects/project-files'
 
@@ -31,18 +32,23 @@ describe('YAML Settings persistence', () => {
       plugins: [],
       agentTemplates: expect.any(Array),
     })
-    expect(settings.agentTemplates.map((template) => template.name)).toEqual([
-      'Architect',
-      'Implementer',
-      'UI Designer',
-      'Reviewer',
-      'Tester',
-      'Data Analyst',
-    ])
-    for (const template of settings.agentTemplates) {
-      expect(template.plugins).toEqual([])
-      expect(template.description.trim()).not.toBe('')
-      expect(template.prompt.trim()).not.toBe('')
+    const builtin = join('resources', 'agents', 'builtin')
+    const files = (await readdir(builtin)).filter((file) => file.endsWith('.yaml')).sort()
+    expect(files.length).toBeGreaterThan(0)
+    expect(settings.agentTemplates).toHaveLength(files.length)
+    for (const [index, file] of files.entries()) {
+      const {
+        name,
+        instructions,
+        description = '',
+        plugins = [],
+      } = parse(await readFile(join(builtin, file), 'utf8'))
+      expect(settings.agentTemplates[index]).toMatchObject({
+        name,
+        prompt: instructions.trim(),
+        description,
+        plugins,
+      })
     }
     expect(await new SettingsStore(data).initializeGlobal()).toEqual(settings)
     expect(await store.repository('repository')).toEqual({ version: 1, team: defaultTeam() })
@@ -52,6 +58,57 @@ describe('YAML Settings persistence', () => {
     expect(parse(await readFile(store.globalPath, 'utf8')).appearance).toBe('system')
     expect(parse(await readFile(teamPath, 'utf8')).team).toEqual(defaultTeam())
     expect(await readdir(root)).toEqual([])
+  })
+
+  it('loads standalone and plugin-backed YAML templates in filename order', async () => {
+    const directory = await temporaryDirectory()
+    const plugins = [
+      { type: 'skill', id: 'checks', name: 'Release checks' },
+      { type: 'mcp', id: 'issues', name: 'Issue tracker' },
+    ]
+    await writeFile(
+      join(directory, 'release-checks.yaml'),
+      stringify({ name: 'Checks', instructions: 'Inspect.\nReport.', plugins }),
+    )
+    await writeFile(join(directory, 'notes.yaml'), 'name: Notes\ninstructions: Summarize.')
+    expect(await starterAgentTemplates(directory)).toMatchObject([
+      { name: 'Notes', prompt: 'Summarize.', description: '', plugins: [] },
+      { name: 'Checks', prompt: 'Inspect.\nReport.', plugins },
+    ])
+  })
+
+  it('rejects untyped references and IDs shared by a Skill and an MCP server', async () => {
+    const directory = await temporaryDirectory()
+    const file = join(directory, 'reviewer.yaml')
+    const reference = { id: 'checks', name: 'Checks' }
+    for (const plugins of [
+      [reference],
+      [
+        { ...reference, type: 'skill' },
+        { ...reference, type: 'mcp' },
+      ],
+    ]) {
+      await writeFile(file, stringify({ name: 'Reviewer', instructions: 'Review.', plugins }))
+      await expect(starterAgentTemplates(directory)).rejects.toThrow(/reviewer\.yaml[\s\S]*plugins/)
+    }
+  })
+
+  it('identifies the offending YAML file for invalid or executable plugin definitions', async () => {
+    const directory = await temporaryDirectory()
+    const file = join(directory, 'invalid.yaml')
+    await writeFile(file, 'name: Wrong\ninstructions: ""')
+    await expect(starterAgentTemplates(directory)).rejects.toThrow(
+      /invalid\.yaml[\s\S]*instructions/,
+    )
+    await writeFile(
+      file,
+      stringify({
+        name: 'Wrong',
+        instructions: 'Check.',
+        plugins: [{ type: 'mcp', id: 'issues', name: 'Issues', command: 'example' }],
+      }),
+    )
+    await expect(starterAgentTemplates(directory)).rejects.toThrow(/invalid\.yaml[\s\S]*command/)
   })
 
   it('never seeds existing settings or restores edited or deleted starter templates', async () => {

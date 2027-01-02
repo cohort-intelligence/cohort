@@ -655,6 +655,42 @@ To add Pi or another source:
    [plugin tests](../test/main/plugins/tool-import.test.ts). Basic new sources need
    no new Settings screens, IPC variants or execution harness.
 
+## Starter Agent templates
+
+Add one `.yaml` file per built-in Agent to [resources/agents/builtin](../resources/agents/builtin/).
+Use lowercase names with hyphens and no numeric prefix, such as `data-analyst.yaml`.
+The [loader](../src/main/starter-agent-templates.ts) reads these files in filename
+order only when initializing missing global settings. No registration or changes
+to the Coordinator are needed.
+
+```yaml
+name: Release Reviewer
+description: Review release notes against the changes being shipped.
+instructions: |-
+  Compare the release notes with the changes in scope.
+  Flag missing user-visible changes and cite the supporting evidence.
+plugins:
+  - type: skill
+    id: release-checks
+    name: Release checks
+  - type: mcp
+    id: issues
+    name: Issue tracker
+```
+
+`name` and `instructions` are required. `description` is the optional “When to
+use” text. Omit `plugins` or set it to `[]` for a standalone template.
+
+Keep Skills and MCP servers in one `plugins` list. Each entry requires `type`
+(`skill` or `mcp`), `id` and `name`. IDs must be unique across both types in a
+single template. Use IDs from the target library, not the example IDs above.
+An MCP reference selects a server, not an individual tool. References never
+install capabilities or grant permissions. Do not include commands or credentials.
+See [Reviewer](../resources/agents/builtin/reviewer.yaml) for a commented example. Missing
+references follow the existing [template selection workflow](./user-guide.md#reusing-agents-across-projects).
+The loader generates IDs and initial revisions. Editing bundled YAML never
+changes a saved library. Test changes with isolated fresh application data.
+
 ## Shared helpers and coding conventions
 
 Reuse these shared boundaries instead of introducing parallel helpers or
