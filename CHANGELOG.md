@@ -12,6 +12,8 @@ and this project adheres to
 
 ### Added
 
+- Choose the optional Frontend demo in Agent Library to add frontend-design
+  and Playwright MCP to selected templates or just the global library.
 - Project Teams now support up to 20 Agents, including the Coordinator.
 - Start with six editable Agent Library templates on first setup. Upgrades leave
   existing libraries untouched. New project Coordinators plan and delegate work

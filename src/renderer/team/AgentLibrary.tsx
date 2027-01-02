@@ -14,6 +14,7 @@ import { useNativeDialog } from '../components/useNativeDialog'
 import { useAsyncAction } from '../components/useAsyncAction'
 import { samePluginDefinition } from '../plugins/plugin-import-target'
 import { CapabilityPicker } from './AgentCapabilityPicker'
+import { FrontendDemoDialog } from './FrontendDemoDialog'
 import './agent-library.css'
 
 interface LibraryProps {
@@ -122,15 +123,20 @@ function TemplateList({
 }
 
 export function AgentLibrary(props: LibraryProps) {
+  const [demo, setDemo] = useState(false)
   const [editing, setEditing] = useState<{ template: AgentTemplate; remove?: boolean }>()
   return (
     <section aria-label="Agent Library">
       <div className="template-row">
         <h2>Agent Library</h2>
-        <button onClick={() => setEditing({ template: blankTemplate() })}>
-          <Plus size={14} /> New template
-        </button>
+        <div className="actions">
+          <button onClick={() => setDemo(true)}>Frontend demo</button>
+          <button onClick={() => setEditing({ template: blankTemplate() })}>
+            <Plus size={14} /> New template
+          </button>
+        </div>
       </div>
+      {demo && <FrontendDemoDialog {...props} close={() => setDemo(false)} />}
       <p className="muted">
         Templates create independent teammates. Changes here won’t affect existing Agents.
       </p>

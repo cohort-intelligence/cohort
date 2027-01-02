@@ -214,6 +214,24 @@ Describe your goal in a discussion to the **Coordinator**:
   Upgrades leave your library alone,
   even if you edited or deleted every template or never had any.
 
+### Optional frontend demo
+
+In **Settings > Global > Agent Library**, open **Frontend demo**. Review the
+sources and choose either or both capabilities. Select a template for each or
+choose **Library only**, then click **Add selected**. Matching library entries
+are reused. If setup stops partway through, saved items remain available on retry.
+
+- **frontend-design** downloads [Anthropic’s Skill](https://github.com/anthropics/skills/tree/41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f/skills/frontend-design)
+  for UI design guidance. Import requires access to public GitHub.
+- **Playwright MCP** saves a local server definition. Install Node.js 20+ with
+  `npx` and Chrome, then use **Start and check** in **Skills & MCP**. Starting
+  the server can download and run `@playwright/mcp@0.0.88` with your OS permissions.
+  The browser uses an isolated profile, not a security sandbox. Use test data.
+
+Create new teammates from the updated templates. Existing teammates and tool
+permissions do not change. Try asking the Team to improve a local web form and
+verify keyboard navigation and validation messages in Chrome.
+
 ### Message composer and slash commands
 
 - The message box starts taller when the conversation has enough space and
