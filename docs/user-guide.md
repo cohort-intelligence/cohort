@@ -150,9 +150,7 @@ Describe your goal in a discussion to the **Coordinator**:
   discussion in the sidebar restores the main timeline and reading position.
   If a member fails and the Coordinator provides automatic recovery advice,
   the answer appears in the main timeline. Internal consultations stay separate.
-  Unread activity in another view stays unread. The square beside **Send** stops
-  a single response and names the member if it differs from the recipient.
-  When several members respond, click the response count to choose whom to stop.
+  Unread activity in another view stays unread.
   **View running discussion** opens the discussion without addressing the running
   Agent. In the current discussion, your recipient, draft and reply quote stay unchanged.
 - Click the **Project Team** initials or a message author to inspect a member.
@@ -207,8 +205,12 @@ Describe your goal in a discussion to the **Coordinator**:
   Longer drafts scroll inside the box. Shortening or clearing the draft shrinks it.
 - Press **Enter** or click **Send** to submit. While the Agent is busy, new
   instructions queue until the next conversation boundary (**Sending…** →
-  **Queued**). **Stop response** cancels the active run and its children
-  without rolling back completed edits.
+  **Queued**).
+- In Instant discussions and single-Agent Teams, **Stop response** stops the
+  response immediately. In a multi-Agent Team, open **Stop** beside **Send**
+  and choose a responding Agent, even if only one is replying. **To** controls
+  the next message, not which response stops. Stopping a response cancels its
+  child runs without rolling back completed edits.
 - Click the model indicator in the composer to open the anchored Agent popover
   (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
   selections in this popover save immediately for the active Agent.

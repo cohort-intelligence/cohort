@@ -90,7 +90,8 @@ function ConversationComposer({
   connectProvider,
 }: Props) {
   const personal = isPersonal(project)
-  const showRecipient = !personal && (project.team.members.length > 1 || !member)
+  const multiAgent = !personal && project.team.members.length > 1
+  const showRecipient = multiAgent || (!personal && !member)
   const recipients = useRecipients(
     project,
     member,
@@ -148,9 +149,7 @@ function ConversationComposer({
   )
   const memberName = (id: string | null) =>
     project.team.members.find((m) => m.id === id)?.name ?? 'Agent'
-  const single = responses.length === 1 ? responses[0] : undefined
-  const stopName =
-    single && !personal && single.memberId !== member?.id ? memberName(single.memberId) : undefined
+  const directResponse = !multiAgent && responses.length === 1 ? responses[0] : undefined
   const stop = (id: string) =>
     void command({ type: COMMAND.stopDiscussion, discussionId: discussion.id, memberId: id })
   const hasContent = Boolean(draft.trim() || images.length || links.length)
@@ -551,19 +550,18 @@ function ConversationComposer({
             {permissionControl}
           </div>
           <div className="composer-actions" data-split={responses.length > 0 || undefined}>
-            {single ? (
+            {directResponse ? (
               <button
                 type="button"
                 className="composer-stop"
-                aria-label={stopName ? `Stop ${stopName}` : 'Stop response'}
-                title={`Stop ${memberName(single.memberId)}`}
-                onClick={() => stop(single.memberId)}
+                aria-label="Stop response"
+                title="Stop response"
+                onClick={() => stop(directResponse.memberId)}
               >
                 <Square size={11} fill="currentColor" aria-hidden="true" />
-                {stopName && <span className="truncate">{stopName}</span>}
               </button>
             ) : (
-              responses.length > 1 && (
+              responses.length > 0 && (
                 <Popover
                   label="Stop a response"
                   className="stop-targets"
@@ -575,7 +573,6 @@ function ConversationComposer({
                   trigger={
                     <>
                       <Square size={11} fill="currentColor" aria-hidden="true" />
-                      {responses.length}
                       <ChevronDown size={12} aria-hidden="true" />
                     </>
                   }

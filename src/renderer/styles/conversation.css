@@ -732,10 +732,6 @@
   font-size: 12px;
   font-weight: 500;
 }
-.composer-stop span {
-  max-inline-size: 14ch;
-  min-width: 0;
-}
 .composer-stop svg,
 .stop-targets svg {
   flex: none;

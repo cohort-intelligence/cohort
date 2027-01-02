@@ -270,7 +270,7 @@ test('UX composer searches context and opens exact source files without changing
       'Responding',
     )
     await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('Editable busy draft')
-    await expect(fixture.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible()
+    await expect(fixture.getByRole('button', { name: 'Choose response to stop (1)' })).toBeVisible()
     await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveAttribute(
       'placeholder',
       /Add instructions/,

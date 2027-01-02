@@ -478,7 +478,9 @@ test('a different responder can be stopped beside disabled Send without changing
   try {
     await setAppearance(fixture, 'light')
     const actions = fixture.locator('.composer-actions')
-    const stop = actions.getByRole('button', { name: 'Stop Desktop UI' })
+    const stop = actions.getByRole('button', { name: 'Choose response to stop (1)' })
+    await expect(stop).toHaveText('')
+    await expect(stop).toHaveAttribute('aria-expanded', 'false')
     const send = actions.getByRole('button', { name: 'Send message' })
     await expect(send).toBeDisabled()
     await expect(stop).toBeEnabled()
@@ -490,8 +492,12 @@ test('a different responder can be stopped beside disabled Send without changing
     await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('Review the layout.')
     await expect(send).toBeEnabled()
     await expect(stop).toBeInViewport()
-    await captureStep(fixture, '02-stop-dark.png')
     await stop.click()
+    await expect(fixture.locator('.stop-targets button')).toHaveCount(1)
+    const desktopUI = fixture.getByRole('button', { name: 'Stop Desktop UI' })
+    await expect(desktopUI).toBeVisible()
+    await captureStep(fixture, '02-stop-dark.png')
+    await desktopUI.click()
     const commands = await fixture.evaluate(
       () => Reflect.get(window.cohort, 'commands')() as { type: string }[],
     )
@@ -542,6 +548,7 @@ test('parallel responses stop only the named member, never a delegated run', asy
 test('busy Coordinator accepts additional instructions while retaining a separate Stop control', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const source = state.projects[0]!
+  source.team.members = source.team.members.filter((member) => member.id === 'coordinator')
   const discussion = state.discussions[0]!
   discussion.status = 'running'
   discussion.messages = [
@@ -585,7 +592,14 @@ test('busy Coordinator accepts additional instructions while retaining a separat
     })
     await expect(fixture.locator('.conversation')).toContainText('Queued')
     await expect(fixture.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('')
-    await expect(fixture.getByRole('button', { name: 'Stop response', exact: true })).toBeVisible()
+    const stop = fixture.getByRole('button', { name: 'Stop response', exact: true })
+    await captureStep(fixture, '04-stop-direct.png')
+    await stop.click()
+    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual({
+      type: 'stop-discussion',
+      discussionId: discussion.id,
+      memberId: 'coordinator',
+    })
   } finally {
     await fixture.close()
   }
