@@ -50,6 +50,7 @@ export const globalSettingsSchema = z
         }),
       )
       .optional(),
+    agentLibraryInitialized: z.literal(true).optional(),
     agentTemplates: z.array(savedAgentTemplateSchema).max(1000).default([]),
   })
   .strict()

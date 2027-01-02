@@ -29,7 +29,13 @@ export async function starterAgentTemplates(
       const source = await readBoundedUtf8(join(directory, file), 1024 * 1024)
       if (source === null) throw new Error('File not found.')
       const { instructions, ...fields } = definition.parse(parse(source, { maxAliasCount: 0 }))
-      templates.push({ ...fields, prompt: instructions, id: randomUUID(), revision: 1 })
+      templates.push({
+        ...fields,
+        prompt: instructions,
+        id: randomUUID(),
+        revision: 1,
+        builtinId: file.slice(0, -'.yaml'.length),
+      })
     } catch (error) {
       throw new Error(`Invalid starter Agent template ${file}: ${errorMessage(error)}`, {
         cause: error,

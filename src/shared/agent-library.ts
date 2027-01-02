@@ -14,6 +14,7 @@ const pluginReferenceSchema = z.strictObject({
 export const agentTemplateSchema = z.strictObject({
   id: z.uuidv4(),
   revision: z.int().nonnegative(),
+  builtinId: id.optional(),
   name: member.name,
   description: z.string().trim().max(2000),
   prompt: member.prompt,

@@ -660,8 +660,12 @@ To add Pi or another source:
 Add one `.yaml` file per built-in Agent to [resources/agents/builtin](../resources/agents/builtin/).
 Use lowercase names with hyphens and no numeric prefix, such as `data-analyst.yaml`.
 The [loader](../src/main/starter-agent-templates.ts) reads these files in filename
-order only when initializing missing global settings. No registration or changes
-to the Coordinator are needed.
+order on first initialization of an empty Agent Library. Global settings record
+`agentLibraryInitialized` even for a nonempty library, so deleting the last
+template later does not trigger another import. Each seeded template has an
+internal `builtinId` derived from the filename. Edits retain this origin;
+duplicates and user-created templates do not inherit it. No UI distinction or
+Coordinator registration is needed.
 
 ```yaml
 name: Release Reviewer
