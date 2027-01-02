@@ -453,6 +453,35 @@ test('main discussion shows only the Coordinator recovery answer after a failed 
   }
 })
 
+test('team initials flag only requests for attention while the roster shows active work', async () => {
+  const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
+  const { id: discussionId, projectId } = state.discussions[0]!
+  const target = { projectId, discussionId, memberId: 'coordinator', runId: 'responding' }
+  state.agentRuns = [{ ...target, phase: 'discussion', owner: 'user' }]
+  const fixture = await fixtureWindow(state)
+  try {
+    await setAppearance(fixture, 'light')
+    const face = fixture.locator('.team-face[title="Coordinator"]')
+    const marker = () => face.evaluate((el) => getComputedStyle(el, '::after').content)
+    await expect.poll(marker).toBe('none')
+    await captureStep(fixture, '01-team-running.png')
+    await fixture.locator('.project-team-trigger').click()
+    await expect(fixture.getByRole('tab', { name: 'Coordinator', exact: true })).toContainText(
+      'Responding',
+    )
+    await captureStep(fixture, '02-team-roster.png')
+    await fixture.keyboard.press('Escape')
+    await setAppearance(fixture, 'dark')
+    const current = await fixture.evaluate(() => window.cohort.bootstrap())
+    current.approvals = [feedbackApproval('clarify', { ...target, kind: 'question' })]
+    await fixture.evaluate((next) => Reflect.get(window.cohort, 'setSnapshot')(next), current)
+    await expect.poll(marker).toBe('""')
+    await captureStep(fixture, '03-team-waiting.png')
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('a different responder can be stopped beside disabled Send without changing the draft recipient', async () => {
   const state = interactionState(await page.evaluate(() => window.cohort.bootstrap()))
   const topic = state.discussions[0]!

@@ -12,7 +12,7 @@ export function ProjectTeam(
     disabled: boolean
   },
 ) {
-  const { project, runs, approvals, createAgent } = props
+  const { project, approvals, createAgent } = props
   const members = project.team.members
   return (
     <Popover
@@ -35,9 +35,7 @@ export function ProjectTeam(
               data-state={
                 approvals.some((a) => a.projectId === project.id && a.memberId === member.id)
                   ? 'waiting'
-                  : runs?.some((r) => r.projectId === project.id && r.memberId === member.id)
-                    ? 'running'
-                    : undefined
+                  : undefined
               }
             >
               {member.name.slice(0, 1).toUpperCase()}

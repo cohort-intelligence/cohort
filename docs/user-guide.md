@@ -153,7 +153,9 @@ Describe your goal in a discussion to the **Coordinator**:
   Unread activity in another view stays unread.
   **View running discussion** opens the discussion without addressing the running
   Agent. In the current discussion, your recipient, draft and reply quote stay unchanged.
-- Click the **Project Team** initials or a message author to inspect a member.
+- A dot on a **Project Team** initial marks a pending approval or question.
+  Open **Project Team** to see who is working, or click a message author to
+  inspect that member.
   The side panel shows the Provider, derived Harness, model, instructions and
   assignments. Use **Skills & MCP · Add from library** and **Save Agent** to
   update the member across the project. Running members are read-only. **@ Ask**

@@ -32,19 +32,16 @@
 .team-face + .team-face {
   margin-inline-start: -10px;
 }
-.team-face[data-state]::after {
+.team-face[data-state='waiting']::after {
   content: '';
   position: absolute;
   bottom: 0;
   right: 0;
   width: 7px;
   height: 7px;
-  background: var(--connection-ready);
+  background: var(--warning-text);
   border-radius: 50%;
   border: 1px solid var(--bg);
-}
-.team-face[data-state='waiting']::after {
-  background: var(--warning-text);
 }
 .project-team-trigger:has(.team-face) > .lucide-users {
   display: none;
