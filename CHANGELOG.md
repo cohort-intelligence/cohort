@@ -13,8 +13,9 @@ and this project adheres to
 ### Added
 
 - Project Teams now support up to 20 Agents, including the Coordinator.
-- Start with six editable Agent Library templates on first setup. Upgrades leave
-  existing libraries untouched. New project Coordinators plan and delegate work
+- Empty Agent Libraries receive six editable templates once, including on upgrade.
+  Existing templates stay unchanged and later deletions are respected.
+  New project Coordinators plan and delegate work
   based on available teammates rather than requiring specific roles.
 - Follow direct replies in one discussion, address a teammate with `@` or
   **Reply**, and manage members, models, Skills and MCP from the header.

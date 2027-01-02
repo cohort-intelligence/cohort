@@ -30,6 +30,7 @@ describe('YAML Settings persistence', () => {
       terminalFontFamily: null,
       providers: [],
       plugins: [],
+      agentLibraryInitialized: true,
       agentTemplates: expect.any(Array),
     })
     const builtin = join('resources', 'agents', 'builtin')
@@ -44,6 +45,7 @@ describe('YAML Settings persistence', () => {
         plugins = [],
       } = parse(await readFile(join(builtin, file), 'utf8'))
       expect(settings.agentTemplates[index]).toMatchObject({
+        builtinId: file.slice(0, -'.yaml'.length),
         name,
         prompt: instructions.trim(),
         description,
@@ -111,7 +113,7 @@ describe('YAML Settings persistence', () => {
     await expect(starterAgentTemplates(directory)).rejects.toThrow(/invalid\.yaml[\s\S]*command/)
   })
 
-  it('never seeds existing settings or restores edited or deleted starter templates', async () => {
+  it('preserves edited templates and does not restore deleted starters', async () => {
     const directory = await temporaryDirectory()
     const store = new SettingsStore(directory)
     const { agentTemplates } = await store.initializeGlobal()
@@ -122,10 +124,37 @@ describe('YAML Settings persistence', () => {
         library,
       )
     }
-    const legacy = 'version: 1\nappearance: dark\n'
-    await writeFile(store.globalPath, legacy)
+  })
+
+  it.each(['', 'agentTemplates: []'])(
+    'fills an existing empty library only once: %s',
+    async (field) => {
+      const directory = await temporaryDirectory()
+      const store = new SettingsStore(directory)
+      await writeFile(store.globalPath, `version: 1\nappearance: dark\n${field}\n`)
+      const first = await store.initializeGlobal()
+      expect(first.appearance).toBe('dark')
+      expect(first.agentTemplates).toHaveLength(6)
+      expect(await new SettingsStore(directory).initializeGlobal()).toEqual(first)
+      await store.updateGlobal((settings) => ({ ...settings, agentTemplates: [] }))
+      expect((await new SettingsStore(directory).initializeGlobal()).agentTemplates).toEqual([])
+    },
+  )
+
+  it('does not seed an existing nonempty library even after the user later clears it', async () => {
+    const store = new SettingsStore(await temporaryDirectory())
+    const custom = {
+      id: crypto.randomUUID(),
+      revision: 4,
+      name: 'Tester',
+      prompt: 'My instructions.',
+      description: '',
+      plugins: [],
+    }
+    await writeFile(store.globalPath, stringify({ version: 1, agentTemplates: [custom] }))
+    expect((await store.initializeGlobal()).agentTemplates).toEqual([custom])
+    await store.updateGlobal((settings) => ({ ...settings, agentTemplates: [] }))
     expect((await store.initializeGlobal()).agentTemplates).toEqual([])
-    expect(await readFile(store.globalPath, 'utf8')).toBe(legacy)
   })
 
   it('serializes global updates without losing Providers or appearance preferences', async () => {

@@ -207,12 +207,13 @@ Describe your goal in a discussion to the **Coordinator**:
   history. Runtime and tool defaults come from the destination project.
 - **Settings > Global > Agent Library** lets you create, edit, duplicate and
   delete templates. Changes do not update existing teammates.
-  When cohort first creates global settings, it adds editable templates from
-  the [bundled Agent definitions](../resources/agents/builtin/).
+  On first setup or the first upgrade to this version, cohort adds six editable
+  templates if your library is empty. This includes libraries cleared before
+  the upgrade. If you already have templates, cohort leaves them as they are.
   Choose one when adding a teammate or select **Create blank agent**. Templates
   can reference Skills and MCP servers but do not install them or choose a model.
-  Upgrades leave your library alone,
-  even if you edited or deleted every template or never had any.
+  After this one-time setup, restarting or upgrading won’t bring back deleted
+  templates, even if you clear the entire library.
 
 ### Message composer and slash commands
 

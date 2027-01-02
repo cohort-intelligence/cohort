@@ -23,6 +23,21 @@ async function controller(directory?: string) {
 }
 
 describe('Settings through WorkspaceController', () => {
+  it('retains starter origin on rename but not on a user copy', async () => {
+    const { instance } = await controller()
+    const starter = instance.snapshot().settings!.global.agentTemplates[0]!
+    const renamed = await instance.command({
+      type: 'save-agent-template',
+      template: { ...starter, name: 'Custom name' },
+    })
+    expect(renamed.settings!.global.agentTemplates[0]!.builtinId).toBe(starter.builtinId)
+    const copied = await instance.command({
+      type: 'save-agent-template',
+      template: { ...starter, id: crypto.randomUUID(), revision: 0 },
+    })
+    expect(copied.settings!.global.agentTemplates.at(-1)).not.toHaveProperty('builtinId')
+  })
+
   it('persists Agent templates without a project and rejects stale saves and deletes', async () => {
     const { instance, directory } = await controller()
     const starters = instance.snapshot().settings!.global.agentTemplates
