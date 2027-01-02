@@ -91,19 +91,23 @@ function ConversationComposer({
 }: Props) {
   const personal = isPersonal(project)
   const multiAgent = !personal && project.team.members.length > 1
-  const showRecipient = multiAgent || (!personal && !member)
+  const canMention = multiAgent || (!personal && !member)
+  const recipient = canMention && member?.id !== project.team.coordinatorId ? member : undefined
+  const clearRecipient = () => {
+    selectRecipient?.(project.team.coordinatorId)
+    composer.current?.focus({ preventScroll: true })
+  }
   const recipients = useRecipients(
     project,
-    member,
     runs,
     composer,
     draft,
     changeDraft,
-    showRecipient && !pending ? selectRecipient : undefined,
+    canMention && !pending ? selectRecipient : undefined,
   )
   const formId = useId()
   const recipientId = `${formId}-recipient`
-  const messageDescription = showRecipient
+  const messageDescription = canMention
     ? `${recipientId} composer-send-guidance`
     : 'composer-send-guidance'
   const toolbarRef = useRef<HTMLDivElement | null>(null)
@@ -402,7 +406,7 @@ function ConversationComposer({
         ) : (
           previousReply &&
           previousReply.memberId !== member?.id &&
-          showRecipient && (
+          canMention && (
             <button
               type="button"
               className="text-link quote-last"
@@ -445,10 +449,23 @@ function ConversationComposer({
             }
           }}
         >
-          {showRecipient && (
-            <p id={recipientId} className="composer-recipient">
-              {recipients.trigger}
-            </p>
+          {canMention && (
+            <span id={recipientId} className="sr-only">
+              {member ? `Send to ${member.name}` : 'Type @ to choose an Agent'}
+            </span>
+          )}
+          {recipient && (
+            <button
+              type="button"
+              className="composer-recipient"
+              aria-label={`Remove @${recipient.name}`}
+              title={`Remove @${recipient.name}`}
+              disabled={pending || !selectRecipient}
+              onClick={clearRecipient}
+            >
+              <span className="truncate">@{recipient.name}</span>
+              <X size={12} aria-hidden="true" />
+            </button>
           )}
           <label className="sr-only" htmlFor={`${formId}-message`}>
             Message
@@ -471,7 +488,9 @@ function ConversationComposer({
                   : authenticated || !requiresCopilot || connectProvider
                     ? personal
                       ? 'Ask anything, or type / for commands...'
-                      : 'Describe a task, bug, or question, or type / for commands...'
+                      : canMention
+                        ? 'Describe a task, @ an Agent, or type / for commands...'
+                        : 'Describe a task, bug, or question, or type / for commands...'
                     : `Write a message, then connect ${personal ? 'a provider' : 'Copilot'} to send`
             }
             value={draft}
@@ -506,6 +525,17 @@ function ConversationComposer({
                 slash.handleKeyDown(event)
               )
                 return
+              if (
+                event.key === 'Backspace' &&
+                recipient &&
+                !pending &&
+                event.currentTarget.selectionStart === 0 &&
+                event.currentTarget.selectionEnd === 0
+              ) {
+                event.preventDefault()
+                clearRecipient()
+                return
+              }
               if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) recipients.close()
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault()
@@ -514,7 +544,7 @@ function ConversationComposer({
             }}
           />
         </form>
-        {showRecipient && recipients.menu}
+        {recipients.menu}
         <div className="composer-toolbar">
           <div className="composer-options" ref={toolbarRef}>
             <ComposerAttachmentPicker

@@ -1,5 +1,4 @@
 .project-team-trigger,
-.recipient-trigger,
 .member-byline {
   display: inline-flex;
   align-items: center;
@@ -13,8 +12,7 @@
 }
 .project-team-trigger:hover,
 .project-team-trigger[aria-expanded='true'],
-.member-byline:hover,
-.recipient-trigger:hover {
+.member-byline:hover {
   background: var(--hover);
 }
 .team-face {
@@ -280,12 +278,6 @@ dialog.team-drawer .agent-create-header {
 .recipient-menu button:hover,
 .recipient-menu button[aria-selected='true'] {
   background: var(--hover);
-}
-.recipient-trigger strong {
-  max-width: 24ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 @media (max-width: 1150px) {
   .project-team-trigger:has(.team-face) > .lucide-users {

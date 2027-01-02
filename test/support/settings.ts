@@ -16,7 +16,7 @@ export async function openAgentCreation(page: Page): Promise<void> {
 export async function chooseRecipient(page: Page, name: string) {
   const roster = await openRoster(page)
   await roster.getByRole('button', { name: `Ask ${name}`, exact: true }).click()
-  await expect(page.locator('.composer-recipient')).toHaveText(`To: ${name}`)
+  await expect(page.locator('.composer-message')).toContainText(`Send to ${name}`)
 }
 
 export async function openAgentSettings(

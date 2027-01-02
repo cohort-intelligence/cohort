@@ -383,7 +383,7 @@ test('viewing running work preserves the recipient and quote of a pending reply'
     const composer = fixture.getByRole('textbox', { name: 'Message', exact: true })
     await composer.fill('Why?')
     await fixture.getByRole('button', { name: 'View running discussion' }).click()
-    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Reviewer')
+    await expect(fixture.locator('.composer-recipient')).toHaveText('@Reviewer')
     await expect(composer).toHaveValue('Why?')
     await expect(fixture.locator('.reply-quote')).toContainText('Reuse the request ID.')
     await captureStep(fixture, '01-running-work-reply.png')
@@ -513,7 +513,7 @@ test('a different responder can be stopped beside disabled Send without changing
     const send = actions.getByRole('button', { name: 'Send message' })
     await expect(send).toBeDisabled()
     await expect(stop).toBeEnabled()
-    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Coordinator')
+    await expect(fixture.locator('.composer-recipient')).toHaveCount(0)
     await expect(stop).toBeInViewport()
     await captureStep(fixture, '01-stop-light.png')
     await setAppearance(fixture, 'dark')
@@ -957,9 +957,9 @@ test('timeline interleaves streamed messages, reasoning and every tool activity 
       body: await fixture.screenshot({ path: test.info().outputPath('conversation-timeline.png') }),
       contentType: 'image/png',
     })
-    await fixture.locator('.recipient-trigger').click()
+    await fixture.getByRole('textbox', { name: 'Message', exact: true }).fill('@rev')
     await fixture.getByRole('option', { name: /^Reviewer/ }).click()
-    await expect(fixture.locator('.composer-recipient')).toHaveText('To: Reviewer')
+    await expect(fixture.locator('.composer-recipient')).toHaveText('@Reviewer')
     await expect.poll(ids).toEqual(expected)
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
   } finally {

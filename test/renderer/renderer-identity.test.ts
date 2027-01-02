@@ -119,8 +119,8 @@ describe('transparent renderer view boundaries', () => {
         member: multiAgentProject.team.members[0],
       }),
     )
-    expect(multiAgentMarkup).toContain('class="composer-recipient"')
-    expect(multiAgentMarkup).toContain('To: <strong>Coordinator</strong>')
+    expect(multiAgentMarkup).not.toContain('class="composer-recipient"')
+    expect(multiAgentMarkup).toContain('Send to Coordinator')
     expect(multiAgentMarkup).toMatch(/aria-describedby="[^"]+-recipient composer-send-guidance"/)
 
     const missingMemberMarkup = renderToStaticMarkup(
@@ -129,7 +129,6 @@ describe('transparent renderer view boundaries', () => {
         member: undefined,
       }),
     )
-    expect(missingMemberMarkup).toContain('class="composer-recipient"')
-    expect(missingMemberMarkup).toContain('To: <strong>Choose an Agent</strong>')
+    expect(missingMemberMarkup).toContain('Type @ to choose an Agent')
   })
 })

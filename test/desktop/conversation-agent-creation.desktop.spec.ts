@@ -150,7 +150,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
     }
     const capture = (name: string) =>
       page.screenshot({ path: info.outputPath(name), animations: 'disabled', scale: 'css' })
-    const coordinator = page.getByRole('button', { name: 'Send to Coordinator' })
+    const coordinator = page.locator('.composer-message').getByText('Send to Coordinator')
     const reviewer = {
       name: 'PR Reviewer',
       prompt:
@@ -177,7 +177,7 @@ test('Coordinator creation leaves a compact receipt and opens the Agent only on 
 
     await composer.fill('Draft to keep in the Coordinator chat.')
     await receipt.getByRole('button', { name: `Open Agent: ${reviewer.name}` }).press('Enter')
-    await expect(page.locator('.composer-recipient')).toHaveText('To: PR Reviewer')
+    await expect(page.locator('.composer-recipient')).toHaveText('@PR Reviewer')
     await expect(composer).toHaveValue('Draft to keep in the Coordinator chat.')
     await expect(composer).toBeFocused()
     expect((await snapshot()).executions).toEqual(beforeOpen.executions)
@@ -675,7 +675,7 @@ test('Coordinator discovers connected Providers and creates a cross-Provider Age
     await capture('03-cross-provider-details-light-narrow.png')
 
     await receipt.getByRole('button', { name: 'Open Agent: Cross-Model Reviewer' }).click()
-    await expect(page.locator('.composer-recipient')).toHaveText('To: Cross-Model Reviewer')
+    await expect(page.locator('.composer-recipient')).toHaveText('@Cross-Model Reviewer')
     await expect(
       page.getByRole('button', { name: 'Configure model for Cross-Model Reviewer' }),
     ).toContainText('Review Model V1')
@@ -1099,7 +1099,7 @@ test('Coordinator manages Agent Team CRUD conversationally with Manual confirmat
     await expect(
       (await openRoster(page)).getByRole('tab', { name: 'Docs Reviewer', exact: true }),
     ).toBeVisible()
-    await expect(page.locator('.composer-recipient')).toHaveText('To: Coordinator')
+    await expect(page.locator('.composer-recipient')).toHaveCount(0)
 
     // 2. Update member -> renders compact Agent updated receipt card
     await send('update', 'Rename UI Builder to Design Engineer.')

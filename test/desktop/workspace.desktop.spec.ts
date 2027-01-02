@@ -86,11 +86,11 @@ test('real window enforces isolation and shared recipient drafts and independent
   await expect(page.getByRole('button', { name: 'Project Team (2)' })).toBeVisible()
   await expect((await openRoster(page)).getByRole('tab', { name: 'Observer' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.composer-recipient')).toHaveText('To: Coordinator')
+  await expect(page.locator('.composer-recipient')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Close .* tab$/ })).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Discussion member' })).toHaveCount(0)
   await page.keyboard.press('Control+Tab')
-  await expect(page.locator('.composer-recipient')).toHaveText('To: Observer')
+  await expect(page.locator('.composer-recipient')).toHaveText('@Observer')
   await expect(page.locator('.discussion-row[aria-current="page"]')).toHaveText('Architecture')
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
     'Architecture draft stays here',
@@ -99,7 +99,7 @@ test('real window enforces isolation and shared recipient drafts and independent
     .getByRole('textbox', { name: 'Message', exact: true })
     .fill('Observer architecture draft')
   await selectTopic('Status filtering')
-  await expect(page.locator('.composer-recipient')).toHaveText('To: Coordinator')
+  await expect(page.locator('.composer-recipient')).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
     'Independent feature draft',
   )
@@ -219,17 +219,38 @@ test('composer shows the actual recipient before and after typing', async () => 
     await expect(
       fixture.getByText('Discussions cannot edit source files.', { exact: true }),
     ).toHaveCount(0)
+    const capture = async (name: string) => {
+      const dir = process.env.COHORT_REVIEW_SCREENSHOTS_DIR
+      if (dir) await fixture.screenshot({ path: join(dir, `${name}.png`) })
+    }
+    await setAppearance(fixture, 'light')
+    await expect(recipientLabel).toHaveCount(0)
+    await capture('01-default')
+    await message.fill('Keep this draft @rev')
+    await message.press('Tab')
+    await expect(message).toHaveValue('Keep this draft ')
+    await recipientLabel.click()
+    await expect(message).toBeFocused()
+    await expect(message).toHaveValue('Keep this draft ')
+    await expect(recipientLabel).toHaveCount(0)
+    await message.fill('@rev')
+    await message.press('Enter')
+    await expect(recipientLabel).toHaveText('@Reviewer')
+    await message.press('Backspace')
+    await expect(recipientLabel).toHaveCount(0)
     for (const recipient of recipients) {
-      await chooseRecipient(fixture, recipient.name)
-      await expect(recipientLabel).toHaveText(`To: ${recipient.name}`)
-      await expect(recipientLabel).toBeVisible()
-      await expect(message).toHaveAttribute(
-        'placeholder',
-        'Describe a task, bug, or question, or type / for commands...',
-      )
+      if (recipient.id !== source.team.coordinatorId) {
+        await setAppearance(fixture, 'dark')
+        await fixture.setViewportSize({ width: 840, height: 720 })
+        await message.pressSequentially('@rev')
+        await expect(fixture.getByRole('option', { name: /^Reviewer/ })).toBeVisible()
+        await capture('02-suggestions')
+        await message.press('Enter')
+        await expect(message).toHaveValue('')
+        await expect(recipientLabel).toHaveText(`@${recipient.name}`)
+      }
       await message.fill(`Message for ${recipient.name}.`)
-      await expect(recipientLabel).toHaveText(`To: ${recipient.name}`)
-      await expect(recipientLabel).toBeInViewport()
+      if (recipient.id !== source.team.coordinatorId) await capture('03-addressed')
       const send = fixture.getByRole('button', { name: 'Send message', exact: true })
       const description = `Send to ${recipient.name} Enter sends; Shift+Enter adds a new line.`
       await expect(message).toHaveAccessibleDescription(description)
@@ -237,8 +258,14 @@ test('composer shows the actual recipient before and after typing', async () => 
       await expect(send).toHaveAccessibleDescription(description)
       await send.click()
       await expect(message).toHaveValue('')
+      await expect(recipientLabel).toHaveCount(0)
+      await expect(message).toHaveAccessibleDescription(/^Send to Coordinator/)
     }
-    expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual(
+    await capture('04-reset')
+    const commands = await fixture.evaluate(
+      () => Reflect.get(window.cohort, 'commands')() as WorkspaceCommand[],
+    )
+    expect(commands.filter((command) => command.type !== 'save-appearance')).toEqual(
       recipients.map((recipient) =>
         expect.objectContaining({
           type: 'send',
@@ -427,12 +454,12 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
     await chooseRecipient(fixture, reviewerName)
     await expect(currentTopic).toHaveAttribute('aria-current', 'page')
     await composer.fill(draft)
-    await expect(recipientLabel).toHaveText(`To: ${reviewerName}`)
+    await expect(recipientLabel).toHaveText(`@${reviewerName}`)
     await expect(recipientLabel).toBeInViewport()
     expect(await recipientLabel.evaluate((label) => label.scrollWidth - label.clientWidth)).toBe(0)
 
     await discussions.getByRole('button', { name: otherTopic.title, exact: true }).click()
-    await expect(recipientLabel).toHaveText('To: Coordinator')
+    await expect(recipientLabel).toHaveCount(0)
     await expect(composer).toHaveValue('')
     await currentTopic.click()
     await expect(composer).toHaveValue(draft)
@@ -450,7 +477,7 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
     await expect(team).toBeHidden()
     await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()
     await expect(fixture.locator('.project-team-trigger')).toBeVisible()
-    await expect(recipientLabel).toHaveText('To: Coordinator')
+    await expect(recipientLabel).toHaveCount(0)
 
     const collapse = sidebar.getByRole('button', {
       name: 'Collapse project navigation',
@@ -464,7 +491,7 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
     await composer.evaluate((element) => element.setAttribute('data-retained-composer', 'true'))
     await collapse.click()
     await expect(rail).toBeVisible()
-    await expect(recipientLabel).toHaveText(`To: ${reviewerName}`)
+    await expect(recipientLabel).toHaveText(`@${reviewerName}`)
     await expect(recipientLabel).toBeInViewport()
     await expect(composer).toHaveValue(draft)
     await expect(rail.getByRole('button', { name: 'Show Project Team' })).toHaveCount(0)
@@ -477,7 +504,7 @@ test('Project Team is shared across topics and keeps the recipient visible in a 
     await expect(composer).toBeHidden()
     await filter.fill('feature')
     await fixture.getByRole('button', { name: 'Hide workspace tools', exact: true }).click()
-    await expect(recipientLabel).toHaveText(`To: ${reviewerName}`)
+    await expect(recipientLabel).toHaveText(`@${reviewerName}`)
     await expect(composer).toHaveValue(draft)
     await expect(composer).toHaveAttribute('data-retained-composer', 'true')
     expect(await fixture.evaluate(() => Reflect.get(window.cohort, 'commands')())).toEqual([])
@@ -961,7 +988,7 @@ test('Project Team hover and right-click menu configures, renames, duplicates an
     await expect(coordinatorTab).toHaveAttribute('aria-selected', 'true')
     await expect(composer).toHaveValue(coordinatorDraft)
 
-    // Remove remaining non-Coordinator Agent -> single-Agent project hides To: Coordinator
+    // Remove the last non-Coordinator Agent.
     await openRoster(page)
     await renamedTab.click({ button: 'right' })
     await menu.getByRole('menuitem', { name: 'Remove Agent', exact: true }).click()

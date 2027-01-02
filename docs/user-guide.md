@@ -163,8 +163,12 @@ Describe your goal in a discussion to the **Coordinator**:
   roster menu to remove members and **Team settings** for shared configuration.
   Creating or duplicating a member does not redirect the current draft. Choose
   **Ask** in the creation notice to address the new member.
-- Choose **To:**, type `@` and part of a member name or instruction, or click
-  **Reply**. Use the arrow keys and Enter or Tab to choose a single recipient.
+- Messages go to the Coordinator by default. In a multi-Agent Team, type `@`
+  and part of a member name or instruction. Use ↑ or ↓ and Enter or Tab to
+  complete a name without sending, or Esc to dismiss the suggestions.
+  A non-default recipient appears as an `@Name` tag, not part of the message
+  text. Select another member to replace it, or click **×** or press Backspace
+  at the start of the message to return to the Coordinator.
   **Reply** quotes the selected text response. When addressing another member,
   **Quote last reply** optionally includes the previous answer. Expand the preview
   or remove it before sending. Only quoted text is copied, not original attachments.
@@ -210,8 +214,8 @@ Describe your goal in a discussion to the **Coordinator**:
   **Queued**).
 - In Instant discussions and single-Agent Teams, **Stop response** stops the
   response immediately. In a multi-Agent Team, open **Stop** beside **Send**
-  and choose a responding Agent, even if only one is replying. **To** controls
-  the next message, not which response stops. Stopping a response cancels its
+  and choose a responding Agent, even if only one is replying. The `@Name` tag
+  affects the next message, not which response stops. Stopping a response cancels its
   child runs without rolling back completed edits.
 - Click the model indicator in the composer to open the anchored Agent popover
   (**Model**, **Skills**, and **Tools** tabs). Model, Skill, and Tool
