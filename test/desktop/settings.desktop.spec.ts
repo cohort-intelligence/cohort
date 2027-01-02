@@ -398,9 +398,15 @@ test('Global and Repository settings save user-side YAML and survive renderer re
   const project = (await page.evaluate(() => window.cohort.bootstrap())).projects[0]!
   const repositoryFile = new StoragePaths(join(directory, 'data')).team(project.id)
   expect(project.settingsPath).toBe(repositoryFile)
-  await expect(
-    settings.locator('.settings-storage code').filter({ hasText: repositoryFile }),
-  ).toBeVisible()
+  const header = settings.locator('.settings-header')
+  const showPath = header.getByRole('button', { name: 'Show Repository settings path' })
+  await expect(showPath).toHaveAttribute('title', repositoryFile)
+  await expect(header.getByRole('button', { name: 'Reload Repository settings' })).toBeEnabled()
+  await showPath.click()
+  const pathDialog = settings.getByRole('dialog', { name: 'Repository settings path' })
+  await expect(pathDialog.locator('code')).toHaveText(repositoryFile)
+  await pathDialog.press('Escape')
+  await expect(showPath).toBeFocused()
   await expect(settings.getByRole('button', { name: 'Trust Workspace configuration' })).toHaveCount(
     0,
   )

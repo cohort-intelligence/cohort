@@ -29,6 +29,54 @@ async function expectHeaderAxis(header: Locator, controls: Locator[]) {
   }
 }
 
+test('Settings header shows and copies the current scope path at wide and narrow widths', async ({
+  openFeedback,
+  application,
+}, testInfo) => {
+  const state = feedbackState()
+  const repositoryPath = '/sample/repositories/project/team.yaml'
+  state.projects[0]!.settingsPath = repositoryPath
+  const page = await openFeedback(state)
+  const nativeWindow = await application.browserWindow(page)
+  const capture = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+  for (const [theme, width] of [
+    ['light', 1440],
+    ['dark', 900],
+  ] as const) {
+    await nativeWindow.evaluate((win, size) => win.setContentSize(size, 740), width)
+    await page.setViewportSize({ width, height: 740 })
+    await setAppearance(page, theme)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const settings = await openSettings(page)
+    for (const [label, path] of [
+      ['Global', state.settings!.globalPath],
+      ['Repository', repositoryPath],
+    ] as const) {
+      if (label === 'Repository') await settings.getByRole('tab', { name: /^Repository/ }).click()
+      const tools = settings.locator('.settings-header .settings-storage')
+      const file = tools.getByRole('button', { name: `Show ${label} settings path` })
+      const reload = tools.getByRole('button', { name: `Reload ${label} settings` })
+      await expect(file).toHaveAttribute('title', path)
+      await expect(file).toHaveCSS('-webkit-app-region', 'no-drag')
+      await expect(reload).toBeInViewport()
+      await expect(file.locator('code')).toBeVisible({ visible: width === 1440 })
+      await capture(`${theme}-${label}-header`)
+      await file.press('Enter')
+      const dialog = settings.getByRole('dialog', { name: `${label} settings path` })
+      await expect(dialog.locator('code')).toHaveText(path)
+      await dialog.getByRole('button', { name: 'Copy path' }).click()
+      await expect(dialog.getByRole('status')).toHaveText('Path copied')
+      expect(await page.evaluate(() => Reflect.get(window.cohort, 'commands')())).toContainEqual({
+        type: 'copy',
+        text: path,
+      })
+      await capture(`${theme}-${label}-copy`)
+      await page.keyboard.press('Escape')
+      await expect(file).toBeFocused()
+    }
+  }
+})
+
 test('workspace and Settings share fixed 64px chrome without stacked scope rows', async ({
   application,
   openFeedback,
@@ -272,6 +320,10 @@ test('scope fallback follows workspace width without losing focus or conversatio
   await expect(repository).toBeFocused()
   await page.keyboard.press('ArrowLeft')
   await expect(global).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(settings.getByRole('button', { name: 'Show Global settings path' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(settings.getByRole('button', { name: 'Reload Global settings' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(settings.getByRole('tab', { name: 'Appearance', exact: true })).toBeFocused()
   await settings.getByRole('button', { name: 'Back to workspace', exact: true }).click()

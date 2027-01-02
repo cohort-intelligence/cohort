@@ -471,4 +471,6 @@ Open **Settings** via the sidebar gear button or **Cmd+, / Ctrl+,** (press
   Apply changes with **Save Team** or revert with **Discard Team changes**.
 - All settings live under cohort's application user-data directory
   (`settings.yaml` and `repositories/<repoKey>/team.yaml`), never inside your
-  project repository.
+  project repository. In the Settings header, select the filename (file icon in
+  narrow windows) to view and copy the full path. The adjacent reload button
+  reads only the selected scope, Global or Repository.

@@ -119,19 +119,30 @@
 }
 .settings-storage {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 25px;
-  font-size: 11px;
-}
-.settings-storage code {
-  overflow-wrap: anywhere;
-  font-size: 11px;
+  gap: 4px;
+  margin-inline-start: auto;
 }
 .settings-storage button {
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  color: var(--muted);
+}
+.settings-storage code {
   font-size: 11px;
-  padding: 4px 8px;
+}
+.settings-full-path {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+@container workspace (max-width: 780px) {
+  .settings-storage code {
+    display: none;
+  }
+  .settings-header {
+    gap: 12px;
+  }
 }
 .setting-item {
   margin-top: 30px;
@@ -560,6 +571,13 @@
     block-size: var(--chrome-height);
     padding: 0 calc(26px + var(--window-controls-end)) 0 calc(26px + var(--window-controls-start));
     -webkit-app-region: drag;
+  }
+  .settings-storage {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+    margin-inline-end: calc(26px + var(--window-controls-end));
   }
   .settings-scopes {
     grid-column: 1;

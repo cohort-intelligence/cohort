@@ -49,6 +49,8 @@ and this project adheres to
 
 ### Changed
 
+- View or copy the active configuration file path and reload Global or Repository
+  settings directly from the Settings header.
 - The cohort logo now has a wider, straight cut that stays visible in small
   app and tray icons.
 - Scan Skills and MCP servers in compact global library cards. Open **More
